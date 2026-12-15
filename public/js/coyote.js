@@ -85,21 +85,28 @@ class CoyoteDevice extends DeviceOutput {
 
         this.updateStatus('scanning');
 
+        // Only the chooser's NotFoundError means nothing was picked. Connecting raises one
+        // too, when the device lacks a service or characteristic, and that is a failure
+        // to show.
         try {
             this.device = await navigator.bluetooth.requestDevice({
                 filters: [{ namePrefix: config.NAME_PREFIX }],
                 optionalServices: [config.SERVICE_UUID]
             });
-
-            this.device.addEventListener('gattserverdisconnected', () => this.handleDisconnect());
-
-            await this.connect(version);
-
         } catch (e) {
             this.updateStatus('disconnected');
             if (e.name === 'NotFoundError') {
                 throw new Error('No device selected');
             }
+            throw e;
+        }
+
+        this.device.addEventListener('gattserverdisconnected', () => this.handleDisconnect());
+
+        try {
+            await this.connect(version);
+        } catch (e) {
+            this.updateStatus('disconnected');
             throw e;
         }
     }
@@ -116,7 +123,8 @@ class CoyoteDevice extends DeviceOutput {
         this.updateStatus('connecting');
 
         try {
-            this.server = await this.device.gatt.connect();
+            this.server = await withTimeout(this.device.gatt.connect(), CoyoteDevice.connectTimeout,
+                'The Coyote did not answer within ' + CoyoteDevice.connectTimeout / 1000 + ' seconds');
             this.service = await this.server.getPrimaryService(config.SERVICE_UUID);
 
             if (version === 'v2') {
@@ -152,6 +160,12 @@ class CoyoteDevice extends DeviceOutput {
             this.startClock();
 
         } catch (e) {
+            // Close the link, or cancel the attempt that timed out: a Coyote left
+            // connected stops advertising, so it would show in no chooser until the page
+            // closed
+            if (this.device) {
+                this.device.gatt.disconnect();
+            }
             this.handleDisconnect();
             throw e;
         }
@@ -362,6 +376,19 @@ class CoyoteDevice extends DeviceOutput {
 
 // One packet per 100ms holds this many 25ms samples
 const SAMPLES_PER_PACKET = 4;
+
+// How long a connect may take before it gives up. Chrome itself can wait
+// for a device that never answers for as long as the page is open
+CoyoteDevice.connectTimeout = 30000;
+
+// The promise, or an error with this message once it has taken longer than ms
+function withTimeout(promise, ms, message) {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), ms);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 
 // Global instance
 if (typeof window !== 'undefined') {
