@@ -364,13 +364,9 @@ $(document).ready(function () {
                 $channelCol.find('input[name="frequency"]').val(freq.toFixed(1));
                 $channelCol.find('input[name="frequency"]').change();
 
+                // Sets the base frequency only: an FM modulator stays connected to it
                 if (! isNaN(freq)) {
                     osc.freq(freq);
-                    const fmFrequency = parseFloat($channelCol.find('input[name=fm-frequency]').val());
-                    const fmDepth = parseFloat($channelCol.find('input[name=fm-depth]').val());
-                    const fmType = $channelCol.find('select[name=fm-type]').val();
-                    if (fmFrequency > 0 && fmDepth > 0 && fmType != 'none')
-                        osc.freq(freqModulator);
                 }
             }
 
