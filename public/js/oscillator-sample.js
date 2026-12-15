@@ -61,13 +61,18 @@ function sampleOscillators() {
         leftFreq: 200,
         rightFreq: 200,
         leftBaseFreq: 200,
-        rightBaseFreq: 200
+        rightBaseFreq: 200,
+        // Each channel's own volume, without its modulation: 0 while it is stopped, set
+        // to 0, or in the off part of an on/off cycle
+        leftBaseAmp: 0,
+        rightBaseAmp: 0
     };
 
     if (typeof leftOsc !== 'undefined' && leftOsc.started) {
         const amplL = typeof wavLa !== 'undefined' ? wavLa.waveform()[0] : 0;
         const amplL2 = typeof wavLa2 !== 'undefined' ? wavLa2.waveform()[0] : 0;
-        sample.leftAmp = Math.min(Math.abs(leftOsc.getAmp() + amplL + amplL2), 1);
+        sample.leftBaseAmp = leftOsc.getAmp();
+        sample.leftAmp = Math.min(Math.abs(sample.leftBaseAmp + amplL + amplL2), 1);
 
         const freqL = typeof wavLf !== 'undefined' ? wavLf.waveform('float')[0] : 0;
         sample.leftBaseFreq = leftOsc.getFreq();
@@ -77,7 +82,8 @@ function sampleOscillators() {
     if (typeof rightOsc !== 'undefined' && rightOsc.started) {
         const amplR = typeof wavRa !== 'undefined' ? wavRa.waveform()[0] : 0;
         const amplR2 = typeof wavRa2 !== 'undefined' ? wavRa2.waveform()[0] : 0;
-        sample.rightAmp = Math.min(Math.abs(rightOsc.getAmp() + amplR + amplR2), 1);
+        sample.rightBaseAmp = rightOsc.getAmp();
+        sample.rightAmp = Math.min(Math.abs(sample.rightBaseAmp + amplR + amplR2), 1);
 
         const freqR = typeof wavRf !== 'undefined' ? wavRf.waveform('float')[0] : 0;
         sample.rightBaseFreq = rightOsc.getFreq();

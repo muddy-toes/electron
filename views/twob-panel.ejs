@@ -1,8 +1,14 @@
-<div id="twob-panel" class="coyote-panel hidden">
+<%# The 2B panel, in Electron's panel style. Connected, it
+    shows what the box reports (mode, knobs, supply) beside min power; not connected,
+    what ended the last connection and a Reconnect. The knobs are the only volume: the
+    page sends each channel as a share of its knob. %>
+<div id="twob-panel" class="coyote-panel twob-panel hidden">
     <div class="coyote-header" onclick="toggleTwoBPanel()">
         <h3>
             <span class="toggle-icon">&#9658;</span>
             TwoBridge (2B)
+            <span class="twob-summary" id="twob-summary"></span>
+            <span class="twob-dot" id="twob-dot" hidden></span>
         </h3>
         <div class="coyote-header-buttons">
             <button class="coyote-resume" id="twob-start-btn" onclick="event.stopPropagation(); twoBStart()" style="display: none;">Start output</button>
@@ -15,36 +21,61 @@
             Web Serial is not supported in this browser. Please use Chrome, Edge, or Opera on a desktop computer.
         </div>
 
-        <div class="coyote-status">
-            <div class="coyote-status-text disconnected" id="twob-status-text">
-                Status: Disconnected
+        <div class="coyote-status twob-status">
+            <span class="coyote-status-text disconnected" id="twob-status-text">Status: Disconnected</span>
+            <span class="twob-facts" id="twob-facts"></span>
+            <span class="twob-mode" id="twob-mode" hidden></span>
+        </div>
+
+        <div class="coyote-settings twob-device" id="twob-device" hidden>
+            <div class="coyote-setting">
+                <div class="twob-volume-head">
+                    <label>Volume</label>
+                    <label class="twob-swap">
+                        <input type="checkbox" id="twob-swap" onchange="setTwoBSwap(this.checked)">
+                        Swap A/B
+                    </label>
+                </div>
+                <div class="twob-dials">
+                    <div class="twob-dial">
+                        <svg viewBox="0 0 100 100" role="img" id="twob-knob-a">
+                            <circle class="track" cx="50" cy="50" r="40"/>
+                            <circle class="value" cx="50" cy="50" r="40" stroke-dasharray="0 251.3"/>
+                            <text x="50" y="58"></text>
+                        </svg>
+                        <span>A</span>
+                    </div>
+                    <div class="twob-dial">
+                        <svg viewBox="0 0 100 100" role="img" id="twob-knob-b">
+                            <circle class="track" cx="50" cy="50" r="40"/>
+                            <circle class="value" cx="50" cy="50" r="40" stroke-dasharray="0 251.3"/>
+                            <text x="50" y="58"></text>
+                        </svg>
+                        <span>B</span>
+                    </div>
+                </div>
+                <span class="twob-hint">Set on the 2B's knobs. After a stop it starts at zero, so turn the knobs up once output starts.</span>
             </div>
-            <div class="coyote-live-values" id="twob-live-values" style="display: none;">
-                A: <span id="twob-val-a">&ndash;</span> (knob <span id="twob-knob-a">&ndash;</span>)
-                &nbsp;|&nbsp;
-                B: <span id="twob-val-b">&ndash;</span> (knob <span id="twob-knob-b">&ndash;</span>)
-                &nbsp;|&nbsp;
-                <span id="twob-supply">-</span>
+
+            <div class="coyote-setting">
+                <label for="twob-minimum-a">Min power</label>
+                <div class="coyote-setting-row">
+                    <span class="twob-letter">A</span>
+                    <input type="range" id="twob-minimum-a" min="0" max="100" value="0" aria-label="Channel A min power"
+                           oninput="updateTwoBSetting('minimumA', this.value)">
+                    <span class="value-display" id="twob-minimum-a-display">0%</span>
+                </div>
+                <div class="coyote-setting-row">
+                    <span class="twob-letter">B</span>
+                    <input type="range" id="twob-minimum-b" min="0" max="100" value="0" aria-label="Channel B min power"
+                           oninput="updateTwoBSetting('minimumB', this.value)">
+                    <span class="value-display" id="twob-minimum-b-display">0%</span>
+                </div>
+                <span class="twob-hint">A channel that is on never drops below this share of its knob. A stopped channel, a volume of 0 and the off part of an on/off cycle still go to zero.</span>
             </div>
         </div>
 
-        <div class="coyote-error" id="twob-error" style="display: none;"></div>
-
-        <div class="coyote-scan-buttons" id="twob-scan-buttons">
-            <button class="coyote-scan-btn" id="twob-connect-btn" onclick="twoBConnect()">Connect TwoBridge (2B) over USB</button>
-            <div class="coyote-pairing-hint">
-                <strong>Only for a 2B running the TwoBridge replacement firmware; the 2B's original firmware
-                is not supported.</strong> Plug the 2B in over USB, connect, select
-                Bridge on the box, then press Start output. The box's own A/B knobs set the ceiling.
-                E-STOP (or Esc) ends the output on the box.
-            </div>
-        </div>
-
-        <div class="coyote-disconnect-buttons" id="twob-disconnect-buttons" style="display: none;">
-            <button class="coyote-disconnect-btn" onclick="twoBDisconnect()">Disconnect</button>
-        </div>
-
-        <div class="coyote-settings">
+        <div class="coyote-settings" id="twob-settings">
             <div class="coyote-setting coyote-freq-band">
                 <div class="coyote-freq-label-row">
                     <div class="coyote-freq-mapping-label">
@@ -83,12 +114,37 @@
             </div>
 
             <div class="coyote-setting">
-                <div class="coyote-checkbox-setting">
-                    <input type="checkbox" id="twob-soft-ramp" checked
-                           onchange="updateTwoBSetting('softRampEnabled', this.checked)">
-                    <label for="twob-soft-ramp">Soft ramp on start and on re-entering Bridge (5 seconds)</label>
+                <label for="twob-start-ramp">Start ramp</label>
+                <div class="coyote-setting-row">
+                    <input type="range" id="twob-start-ramp" min="0.1" max="5" step="0.1" value="5"
+                           oninput="updateTwoBSetting('startRampSeconds', this.value)">
+                    <span class="value-display" id="twob-start-ramp-display">5.0 s</span>
                 </div>
+                <span class="twob-hint">How long the 2B takes to come up on Start output and on re-entering Bridge. Audio is unaffected.</span>
             </div>
+        </div>
+
+        <div class="coyote-error twob-ended" id="twob-ended" role="status" hidden>
+            <div>
+                <strong id="twob-ended-title"></strong>
+                <div id="twob-ended-detail"></div>
+            </div>
+            <button class="coyote-scan-btn" id="twob-reconnect-btn" onclick="twoBReconnect()">Reconnect</button>
+        </div>
+
+        <div class="coyote-scan-buttons" id="twob-scan-buttons">
+            <button class="coyote-scan-btn" id="twob-connect-btn" onclick="twoBConnect()">Connect TwoBridge (2B) over USB</button>
+            <div class="coyote-pairing-hint">
+                <strong>Only for a 2B running the TwoBridge replacement firmware; the 2B's original firmware
+                is not supported.</strong><br>
+                Plug the 2B in over USB, connect, select
+                Bridge on the box, then press Start output. Volume is set on the 2B's knobs.
+                E-STOP (or Esc) ends the output on the box.
+            </div>
+        </div>
+
+        <div class="coyote-disconnect-buttons" id="twob-disconnect-buttons" style="display: none;">
+            <button class="coyote-disconnect-btn" onclick="twoBDisconnect()">Disconnect</button>
         </div>
     </div>
 </div>

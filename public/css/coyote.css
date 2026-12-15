@@ -385,3 +385,179 @@
 .coyote-panel.hidden {
     display: none;
 }
+
+/* The 2B panel's own parts: the box's mode, its knobs, what ended a connection */
+
+.twob-panel [hidden] {
+    display: none !important;
+}
+
+.twob-panel .twob-summary {
+    font-size: 14px;
+    font-weight: normal;
+}
+
+.twob-panel .twob-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.twob-panel .twob-dot[data-tone="ok"] {
+    background: #28a745;
+}
+
+.twob-panel .twob-dot[data-tone="warn"] {
+    background: #ffc107;
+}
+
+.twob-panel .twob-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.twob-panel .twob-facts {
+    font-size: 13px;
+    color: #8a6040;
+}
+
+.twob-panel .twob-mode {
+    font-size: 12px;
+    font-weight: bold;
+    padding: 2px 8px;
+    border-radius: 10px;
+}
+
+.twob-panel .twob-mode[data-tone="ok"] {
+    background: #d4edda;
+    color: #1e6b30;
+}
+
+.twob-panel .twob-mode[data-tone="warn"] {
+    background: #fff3cd;
+    color: #856404;
+}
+
+.twob-panel .twob-ended {
+    margin: 15px 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+}
+
+.twob-panel .twob-ended .coyote-scan-btn {
+    flex: none;
+}
+
+.twob-panel .twob-device {
+    margin-bottom: 15px;
+}
+
+.twob-panel .twob-dials {
+    display: flex;
+    justify-content: flex-start;
+    gap: 30px;
+}
+
+.twob-panel .twob-dial {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-weight: bold;
+}
+
+.twob-panel .twob-dial svg {
+    width: 76px;
+    height: 76px;
+}
+
+.twob-panel .twob-dial circle {
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    transform: rotate(135deg);
+    transform-origin: 50% 50%;
+}
+
+.twob-panel .twob-dial .track {
+    stroke: rgba(181, 112, 48, 0.25);
+    stroke-dasharray: 188.5 251.3;
+}
+
+.twob-panel .twob-dial .value {
+    stroke: #b57030;
+}
+
+.twob-panel .twob-dial text {
+    text-anchor: middle;
+    font-size: 22px;
+    font-weight: bold;
+    fill: #704020;
+}
+
+/* Each box's content from the top, not spread over the height of its neighbour */
+.twob-panel .coyote-setting {
+    align-content: start;
+}
+
+.twob-panel .coyote-setting-row + .coyote-setting-row {
+    margin-top: 8px;
+}
+
+.twob-panel .twob-status .coyote-status-text {
+    margin-bottom: 0;
+}
+
+/* An explanation under a setting: plain small text, not the Coyote's key badge */
+.twob-panel .twob-hint {
+    font-size: 12px;
+    color: #8a6040;
+    margin-top: 8px;
+}
+
+/* Values on one line and one width, so the sliders end in the same place */
+.twob-panel .coyote-setting .value-display {
+    white-space: nowrap;
+    min-width: 3.5em;
+    text-align: right;
+}
+
+.twob-panel .coyote-freq-label-row {
+    justify-content: flex-start;
+    align-items: baseline;
+}
+
+.twob-panel .coyote-freq-mapping {
+    justify-content: flex-start;
+}
+
+.twob-panel .twob-letter {
+    font-weight: bold;
+    width: 1em;
+}
+
+.twob-panel .coyote-disconnect-buttons,
+.twob-panel .coyote-scan-buttons {
+    margin: 15px 0 0;
+}
+
+/* The volume box's heading, with Swap A/B on its right */
+.twob-panel .twob-volume-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.twob-panel .coyote-setting .twob-swap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: normal;
+    white-space: nowrap;
+    cursor: pointer;
+}

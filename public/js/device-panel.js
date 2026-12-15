@@ -57,7 +57,8 @@ class DevicePanel {
         this.el('freq-high').value = settings.freqBandHigh;
         this.el('freq-width').value = settings.freqCenterWidth;
         this.showFreqMappingMode(settings.freqMappingMode || 'fixed');
-        this.el('soft-ramp').checked = settings.softRampEnabled;
+        const softRamp = this.el('soft-ramp');
+        if (softRamp) softRamp.checked = settings.softRampEnabled;
     }
 
     showMax(channel, value) {

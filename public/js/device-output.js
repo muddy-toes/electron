@@ -129,10 +129,10 @@ class DeviceOutput {
         this.saveSettings();
     }
 
-    startSoftRamp() {
+    startSoftRamp(duration = this.settings.softRampDuration) {
         this.ramping = true;
         this.rampStartTime = Date.now();
-        this.rampDuration = this.settings.softRampDuration;
+        this.rampDuration = duration;
     }
 
     // The soft ramp's current factor, 0-1. Ends the ramp once it has run its course.
@@ -161,13 +161,20 @@ class DeviceOutput {
     }
 
     // Both channels now: amplitude (0-1, soft ramp applied, max intensity not yet),
-    // frequency in Hz, and the band each frequency maps over
+    // frequency in Hz, and the band each frequency maps over. For a device that maps the
+    // level before the ramp: the level without it, the ramp factor, and whether each
+    // channel is on (its own volume above 0).
     sampleOutput() {
         const sample = sampleOscillators();
         const ramp = this.currentRampFactor();
         return {
             ampA: sample.leftAmp * ramp,
             ampB: sample.rightAmp * ramp,
+            levelA: sample.leftAmp,
+            levelB: sample.rightAmp,
+            onA: sample.leftBaseAmp > 0,
+            onB: sample.rightBaseAmp > 0,
+            ramp,
             freqA: sample.leftFreq,
             freqB: sample.rightFreq,
             bands: frequencyBandsOf(this.settings, sample)
