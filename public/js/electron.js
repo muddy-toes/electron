@@ -176,7 +176,7 @@ $(document).ready(function () {
             osc.amp(vol_current, tAtt[ch]);
         }
         clearTimeout(onOffTimeouts[ch]);
-        onOffTimeouts[ch] = setTimeout(function(){ onOffCycle_Off(ch) }, tOn[ch] * 1000);
+        onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(function(){ onOffCycle_Off(ch) }, tOn[ch] * 1000);
     }
 
     function onOffCycle_Off(ch) {
@@ -187,7 +187,14 @@ $(document).ready(function () {
             osc.amp(0, 0.005);  // 5ms fade-out for snappy response
         }
         clearTimeout(onOffTimeouts[ch]);
-        onOffTimeouts[ch] = setTimeout(function(){ onOffCycle_On(ch) }, tOff[ch] * 1000);
+        onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(function(){ onOffCycle_On(ch) }, tOff[ch] * 1000);
+    }
+
+    // With on and off times both 0 neither phase changes the volume, so the cycle is not
+    // run: scheduling it anyway bounced between the two on 0 ms timers for as long as the
+    // channel played, keeping the CPU busy for nothing
+    function noOnOffCycle(ch) {
+        return tOn[ch] === 0 && tOff[ch] === 0;
     }
 
     function numberOr(value, fallback) {
