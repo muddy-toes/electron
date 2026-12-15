@@ -104,6 +104,10 @@ class DevicePanel {
     updateSetting(setting, value) {
         this.device.setSetting(setting, value);
 
+        // A frequency field shows what the setting kept, as a field left empty keeps it
+        const freqField = DevicePanel.freqFields[setting];
+        if (freqField) this.el(freqField).value = this.device.settings[setting];
+
         if (setting === 'maxIntensityA') {
             this.el('max-a-display').textContent = this.maxText(value);
         } else if (setting === 'maxIntensityB') {
@@ -169,6 +173,13 @@ class DevicePanel {
 
 // Every panel on the page, for the keys
 DevicePanel.panels = [];
+
+// The frequency settings' fields, by setting
+DevicePanel.freqFields = {
+    freqBandLow: 'freq-low',
+    freqBandHigh: 'freq-high',
+    freqCenterWidth: 'freq-width'
+};
 
 // Keyboard shortcuts for max intensity: V/B = Channel A down/up, N/M = Channel B down/up,
 // on every device with max intensities whose panel is open

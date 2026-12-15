@@ -103,7 +103,15 @@ class DeviceOutput {
         try {
             const saved = localStorage.getItem(this.storageKey);
             if (saved) {
-                return { ...this.defaultSettings, ...JSON.parse(saved) };
+                // A number saved as null, as NaN is, or as anything else that is not a
+                // number, falls back to its default
+                const settings = { ...this.defaultSettings, ...JSON.parse(saved) };
+                for (const [key, value] of Object.entries(this.defaultSettings)) {
+                    if (typeof value === 'number' && !Number.isFinite(settings[key])) {
+                        settings[key] = value;
+                    }
+                }
+                return settings;
             }
         } catch (e) {
             console.warn('Failed to load ' + this.storageKey + ':', e);
@@ -120,14 +128,17 @@ class DeviceOutput {
     }
 
     // A value from the panel: the soft ramp switch as a boolean, the mapping mode as is,
-    // every other setting as a whole number
+    // every other setting as a whole number. A field left empty, or holding no number,
+    // keeps the setting as it was.
     setSetting(setting, value) {
         if (setting === 'softRampEnabled') {
             this.settings[setting] = !!value;
         } else if (setting === 'freqMappingMode') {
             this.settings[setting] = value;
         } else {
-            this.settings[setting] = parseInt(value, 10);
+            const number = parseInt(value, 10);
+            if (Number.isNaN(number)) return;
+            this.settings[setting] = number;
         }
         this.saveSettings();
     }

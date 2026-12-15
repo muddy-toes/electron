@@ -111,21 +111,23 @@ function sampleOscillators() {
 
 // The frequency band a channel's frequency maps over, per the shared mapping settings:
 // a fixed band, or one of `freqCenterWidth` centred on the channel's base frequency.
+// Each band runs low to high whichever way round its ends were entered; it can still
+// be empty, with both ends equal.
 function frequencyBandsOf(settings, sample) {
+    let a, b;
     if (settings.freqMappingMode === 'centered') {
         const halfWidth = settings.freqCenterWidth / 2;
-        return {
-            lowA: Math.max(10, sample.leftBaseFreq - halfWidth),
-            highA: sample.leftBaseFreq + halfWidth,
-            lowB: Math.max(10, sample.rightBaseFreq - halfWidth),
-            highB: sample.rightBaseFreq + halfWidth
-        };
+        a = [Math.max(10, sample.leftBaseFreq - halfWidth), sample.leftBaseFreq + halfWidth];
+        b = [Math.max(10, sample.rightBaseFreq - halfWidth), sample.rightBaseFreq + halfWidth];
+    } else {
+        a = [settings.freqBandLow, settings.freqBandHigh];
+        b = a;
     }
     return {
-        lowA: settings.freqBandLow,
-        highA: settings.freqBandHigh,
-        lowB: settings.freqBandLow,
-        highB: settings.freqBandHigh
+        lowA: Math.min(...a),
+        highA: Math.max(...a),
+        lowB: Math.min(...b),
+        highB: Math.max(...b)
     };
 }
 
