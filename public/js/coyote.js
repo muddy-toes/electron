@@ -89,8 +89,12 @@ class CoyoteDevice extends DeviceOutput {
         // too, when the device lacks a service or characteristic, and that is a failure
         // to show.
         try {
+            const filters = [{ namePrefix: config.NAME_PREFIX }];
+            if (config.MANUFACTURER_ID !== undefined) {
+                filters.push({ manufacturerData: [{ companyIdentifier: config.MANUFACTURER_ID }] });
+            }
             this.device = await navigator.bluetooth.requestDevice({
-                filters: [{ namePrefix: config.NAME_PREFIX }],
+                filters,
                 optionalServices: [config.SERVICE_UUID]
             });
         } catch (e) {
@@ -355,9 +359,15 @@ class CoyoteDevice extends DeviceOutput {
         await this.charWaveB.writeValueWithoutResponse(waveBBytes);
     }
 
+    // The device's name, or its model for one that advertises none
+    deviceName() {
+        if (!this.device) return null;
+        return this.device.name || (this.version === 'v2' ? 'Coyote V2' : 'Coyote V3');
+    }
+
     // Update status and notify callback
     updateStatus(status) {
-        super.updateStatus(status, this.device ? this.device.name : null);
+        super.updateStatus(status, this.deviceName());
     }
 
     // Get current state for UI display
@@ -365,7 +375,7 @@ class CoyoteDevice extends DeviceOutput {
         return {
             connected: this.connected,
             version: this.version,
-            deviceName: this.device ? this.device.name : null,
+            deviceName: this.deviceName(),
             intensityA: this.currentIntensityA,
             intensityB: this.currentIntensityB,
             maxA: this.version === 'v2' ? COYOTE_V2.MAX_INTENSITY : COYOTE_V3.MAX_INTENSITY,

@@ -15,6 +15,9 @@ const COYOTE_V2 = {
 // V3 Device Constants
 const COYOTE_V3 = {
     NAME_PREFIX: '47',
+    // A Coyote 3 can advertise without a name, with only manufacturer data under this ID,
+    // so the chooser looks for either
+    MANUFACTURER_ID: 0xAA5D,
     SERVICE_UUID: '0000180c-0000-1000-8000-00805f9b34fb',
     CHAR_WRITE: '0000150a-0000-1000-8000-00805f9b34fb',
     CHAR_NOTIFY: '0000150b-0000-1000-8000-00805f9b34fb',
