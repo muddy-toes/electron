@@ -21,20 +21,30 @@ a {
     color: white;
 }
 
-#status-message,
-#initialize-audio,
-#ride-info,
-#drive-info {
-    background: #303030;
-}
-
-#status-message,
-#initialize-audio,
-#ride-info,
-#drive-info {
+#status-message {
     background: #404040;
     border: 1px solid #888;
     color: #ccc;
+}
+
+/* The cards: the driver's and the rider's info, and the rider's feedback */
+#ride-info,
+#drive-info,
+#response-items {
+    background: #303030;
+    color: #ccc;
+}
+
+.controls-container .field input,
+.controls-container .field select {
+    background: #212121;
+    border-color: #555;
+    color: #FFF;
+}
+
+.app-tools #promode-toggler {
+    background-color: #333;
+    color: #fff;
 }
 
 div.color-header {
@@ -180,11 +190,12 @@ html .ui-button.ui-state-disabled:active {
     color: #FFF;
 }
 
-.traffic-light-explanation,
+.traffic-light-explanation {
+    color: #ccc;
+}
+
 .traffic-light-container {
     background: #404040;
-    border: 1px solid #888;
-    color: #ccc;
 }
 
 .emoji-response-box {

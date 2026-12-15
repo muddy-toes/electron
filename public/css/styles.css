@@ -2,6 +2,12 @@ html {
     min-height: 100%;
 }
 
+/* One column for every box on a page, and one gap between them */
+:root {
+    --column: min(90vw, 1240px);
+    --gap: 16px;
+}
+
 body {
     background: #f3f3f3;
     /* Old browsers */
@@ -25,19 +31,21 @@ body {
 #drive-info {
     border: 0;
     border-radius: 5px;
-    margin: 15px auto 15px auto;
-    padding: 15px;
-    width: 90vw;
+    box-sizing: border-box;
+    margin: 0 auto var(--gap);
+    padding: 15px 20px;
+    width: var(--column);
 }
 
 #main-container {
-  padding-top: 0;
+    padding: 0;
 }
 
-#status-message,
-#initialize-audio,
-#ride-info,
-#drive-info {
+#main-container.narrow {
+    width: min(90vw, 680px);
+}
+
+#status-message {
     background: #e0e8ff;
     border: 1px solid #555999;
     color: #555999;
@@ -46,17 +54,44 @@ body {
     text-align: center;
 }
 
+#status-message p {
+    margin: 0.3em 0;
+}
+
+/* The start of a ride: a button under the status line */
 #initialize-audio {
-    font-size: 24px;
-    font-weight: bold;
+    padding: 0;
+    text-align: center;
+}
+
+#initialize-audio a {
+    background: #8bc34a;
+    border-radius: 20px;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
+    color: #FFF;
+    display: inline-block;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 20px;
+    padding: 10px 20px;
+    text-decoration: none;
+}
+
+/* The driver's and the rider's session info: white cards */
+#ride-info,
+#drive-info {
+    background: #FFF;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    color: #444;
+    font-size: 16px;
+    line-height: 1.5em;
+    text-align: left;
 }
 
 #controls {
-		margin: 0 auto;
-		width: 90vw;
-		display: flex;
-		gap: 10px;
-		align-items: stretch;
+    display: flex;
+    gap: var(--gap);
+    align-items: stretch;
 }
 
 #left-channel-column,
@@ -65,27 +100,28 @@ body {
 }
 
 div.color-header {
+    align-items: center;
     border-radius: 20px 20px 0 0;
-    padding: 15px;
-    height: 40px;
+    display: flex;
+    justify-content: space-between;
+    min-height: 40px;
+    padding: 15px 20px;
 }
 
 div.color-header h2 {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    width: fit-content;
+    float: none;
+}
+
+div.color-header div[style*="clear"] {
+    display: none;
 }
 
 #left-channel-column div.color-header {
     background: #03a9f4;
-    padding: 15px;
 }
 
 #right-channel-column div.color-header {
     background: #8bc34a;
-    padding: 15px;
 }
 
 #left-channel-column .content,
@@ -93,7 +129,55 @@ div.color-header h2 {
     background: #FFF;
     color: #444;
     font-weight: 400;
-    padding: 5px 15px 15px;
+    padding: 5px 20px 20px;
+}
+
+/* A channel's rows: label, field and unit on one line, each row the same height */
+.channel-column .content .form-row:not(.volOnOff) {
+    align-items: center;
+    display: flex;
+    gap: 6px;
+    margin-bottom: 6px;
+    min-height: 32px;
+}
+
+.channel-column .content .form-row label {
+    flex: none;
+}
+
+.channel-column .content .form-row > .slider-wrapper {
+    flex: 1;
+    margin-bottom: 14px;
+}
+
+/* Pro Mode's Volume Interval: three rows in one, on the same label, field and unit
+   columns */
+.channel-column .content .form-row.volOnOff {
+    align-items: center;
+    column-gap: 6px;
+    display: grid;
+    grid-template-columns: 230px auto 1fr;
+    row-gap: 6px;
+}
+
+.channel-column .content .form-row.volOnOff br {
+    display: none;
+}
+
+.channel-column .content .form-row.volOnOff span:not(:first-child) {
+    margin-top: 0;
+}
+
+/* Pain Tool and Apply on one line; a rider has neither */
+.channel-actions {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: 1fr 2fr;
+    margin-top: 24px;
+}
+
+.channel-actions:not(:has(button)) {
+    display: none;
 }
 
 #left-channel-column button.apply-btn {
@@ -104,53 +188,68 @@ div.color-header h2 {
     background: #8bc34a;
 }
 
-.roundy-btn {
+/* Buttons: one shape, a pill, in two sizes. Each keeps its colour. */
+.roundy-btn,
+.set-settings,
+.load-file-picker-container {
+    align-items: center;
     background: #757575;
-    border: 1px solid black;
+    border: 0;
     border-radius: 20px;
     box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
     color: #FFF;
     cursor: pointer;
-    font-size: 17px;
+    display: inline-flex;
+    font-family: Cabin, sans-serif;
+    font-size: 14px;
     font-weight: 700;
-    line-height: 1em;
-    padding: 0.5em;
+    gap: 6px;
+    line-height: 18px;
+    padding: 6px 14px;
     text-decoration: none;
+    white-space: nowrap;
 }
 .small.roundy-btn {
     font-size: 14px;
-    line-height: 1.1em
-    padding: 0.7em;
 }
 .roundy-btn[disabled] {
   color: #888;
 }
 
 .circle-icon {
-  border: 1px solid black;
-  border-radius: 20px;
+  align-items: center;
+  border: 1.5px solid black;
+  border-radius: 50%;
+  box-sizing: border-box;
   color: black;
-  min-height: 1rem;
-  min-width: 1.2em;
-  text-align: center;
   cursor: pointer;
-  margin: 0.2rem 0.2em;
+  display: inline-flex;
+  font-weight: 700;
+  height: 24px;
+  justify-content: center;
+  width: 24px;
 }
 
 button.apply-btn,
 button.pain-btn {
     border: 0;
-    border-radius: 5px;
+    border-radius: 20px;
     box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
     color: #FFF;
     cursor: pointer;
     display: block;
     font-family: Cabin, sans-serif;
     font-size: 16px;
-    margin: 30px auto auto;
-    padding: 10px;
+    font-weight: 700;
+    line-height: 20px;
+    margin: 0;
+    padding: 10px 20px;
     text-align: center;
     width: 100%;
+}
+
+#automated-session-form button.apply-btn {
+    margin-top: 24px;
 }
 
 button.pain-btn {
@@ -164,8 +263,8 @@ button.stop-btn {
     box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
     color: #FFF;
     cursor: pointer;
-    float: right;
-    font-size: 18px;
+    font-family: Cabin, sans-serif;
+    font-size: 16px;
     font-weight: 700;
     line-height: 20px;
     padding: 10px 20px;
@@ -181,7 +280,8 @@ button.home-btn {
     color: white;
     letter-spacing: 0.5px;
     cursor: pointer;
-    font-size: 18px;
+    font-family: Cabin, sans-serif;
+    font-size: 16px;
     font-weight: 700;
     line-height: 20px;
     margin-top: 10px;
@@ -225,14 +325,35 @@ h2 {
     margin-top: 10px;
 }
 
+/* The automated session form: wide enough for its longest label, rows of one
+   height, and each hint under the fields it explains */
+#automated-session-form .form-row {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    min-height: 32px;
+}
+
+#automated-session-form .form-row label {
+    width: 300px;
+}
+
+#automated-session-form .form-row .detailed-description {
+    color: #777;
+    flex-basis: 100%;
+    font-size: 13px;
+    margin: 0 0 4px 306px;
+}
+
 .footnotes {
     background: #FFF;
     border-radius: 5px;
-    margin: auto;
-    margin-top: 20px;
-    padding: 25px;
-    text-align: center;
-    width: 1010px;
+    box-sizing: border-box;
+    margin: var(--gap) auto 0;
+    padding: 20px 25px;
+    width: var(--column);
     box-shadow: 0 -2px 3px rgba(0, 0, 0, 0.4) inset;
     text-align: left;
 }
@@ -248,15 +369,21 @@ h2 {
 #sketch-holder-wrapper {
     background: #FFF;
     border-radius: 5px;
-    margin: auto;
-    padding: 25px;
+    box-sizing: border-box;
+    margin: 0 auto var(--gap);
+    padding: 20px;
     text-align: center;
-    width: 980px;
+    width: var(--column);
 }
 
 #sketch-holder {
     box-shadow: 0 -2px 3px rgba(0, 0, 0, 0.4) inset;
     padding: 25px;
+}
+
+/* The sketch is drawn at a fixed width: centred in the card */
+#sketch-holder canvas {
+    margin: 0 auto;
 }
 
 /* Style the tab */
@@ -290,13 +417,58 @@ h2 {
     background-color: #bbb;
 }
 
+/* Device panels on the column too; their own sheet sets a width of its own */
+body #coyote-panel,
+body #twob-panel {
+    box-sizing: border-box;
+    margin: 0 auto var(--gap);
+    width: var(--column);
+}
+
+/* The header: the logo on the left, the page's tools on the right */
+.app-bar {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: space-between;
+    margin: 20px auto var(--gap);
+    width: var(--column);
+}
+
+.app-tools {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.app-tools #coyote-toggler,
+.app-tools #twob-toggler,
+.app-tools #promode-toggler,
+.app-tools #theme-toggler {
+    border-radius: 20px;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
+    cursor: pointer;
+    font-family: Cabin, sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 18px;
+    padding: 6px 14px;
+}
+
+.app-tools #promode-toggler {
+    background: #FFF;
+    border: 0;
+    color: #444;
+}
+
 .electron-title {
     font-family: 'Titillium Web';
-    font-size: 64px;
+    font-size: 44px;
     font-weight: 200;
     letter-spacing: .3em;
-    margin-top: 30px;
-    text-align: center;
+    margin: 0;
     text-shadow: 0 0 18px #1E90FF;
     color: black;
 }
@@ -318,9 +490,13 @@ h2 {
     width: 180px;
 }
 
+/* The home page's four cards, the width of the column, their buttons at the bottom */
 #mode-selector-container {
-    display: inline-flex;
-    width: fit-content;
+    display: grid;
+    gap: var(--gap);
+    grid-template-columns: repeat(4, 1fr);
+    margin: 0 auto;
+    width: var(--column);
 }
 
 div.mode-selector-box {
@@ -328,26 +504,20 @@ div.mode-selector-box {
     border-radius: 5px;
     box-shadow: 0 -2px 3px rgba(0, 0, 0, 0.4) inset;
     color: #333;
-    display: inline-grid;
-    margin-inline: 10px;
+    display: flex;
+    flex-direction: column;
     padding: 20px;
     text-align: center;
-    width: 250px;
 }
 
 #join-session-warning-text {
     color: #a00;
 }
 
-div.mode-selector-box div {
-    height: 190px;
-}
-
 div.mode-selector-box div.home-btn-wrapper {
-    height: fit-content;
     display: flex;
     flex-direction: column-reverse;
-    align-self: end;
+    margin-top: auto;
 }
 
 div.mode-selector-box p {
@@ -371,28 +541,26 @@ div.mode-selector-box p {
 #theme-toggler {
     background-color: #fff;
     border: none;
-    border-radius: 5px;
-    bottom: 20px;
-    box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.15);
     color: #444;
-    cursor: pointer;
-    right: 20px;
     outline: none;
-    padding: 10px 20px;
-    position: fixed;
     text-align: center;
-    z-index: 1000;
-    font-weight: bold;
 }
 
 #theme-toggler:hover {
     background-color: #eee;
 }
 
+/* The rider's feedback: one card, the explanation beside the lights */
 #response-items {
+    align-items: center;
+    background: #FFF;
+    border-radius: 5px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    box-sizing: border-box;
     display: flex;
-    align-items: stretch;
-    justify-content: space-around;
+    gap: var(--gap);
+    margin-bottom: var(--gap);
+    padding: 15px 20px;
 }
 
 #traffic-light button {
@@ -433,23 +601,19 @@ div.mode-selector-box p {
     font-weight: bold;
 }
 
-.traffic-light-explanation,
-.traffic-light-container {
-    background: #e0e8ff;
-    border: 1px solid #555999;
-    border-radius: 5px;
-    color: #555999;
-    font-size: 18px;
-    margin: 0 10px 15px 10px;
-    padding: 15px;
+.traffic-light-explanation {
+    color: #444;
     flex-grow: 1;
+    font-size: 16px;
 }
 
 .traffic-light-container {
-    background: #404040;
-    flex-grow: 0;
-    display: flex;
     align-items: center;
+    background: #404040;
+    border-radius: 5px;
+    display: flex;
+    flex-grow: 0;
+    padding: 5px 10px;
 }
 
 .traffic-light-explanation p,
@@ -492,7 +656,7 @@ div.mode-selector-box p {
     justify-content: center;
     flex-shrink: 0;
     flex-wrap: wrap;
-    margin: 0 10px 15px 10px;
+    margin: 0;
 }
 
 #response-items .emoji-response-box {
@@ -561,40 +725,38 @@ div.mode-selector-box p {
     line-height: 1;
 }
 
+/* The driver's session settings: the three fields on the left, label, field and Set
+   on one grid; the switches and the bottle prompt on the right */
+#rider-count {
+  margin-bottom: 8px;
+}
+
 .controls-container {
-  min-height: 5rem;
-  text-align: left;
+  display: grid;
+  gap: 40px;
+  grid-template-columns: 1fr 1fr;
   .fields {
-    display: inline-block;
-    width: 44%;
     .field {
-      display: flex;
-      justify-content: space-between;
+      align-items: center;
+      display: grid;
+      gap: 10px;
+      grid-template-columns: 210px 1fr auto;
+      margin-bottom: 8px;
       input,select {
-        max-height: 2em;
-        margin-left: 1em;
-        flex-grow: 1;
-      }
-      button {
-        max-height: 2em;
+        border: 1px solid #c5c5c5;
+        border-radius: 3px;
+        box-sizing: border-box;
+        font-family: Cabin, sans-serif;
+        font-size: 15px;
+        height: 30px;
+        min-width: 0;
+        padding: 0 8px;
       }
     }
   }
   .toggles {
-    display: inline-block;
-    margin-left: 8%;
-    width: 46%;
+    line-height: 2.2em;
   }
-}
-
-#driver-name {
-  width: 15.3em;
-}
-#driver-cam-url {
-  width: 20em;
-}
-#driver-comments {
-  width: 17.8em;
 }
 
 .bottle-countdown {
@@ -602,6 +764,7 @@ div.mode-selector-box p {
 }
 
 #drive-info {
+    border: 3px solid transparent;
     transition: border 0.5s ease-out;
 }
 #drive-info.bottle-highlight {
@@ -621,54 +784,45 @@ div.mode-selector-box p {
     vertical-align: bottom;
 }
 
+/* Scripts: one toolbar on the column. Save, Load and Clear Steps on the left,
+   Analyze on the right, messages under them */
 .save-load-bar {
-    width: 90vw;
-    margin: 0 auto;
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap-reverse;
-}
-
-.save-load-bar .slb-left {
-    display: flex;
-    flex-grow: 1;
-    justify-content: center;
     align-items: center;
-}
-
-.save-load-bar .slb-middle {
     display: flex;
-    flex-grow: 1;
-    justify-content: center;
-    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 auto var(--gap);
+    width: var(--column);
 }
 
+.save-load-bar .slb-left,
+.save-load-bar .slb-middle,
+.save-load-bar .slb-right,
 #clear-steps-container,
 #save-script-container {
     display: contents;
 }
 
-.save-load-bar .slb-right {
-    display: flex;
-    flex-grow: 1;
-    justify-content: center;
-    align-items: center;
+#save-session-messages { order: 1; }
+.load-file-picker-container { order: 2; }
+.save-load-bar .player-container { order: 3; }
+#clear-steps { order: 4; }
+#clear-steps-help { order: 5; }
+.analyze-script-link { order: 6; }
+#messages-target { order: 7; flex-basis: 100%; }
+
+/* The file field covers its pill, unseen, so the pill opens the chooser */
+.load-file-picker-container {
+    overflow: hidden;
+    position: relative;
 }
 
-.load-file-picker-container {
-    background: #757575;
-    border: 1px solid black;
-    border-radius: 20px;
-    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
-    color: #FFF;
+.load-file-picker-container input[type="file"] {
     cursor: pointer;
-    float: right;
-    font-size: 18px;
-    font-weight: 700;
-    line-height: 20px;
-    padding: 10px 20px;
-    position: relative;
-    max-width: 22em;
+    inset: 0;
+    opacity: 0;
+    position: absolute;
+    width: 100%;
 }
 
 #cancel-script {
@@ -689,20 +843,24 @@ ul.public-session-list li {
   font-size: 1.2em;
 }
 
+/* Ride Info: the driver on the left, where riders are camming on the right */
 #ride-info {
+  column-gap: 40px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   position: relative;
-  min-height: 10rem;
+}
+
+#ride-info > * {
+  grid-column: 1;
 }
 
 #ride-info h3 {
-  text-align: left;
-  margin-top: -0.9rem;
-  margin-left: -0.5em;
+  margin: 0 0 4px;
 }
 
 #driver-nametag {
-  text-align: left;
-  margin-top: -1em;
+  margin: 0;
 }
 #driver-nametag .nametag {
   font-weight: bold;
@@ -723,12 +881,10 @@ ul.public-session-list li {
   margin-left: 0.5em;
 }
 
-#cam-url {
-  border: 1px solid #888;
-  position: absolute;
-  top: 0;
-  right: 1em;
-  width: 40%;
+#ride-info > #cam-url {
+  grid-column: 2;
+  grid-row: 1 / span 6;
+  margin: 0;
 }
 #cam-url .cam-url-link {
   font-size: 0.8em;
@@ -823,8 +979,12 @@ ul.public-session-list li {
     background: #555999;
     color: white;
     border: none;
-    border-radius: 5px;
-    padding: 12px 30px;
-    font-size: 18px;
+    border-radius: 20px;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
+    font-family: Cabin, sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 20px;
+    padding: 10px 20px;
     cursor: pointer;
 }
