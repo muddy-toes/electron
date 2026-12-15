@@ -495,7 +495,8 @@ $(function () {
 
     function transient_message(msg) {
         const tidx = transient_idx++;
-        $('#status-message').append(`<p class="transient" id="transient${tidx}">${msg}</p>`);
+        // As text: messages can carry a loaded file's comments, which must not run as HTML
+        $('#status-message').append($(`<p class="transient" id="transient${tidx}"></p>`).text(msg));
         setTimeout(function() { $(`#transient${tidx}`).slideUp(1000, function() { $(this).remove() }) }, 5000);
     }
 
