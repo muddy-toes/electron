@@ -63,6 +63,8 @@ function isAudioRunning() {
 
 // Both channels as they sound now. While the audio is not running nothing sounds, so
 // the sample is silence, with `audible` false.
+// The modulators are read as floats: p5's default waveform() reads bytes and maps 128,
+// silence, to 1/255 rather than 0, so a quiet channel would never reach zero.
 function sampleOscillators() {
     const sample = {
         audible: isAudioRunning(),
@@ -83,8 +85,8 @@ function sampleOscillators() {
     }
 
     if (typeof leftOsc !== 'undefined' && leftOsc.started) {
-        const amplL = typeof wavLa !== 'undefined' ? wavLa.waveform()[0] : 0;
-        const amplL2 = typeof wavLa2 !== 'undefined' ? wavLa2.waveform()[0] : 0;
+        const amplL = typeof wavLa !== 'undefined' ? wavLa.waveform('float')[0] : 0;
+        const amplL2 = typeof wavLa2 !== 'undefined' ? wavLa2.waveform('float')[0] : 0;
         sample.leftBaseAmp = leftOsc.getAmp();
         sample.leftAmp = Math.min(Math.abs(sample.leftBaseAmp + amplL + amplL2), 1);
 
@@ -94,8 +96,8 @@ function sampleOscillators() {
     }
 
     if (typeof rightOsc !== 'undefined' && rightOsc.started) {
-        const amplR = typeof wavRa !== 'undefined' ? wavRa.waveform()[0] : 0;
-        const amplR2 = typeof wavRa2 !== 'undefined' ? wavRa2.waveform()[0] : 0;
+        const amplR = typeof wavRa !== 'undefined' ? wavRa.waveform('float')[0] : 0;
+        const amplR2 = typeof wavRa2 !== 'undefined' ? wavRa2.waveform('float')[0] : 0;
         sample.rightBaseAmp = rightOsc.getAmp();
         sample.rightAmp = Math.min(Math.abs(sample.rightBaseAmp + amplR + amplR2), 1);
 
