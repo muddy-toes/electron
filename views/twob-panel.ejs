@@ -7,7 +7,7 @@
         <h3>
             <span class="toggle-icon">&#9658;</span>
             TwoBridge (2B)
-            <span class="twob-summary" id="twob-summary"></span>
+            <span class="device-summary" id="twob-summary"></span>
             <span class="twob-dot" id="twob-dot" hidden></span>
         </h3>
         <div class="coyote-header-buttons">
@@ -54,7 +54,7 @@
                         <span>B</span>
                     </div>
                 </div>
-                <span class="twob-hint">Set on the 2B's knobs. After a stop it starts at zero, so turn the knobs up once output starts.</span>
+                <span class="device-hint">Set on the 2B's knobs. After a stop it starts at zero, so turn the knobs up once output starts.</span>
             </div>
 
             <div class="coyote-setting">
@@ -71,7 +71,7 @@
                            oninput="updateTwoBSetting('minimumB', this.value)">
                     <span class="value-display" id="twob-minimum-b-display">0%</span>
                 </div>
-                <span class="twob-hint">A channel that is on never drops below this share of its knob. A stopped channel, a volume of 0 and the off part of an on/off cycle still go to zero.</span>
+                <span class="device-hint">A channel that is on never drops below this share of its knob. A stopped channel, a volume of 0 and the off part of an on/off cycle still go to zero.</span>
             </div>
         </div>
 
@@ -120,7 +120,7 @@
                            oninput="updateTwoBSetting('startRampSeconds', this.value)">
                     <span class="value-display" id="twob-start-ramp-display">5.0 s</span>
                 </div>
-                <span class="twob-hint">How long the 2B takes to come up on Start output and on re-entering Bridge. Audio is unaffected.</span>
+                <span class="device-hint">How long the 2B takes to come up on Start output and on re-entering Bridge. Audio is unaffected.</span>
             </div>
         </div>
 

@@ -273,6 +273,13 @@ class CoyoteDevice extends DeviceOutput {
         }
     }
 
+    // A max intensity as the strength a Coyote 3 gets at full volume, on the 0-200 scale
+    // DG-LAB's app shows. None for a V2, which takes 0-2047 instead.
+    strengthOf(percent) {
+        if (this.version === 'v2') return null;
+        return mapAmplitudeToIntensity(1, percent, COYOTE_V3.MAX_INTENSITY);
+    }
+
     // One B0 packet holding four 25ms slots. The level goes in the strength byte, as it
     // did when a packet carried one sample: strength 80 at 12% waveform intensity feels
     // far stronger than strength 10 at 100%. So the strength is the packet's loudest

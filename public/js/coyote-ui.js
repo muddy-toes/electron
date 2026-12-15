@@ -52,7 +52,6 @@
         const statusText = document.getElementById('coyote-status-text');
         const scanButtons = document.getElementById('coyote-scan-buttons');
         const disconnectButtons = document.getElementById('coyote-disconnect-buttons');
-        const liveValues = document.getElementById('coyote-live-values');
 
         if (!statusText) return;
 
@@ -65,7 +64,6 @@
                 statusText.textContent = 'Status: Disconnected';
                 scanButtons.style.display = 'flex';
                 disconnectButtons.style.display = 'none';
-                liveValues.style.display = 'none';
                 enableScanButtons(true);
                 // Reset intensity sliders to zero for safety
                 panel.resetMax();
@@ -81,25 +79,24 @@
                 statusText.textContent = 'Status: Connected to ' + (deviceName || 'device');
                 scanButtons.style.display = 'none';
                 disconnectButtons.style.display = 'flex';
-                liveValues.style.display = 'block';
-                updateMaxDisplay();
+                // Now the version is known, the strengths follow it
+                panel.showSettings();
                 break;
         }
+        updateLiveValues();
         updateResumeButton();
     }
 
-    function updateMaxDisplay() {
-        const state = window.coyoteDevice.getState();
-        document.getElementById('coyote-max-a').textContent = state.maxA;
-        document.getElementById('coyote-max-b').textContent = state.maxA;
-    }
-
+    // What is being sent, in the header, so a closed panel still shows it
     function updateLiveValues() {
-        if (!window.coyoteDevice.connected) return;
+        const summary = document.getElementById('coyote-summary');
+        if (!window.coyoteDevice.connected) {
+            summary.textContent = '';
+            return;
+        }
 
         const state = window.coyoteDevice.getState();
-        document.getElementById('coyote-val-a').textContent = state.intensityA;
-        document.getElementById('coyote-val-b').textContent = state.intensityB;
+        summary.textContent = '· A ' + state.intensityA + '/' + state.maxA + ' · B ' + state.intensityB + '/' + state.maxA;
         // Escape can E-STOP without a click here
         updateResumeButton();
     }

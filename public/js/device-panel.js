@@ -63,7 +63,13 @@ class DevicePanel {
 
     showMax(channel, value) {
         this.el('max-' + channel + '-slider').value = value;
-        this.el('max-' + channel + '-display').textContent = value + '%';
+        this.el('max-' + channel + '-display').textContent = this.maxText(value);
+    }
+
+    // The percentage, then the strength it sends where the device has a scale to show
+    maxText(value) {
+        const strength = this.device.strengthOf ? this.device.strengthOf(value) : null;
+        return value + '%' + (strength === null ? '' : ' · ' + strength);
     }
 
     // After a disconnect, or a connect that failed or was cancelled: both max intensities
@@ -82,9 +88,9 @@ class DevicePanel {
         this.device.setSetting(setting, value);
 
         if (setting === 'maxIntensityA') {
-            this.el('max-a-display').textContent = value + '%';
+            this.el('max-a-display').textContent = this.maxText(value);
         } else if (setting === 'maxIntensityB') {
-            this.el('max-b-display').textContent = value + '%';
+            this.el('max-b-display').textContent = this.maxText(value);
         }
     }
 

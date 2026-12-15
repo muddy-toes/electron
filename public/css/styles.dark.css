@@ -317,10 +317,6 @@ html .ui-button.ui-state-disabled:active {
     background: rgba(255, 255, 255, 0.06);
 }
 
-.coyote-panel .coyote-live-values {
-    color: #ccc;
-}
-
 .coyote-panel .coyote-scan-btn {
     background: #404040;
     border-color: #777;
@@ -332,16 +328,11 @@ html .ui-button.ui-state-disabled:active {
 }
 
 .coyote-panel .coyote-pairing-hint,
-.coyote-panel .coyote-key-hint,
+.coyote-panel .device-hint,
 .coyote-panel .coyote-freq-divider,
 .coyote-panel .coyote-freq-note,
-.twob-panel .twob-facts,
-.twob-panel .twob-hint {
+.twob-panel .twob-facts {
     color: #c0a080;
-}
-
-.coyote-panel .coyote-key-hint {
-    background: rgba(255, 255, 255, 0.06);
 }
 
 .coyote-panel .coyote-setting input[type="number"] {

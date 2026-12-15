@@ -130,12 +130,6 @@
     color: #ffc107;
 }
 
-.coyote-panel .coyote-live-values {
-    font-family: monospace;
-    font-size: 14px;
-    color: #333;
-}
-
 .coyote-panel .coyote-scan-buttons {
     display: flex;
     flex-wrap: wrap;
@@ -236,18 +230,6 @@
     font-family: monospace;
     font-size: 14px;
     margin-left: 5px;
-}
-
-.coyote-panel .coyote-key-hint {
-    font-family: monospace;
-    font-size: 10px;
-    color: #8a6040;
-    background: rgba(0, 0, 0, 0.08);
-    padding: 2px 6px;
-    border-radius: 3px;
-    margin-left: 5px;
-    margin-right: 5em;
-    float: right;
 }
 
 .coyote-panel .coyote-setting-row {
@@ -386,16 +368,72 @@
     display: none;
 }
 
-/* The 2B panel's own parts: the box's mode, its knobs, what ended a connection */
+/* What both panels share: the header's summary, boxes filled from the top, rows, hints
+   and values of one size, everything left-aligned, and the buttons at the bottom */
 
-.twob-panel [hidden] {
+.coyote-panel [hidden] {
     display: none !important;
 }
 
-.twob-panel .twob-summary {
+.coyote-panel .device-summary {
     font-size: 14px;
     font-weight: normal;
 }
+
+.coyote-panel .coyote-setting {
+    align-content: start;
+}
+
+.coyote-panel .coyote-setting-row + .coyote-setting-row {
+    margin-top: 8px;
+}
+
+.coyote-panel .coyote-status-text {
+    margin-bottom: 0;
+}
+
+.coyote-panel .device-hint,
+.coyote-panel .coyote-pairing-hint {
+    font-size: 12px;
+    color: #8a6040;
+    margin-top: 8px;
+}
+
+.coyote-panel .coyote-pairing-hint {
+    margin-top: 0;
+    padding-left: 0;
+    text-align: left;
+}
+
+/* Values on one line and one width, so the sliders end in the same place */
+.coyote-panel .coyote-setting .value-display {
+    white-space: nowrap;
+    min-width: 3.5em;
+    text-align: right;
+}
+
+/* The Coyote's maxima carry the 0-200 strength as well: "40% · 80" */
+.coyote-panel #coyote-max-a-display,
+.coyote-panel #coyote-max-b-display {
+    min-width: 6.5em;
+}
+
+.coyote-panel .coyote-freq-label-row {
+    justify-content: flex-start;
+    align-items: baseline;
+}
+
+.coyote-panel .coyote-freq-mapping {
+    justify-content: flex-start;
+}
+
+.coyote-panel .coyote-error,
+.coyote-panel .coyote-disconnect-buttons,
+.coyote-panel .coyote-scan-buttons {
+    margin: 15px 0 0;
+}
+
+/* The 2B panel's own parts: the box's mode, its knobs, what ended a connection */
 
 .twob-panel .twob-dot {
     width: 9px;
@@ -499,50 +537,9 @@
     fill: #704020;
 }
 
-/* Each box's content from the top, not spread over the height of its neighbour */
-.twob-panel .coyote-setting {
-    align-content: start;
-}
-
-.twob-panel .coyote-setting-row + .coyote-setting-row {
-    margin-top: 8px;
-}
-
-.twob-panel .twob-status .coyote-status-text {
-    margin-bottom: 0;
-}
-
-/* An explanation under a setting: plain small text, not the Coyote's key badge */
-.twob-panel .twob-hint {
-    font-size: 12px;
-    color: #8a6040;
-    margin-top: 8px;
-}
-
-/* Values on one line and one width, so the sliders end in the same place */
-.twob-panel .coyote-setting .value-display {
-    white-space: nowrap;
-    min-width: 3.5em;
-    text-align: right;
-}
-
-.twob-panel .coyote-freq-label-row {
-    justify-content: flex-start;
-    align-items: baseline;
-}
-
-.twob-panel .coyote-freq-mapping {
-    justify-content: flex-start;
-}
-
 .twob-panel .twob-letter {
     font-weight: bold;
     width: 1em;
-}
-
-.twob-panel .coyote-disconnect-buttons,
-.twob-panel .coyote-scan-buttons {
-    margin: 15px 0 0;
 }
 
 /* The volume box's heading, with Swap A/B on its right */
