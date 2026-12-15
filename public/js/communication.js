@@ -528,6 +528,9 @@ $(function () {
                 const reader = new FileReader();
                 reader.onload = function (e) {
                     try {
+                        // Each file states its own version, or has none and is a version 1
+                        // file; a version left over from the previous file must not count
+                        scriptVersion = 0;
                         switch (filetype) {
                           case 'ss4':
                             script = convertSS4ToElectron(e.target.result);
