@@ -149,10 +149,13 @@ class TwoBDevice extends DeviceOutput {
         try {
             await sink.connect();
         } catch (e) {
-            this.sink = null;
-            this.connecting = false;
-            this.ending = endingOf(e.message, cable);
-            this.updateStatus('disconnected');
+            // A sink that has ended already has reset this device and said why
+            if (this.sink === sink) {
+                this.sink = null;
+                this.connecting = false;
+                this.ending = endingOf(e.message, cable);
+                this.updateStatus('disconnected');
+            }
             throw e;
         }
 

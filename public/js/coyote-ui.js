@@ -35,6 +35,7 @@
     // Enable Coyote BT - called from button click
     window.enableCoyoteBT = function() {
         if (!panel) return;
+        if (panel.isShown()) return panel.close(window.coyoteDisconnect);
 
         // Check browser support
         if (!CoyoteDevice.isSupported()) {
@@ -131,7 +132,7 @@
         } catch (e) {
             console.error('Scan failed:', e);
             updateStatusUI('disconnected', null);
-            if (e.message !== 'No device selected') {
+            if (e.message !== 'No device selected' && e.message !== CoyoteDevice.cancelled) {
                 panel.showError('Connection failed: ' + e.message);
             }
         }

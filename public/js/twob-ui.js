@@ -45,6 +45,7 @@ function initTwoBUI() {
 // Enable 2B - called from button click
 window.enableTwoB = function() {
     if (!panel) return;
+    if (panel.isShown()) return panel.close(window.twoBDisconnect);
 
     if (!TwoBDevice.isSupported()) {
         panel.show({ restoreExpanded: false });

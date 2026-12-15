@@ -105,7 +105,12 @@ class CoyoteDevice extends DeviceOutput {
             throw e;
         }
 
-        this.device.addEventListener('gattserverdisconnected', () => this.handleDisconnect());
+        // Only while it is still this page's device: a link an earlier attempt closes
+        // later must not end the next one
+        const device = this.device;
+        device.addEventListener('gattserverdisconnected', () => {
+            if (this.device === device) this.handleDisconnect();
+        });
 
         try {
             await this.connect(version);
@@ -115,9 +120,12 @@ class CoyoteDevice extends DeviceOutput {
         }
     }
 
-    // Connect to discovered device
+    // Connect to discovered device. A disconnect while this runs resets the device, which
+    // ends the attempt: the link is held in locals until the end, so a cancelled attempt
+    // leaves nothing on the device and closes what it opened.
     async connect(version) {
-        if (!this.device) {
+        const device = this.device;
+        if (!device) {
             throw new Error('No device to connect to');
         }
 
@@ -127,16 +135,17 @@ class CoyoteDevice extends DeviceOutput {
         this.updateStatus('connecting');
 
         try {
-            this.server = await withTimeout(this.device.gatt.connect(), CoyoteDevice.connectTimeout,
+            const server = await withTimeout(device.gatt.connect(), CoyoteDevice.connectTimeout,
                 'The Coyote did not answer within ' + CoyoteDevice.connectTimeout / 1000 + ' seconds');
-            this.service = await this.server.getPrimaryService(config.SERVICE_UUID);
+            const service = await server.getPrimaryService(config.SERVICE_UUID);
 
+            let charIntensity = null, charWaveA = null, charWaveB = null, charWrite = null;
             if (version === 'v2') {
-                this.charIntensity = await this.service.getCharacteristic(config.CHAR_INTENSITY);
-                this.charWaveA = await this.service.getCharacteristic(config.CHAR_WAVE_A);
-                this.charWaveB = await this.service.getCharacteristic(config.CHAR_WAVE_B);
+                charIntensity = await service.getCharacteristic(config.CHAR_INTENSITY);
+                charWaveA = await service.getCharacteristic(config.CHAR_WAVE_A);
+                charWaveB = await service.getCharacteristic(config.CHAR_WAVE_B);
             } else {
-                this.charWrite = await this.service.getCharacteristic(config.CHAR_WRITE);
+                charWrite = await service.getCharacteristic(config.CHAR_WRITE);
 
                 // Send BF initialization command with maximum device soft limits.
                 // Intensity control is handled in software via mapAmplitudeToIntensity().
@@ -147,8 +156,18 @@ class CoyoteDevice extends DeviceOutput {
                     160, 160,  // Frequency balance
                     0, 0       // Intensity balance
                 );
-                await this.charWrite.writeValue(bfCmd);
+                await charWrite.writeValue(bfCmd);
             }
+
+            if (this.device !== device) {
+                throw new Error(CoyoteDevice.cancelled);
+            }
+            this.server = server;
+            this.service = service;
+            this.charIntensity = charIntensity;
+            this.charWaveA = charWaveA;
+            this.charWaveB = charWaveB;
+            this.charWrite = charWrite;
 
             this.connected = true;
             // A new link starts playing: an E-STOP from before it does not carry over
@@ -167,8 +186,12 @@ class CoyoteDevice extends DeviceOutput {
             // Close the link, or cancel the attempt that timed out: a Coyote left
             // connected stops advertising, so it would show in no chooser until the page
             // closed
-            if (this.device) {
-                this.device.gatt.disconnect();
+            device.gatt.disconnect();
+
+            // Cancelled: the disconnect has reset the device already, and there is no
+            // failure to show
+            if (this.device !== device) {
+                throw new Error(CoyoteDevice.cancelled);
             }
             this.handleDisconnect();
             throw e;
@@ -188,8 +211,9 @@ class CoyoteDevice extends DeviceOutput {
             await this.writer.drain();
         }
 
-        if (this.server && this.server.connected) {
-            this.server.disconnect();
+        // Closes the link, or aborts a connect still under way
+        if (this.device) {
+            this.device.gatt.disconnect();
         }
 
         this.handleDisconnect();
@@ -390,6 +414,9 @@ const SAMPLES_PER_PACKET = 4;
 // How long a connect may take before it gives up. Chrome itself can wait
 // for a device that never answers for as long as the page is open
 CoyoteDevice.connectTimeout = 30000;
+
+// The error of a connect that a disconnect ended before it completed
+CoyoteDevice.cancelled = 'Connection cancelled';
 
 // The promise, or an error with this message once it has taken longer than ms
 function withTimeout(promise, ms, message) {

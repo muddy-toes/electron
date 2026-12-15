@@ -16,15 +16,32 @@ class DevicePanel {
         return document.getElementById(this.prefix + '-' + name);
     }
 
-    // Shows the panel in place of its Enable button, opened if it was left open
+    // Shows the panel, opened if it was left open. Its Enable button stays, as Disable.
     show({ restoreExpanded = true } = {}) {
-        const button = this.el('toggler');
-        if (button) button.style.display = 'none';
-
         this.el('panel').classList.remove('hidden');
+        this.showToggler(true);
         if (restoreExpanded && !this.device.settings.panelCollapsed) {
             this.setExpanded(true);
         }
+    }
+
+    isShown() {
+        return !this.el('panel').classList.contains('hidden');
+    }
+
+    // Disable: disconnects the device, then hides the panel and offers Enable again
+    async close(disconnect) {
+        await disconnect();
+        this.el('panel').classList.add('hidden');
+        this.showToggler(false);
+    }
+
+    showToggler(enabled) {
+        const button = this.el('toggler');
+        if (!button) return;
+        if (!button.dataset.label) button.dataset.label = button.textContent;
+        button.textContent = enabled ? button.dataset.label.replace(/^Enable/, 'Disable') : button.dataset.label;
+        button.classList.toggle('enabled', enabled);
     }
 
     setExpanded(expanded) {

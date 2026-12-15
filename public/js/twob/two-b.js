@@ -299,6 +299,10 @@ export class TwoB {
             }
         }
         catch (error) {
+            // A disconnect asked for meanwhile has closed the link: no probe, no verdict
+            if (this.#link !== "connecting") {
+                throw new Error(TWO_B_ERRORS.connectionLost, { cause: error });
+            }
             const isVendor = await this.#probeVendor();
             return this.#refuse(isVendor ? TWO_B_ERRORS.vendorFirmware : TWO_B_ERRORS.pingFailed, error);
         }
@@ -311,6 +315,12 @@ export class TwoB {
         this.#version = identity.version;
         this.#link = "open";
         await this.#request(OPCODES.getState, RESPONSES.state, PING_TIMEOUT_MILLISECONDS).catch(() => {});
+
+        // A disconnect or a lost link while STATE was awaited is closing the session and
+        // will tell onEnded: the connect fails rather than report a link that is going.
+        if (this.#link !== "open") {
+            throw new Error(TWO_B_ERRORS.connectionLost);
+        }
 
         this.#nextBeatAt = performance.now() + HEARTBEAT_MILLISECONDS;
         this.#heartbeatTimer = setInterval(() => this.beatIfDue(), HEARTBEAT_POLL_MILLISECONDS);
