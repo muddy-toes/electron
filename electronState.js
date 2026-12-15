@@ -619,8 +619,21 @@ class ElectronState {
     startPlaylistDriver(playlistConfig) {
         const sessId = playlistConfig.sessId;
         const dir = playlistConfig.directory;
-        if (! fs.lstatSync(dir).isDirectory()) {
+        let isDirectory;
+        try {
+            isDirectory = fs.lstatSync(dir).isDirectory();
+        } catch (err) {
+            // A missing directory threw here and stopped the server at startup
+            logger('[] Configured playlist directory cannot be read: %s (%s)', dir, err.code || err);
+            return false;
+        }
+        if (! isDirectory) {
             logger('[] Configured playlist directory is not a directory: %s', dir);
+            return false;
+        }
+        // Without its channels the playlist threw on every tick once a rider joined
+        if (! Array.isArray(playlistConfig.channels)) {
+            logger('[] Configured playlist has no channels list, for example [\'left\', \'right\', \'bottle\']');
             return false;
         }
 
