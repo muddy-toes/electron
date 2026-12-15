@@ -887,6 +887,11 @@ $(function () {
         if (localStorage.sessId != sessId ) delete localStorage.storedToken;
         socket.emit('registerDriver', { sessId: sessId, driverToken: localStorage.storedToken });
 
+        // The server sends a driverToken on every registration, the first and each one after
+        // a reconnect. The listeners and the timer below are set up on the first only:
+        // setting them up again would double each of them on every reconnect.
+        let driverSetUp = false;
+
         socket.on('driverToken', function (msg) {
             driverToken = msg;
             localStorage.sessId = sessId;
@@ -895,6 +900,14 @@ $(function () {
             const line1 = 'Registered successfully on the network! Driving session with Session ID ' + sessId + '.';
             const line2 = 'Send the following link to the people you want to drive:<br>' + '<strong>' + link + '</strong>';
             $('#status-message').html('<p>' + line1 + '<br>' + line2 + '</p>');
+
+            // initialize box that displays how many riders are connected
+            $('#drive-info').show();
+            socket.emit('getRiderCount', { sessId: sessId, driverToken: driverToken });
+            socket.emit('requestLast', { sessId: sessId });
+
+            if (driverSetUp) return;
+            driverSetUp = true;
 
             $('#public-session').on('change', function(e) {
                 const new_state = $(e.currentTarget).is(":checked");
@@ -987,10 +1000,7 @@ $(function () {
                 }
             });
 
-            // initialize box that displays how many riders are connected and update it every 5 seconds
-            $('#drive-info').show();
-            socket.emit('getRiderCount', { sessId: sessId, driverToken: driverToken });
-            socket.emit('requestLast', { sessId: sessId });
+            // update the rider count every 5 seconds
             setInterval(function () {
                 socket.emit('getRiderCount', { sessId: sessId, driverToken: driverToken });
             }, 5000);
