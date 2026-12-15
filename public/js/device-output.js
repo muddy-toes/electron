@@ -3,6 +3,8 @@
 // This holds what each does the same way: its settings in localStorage, the max
 // intensities that start at zero, the soft ramp, the 25 ms clock with one sample of both
 // channels per tick, and the reset when the link goes. Escape stops every device.
+// A device whose settings have max intensities gets them at zero on every start and
+// disconnect; one with a ceiling of its own, such as the 2B's knobs, has none.
 
 // Writes one packet at a time over a link. A packet that comes while a write is busy
 // waits, and a newer one replaces it, so a slow link never builds a queue of stale
@@ -77,8 +79,7 @@ class DeviceOutput {
 
         this.settings = this.loadSettings();
         // Always start with zero intensity for safety - user must explicitly raise it
-        this.settings.maxIntensityA = 0;
-        this.settings.maxIntensityB = 0;
+        this.zeroMaxIntensities();
 
         // Callbacks
         this.onStatusChange = null;
@@ -173,14 +174,23 @@ class DeviceOutput {
         };
     }
 
+    get hasMaxIntensities() {
+        return 'maxIntensityA' in this.defaultSettings;
+    }
+
+    zeroMaxIntensities() {
+        if (!this.hasMaxIntensities) return;
+        this.settings.maxIntensityA = 0;
+        this.settings.maxIntensityB = 0;
+    }
+
     // After the link has gone: stop the clock and the ramp, and put both max intensities
     // back to zero, so a reconnect starts silent
     resetOutput() {
         this.connected = false;
         this.ramping = false;
         this.stopClock();
-        this.settings.maxIntensityA = 0;
-        this.settings.maxIntensityB = 0;
+        this.zeroMaxIntensities();
         this.saveSettings();
         this.updateStatus('disconnected');
     }

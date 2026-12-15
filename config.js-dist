@@ -26,6 +26,11 @@ module.exports = {
         // support Web Bluetooth).  The panel auto-hides on unsupported browsers.
         coyote: false,
 
+        // TwoBridge (2B) support.  If true, shows a panel allowing users to connect a 2B running the
+        // TwoBridge replacement firmware over USB (Web Serial) and drive it with the audio signal.
+        // A 2B on its original firmware is not supported.  Requires desktop Chrome/Edge.
+        twobridge: false,
+
         // Emoji responses.  If true, riders can send an emoji reaction that the driver sees above the traffic bars.
         emojiResponses: false
     },

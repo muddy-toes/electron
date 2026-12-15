@@ -1,0 +1,94 @@
+<div id="twob-panel" class="coyote-panel hidden">
+    <div class="coyote-header" onclick="toggleTwoBPanel()">
+        <h3>
+            <span class="toggle-icon">&#9658;</span>
+            TwoBridge (2B)
+        </h3>
+        <div class="coyote-header-buttons">
+            <button class="coyote-resume" id="twob-start-btn" onclick="event.stopPropagation(); twoBStart()" style="display: none;">Start output</button>
+            <button class="coyote-estop" onclick="event.stopPropagation(); twoBEmergencyStop()" title="Ends a Bridge session on the 2B at once (Esc). A pattern the box plays on its own is left to its operator.">E-STOP</button>
+        </div>
+    </div>
+
+    <div class="coyote-content">
+        <div class="coyote-browser-warning" id="twob-browser-warning" style="display: none;">
+            Web Serial is not supported in this browser. Please use Chrome, Edge, or Opera on a desktop computer.
+        </div>
+
+        <div class="coyote-status">
+            <div class="coyote-status-text disconnected" id="twob-status-text">
+                Status: Disconnected
+            </div>
+            <div class="coyote-live-values" id="twob-live-values" style="display: none;">
+                A: <span id="twob-val-a">&ndash;</span> (knob <span id="twob-knob-a">&ndash;</span>)
+                &nbsp;|&nbsp;
+                B: <span id="twob-val-b">&ndash;</span> (knob <span id="twob-knob-b">&ndash;</span>)
+                &nbsp;|&nbsp;
+                <span id="twob-supply">-</span>
+            </div>
+        </div>
+
+        <div class="coyote-error" id="twob-error" style="display: none;"></div>
+
+        <div class="coyote-scan-buttons" id="twob-scan-buttons">
+            <button class="coyote-scan-btn" id="twob-connect-btn" onclick="twoBConnect()">Connect TwoBridge (2B) over USB</button>
+            <div class="coyote-pairing-hint">
+                <strong>Only for a 2B running the TwoBridge replacement firmware; the 2B's original firmware
+                is not supported.</strong> Plug the 2B in over USB, connect, select
+                Bridge on the box, then press Start output. The box's own A/B knobs set the ceiling.
+                E-STOP (or Esc) ends the output on the box.
+            </div>
+        </div>
+
+        <div class="coyote-disconnect-buttons" id="twob-disconnect-buttons" style="display: none;">
+            <button class="coyote-disconnect-btn" onclick="twoBDisconnect()">Disconnect</button>
+        </div>
+
+        <div class="coyote-settings">
+            <div class="coyote-setting coyote-freq-band">
+                <div class="coyote-freq-label-row">
+                    <div class="coyote-freq-mapping-label">
+                        <label>Frequency Mapping</label>
+                        <span class="coyote-help-icon" id="twob-freq-help">?</span>
+                    </div>
+                    <div class="coyote-freq-note">(maps to 80-980Hz strobe)</div>
+                    <div class="coyote-help-tooltip" id="twob-freq-help-tooltip">
+                        <strong>Choose how audio frequency maps to the 2B's strobe rate:</strong><br><br>
+                        <strong>Fixed Range:</strong> Set frequency limits for both channels. The default, 100 to 3000 Hz, is the whole frequency control: 100 Hz or below gives an 80 Hz strobe, 3000 Hz or above 980 Hz, and in between maps on a log scale. A range narrower than two octaves is widened to two octaves around its middle, so a small frequency change stays a small change of feel.<br><br>
+                        <strong>Centered Width:</strong> Uses a range of this width centered on each channel's base frequency, widened to at least two octaves. Makes the base frequency not matter: with FM controls disabled, the strobe sits mid-band, and only FM modulation moves it.
+                    </div>
+                </div>
+                <div class="coyote-freq-mapping">
+                    <div class="coyote-freq-option" id="twob-freq-fixed-option" onclick="setTwoBFreqMappingMode('fixed')">
+                        <input type="checkbox" id="twob-freq-fixed-check" onclick="setTwoBFreqMappingMode('fixed'); event.stopPropagation();">
+                        <input type="number" id="twob-freq-low" min="10" max="3000" value="300"
+                               onfocus="setTwoBFreqMappingMode('fixed')"
+                               onchange="updateTwoBSetting('freqBandLow', this.value)">
+                        <span>to</span>
+                        <input type="number" id="twob-freq-high" min="10" max="3000" value="700"
+                               onfocus="setTwoBFreqMappingMode('fixed')"
+                               onchange="updateTwoBSetting('freqBandHigh', this.value)">
+                        <span>Hz</span>
+                    </div>
+                    <div class="coyote-freq-divider">- or -</div>
+                    <div class="coyote-freq-option" id="twob-freq-centered-option" onclick="setTwoBFreqMappingMode('centered')">
+                        <input type="checkbox" id="twob-freq-centered-check" onclick="setTwoBFreqMappingMode('centered'); event.stopPropagation();">
+                        <span>Width:</span>
+                        <input type="number" id="twob-freq-width" min="10" max="2000" value="200"
+                               onfocus="setTwoBFreqMappingMode('centered')"
+                               onchange="updateTwoBSetting('freqCenterWidth', this.value)">
+                        <span>Hz</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="coyote-setting">
+                <div class="coyote-checkbox-setting">
+                    <input type="checkbox" id="twob-soft-ramp" checked
+                           onchange="updateTwoBSetting('softRampEnabled', this.checked)">
+                    <label for="twob-soft-ramp">Soft ramp on start and on re-entering Bridge (5 seconds)</label>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

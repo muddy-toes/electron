@@ -49,8 +49,10 @@ class DevicePanel {
 
     showSettings() {
         const settings = this.device.settings;
-        this.showMax('a', settings.maxIntensityA);
-        this.showMax('b', settings.maxIntensityB);
+        if (this.device.hasMaxIntensities) {
+            this.showMax('a', settings.maxIntensityA);
+            this.showMax('b', settings.maxIntensityB);
+        }
         this.el('freq-low').value = settings.freqBandLow;
         this.el('freq-high').value = settings.freqBandHigh;
         this.el('freq-width').value = settings.freqCenterWidth;
@@ -145,7 +147,7 @@ class DevicePanel {
 DevicePanel.panels = [];
 
 // Keyboard shortcuts for max intensity: V/B = Channel A down/up, N/M = Channel B down/up,
-// on every device whose panel is open
+// on every device with max intensities whose panel is open
 const DEVICE_PANEL_KEYS = {
     v: { setting: 'maxIntensityA', delta: -1 },
     b: { setting: 'maxIntensityA', delta: 1 },
@@ -161,7 +163,7 @@ document.addEventListener('keydown', function(e) {
     const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
 
-    const open = DevicePanel.panels.filter(panel => panel.isOpen());
+    const open = DevicePanel.panels.filter(panel => panel.device.hasMaxIntensities && panel.isOpen());
     if (open.length === 0) return;
 
     e.preventDefault();
