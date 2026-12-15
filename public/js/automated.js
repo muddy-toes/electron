@@ -21,19 +21,26 @@ $(document).ready(function () {
 
             let errorMsg = '';
 
-            if (minFrequency < 100 || minFrequency > 3000) {
+            // Each check asks whether the value is in range, so an empty field (NaN) fails
+            // here too, instead of reaching the server and its bare "Invalid input values"
+            if (!(minFrequency >= 100 && minFrequency <= 3000)) {
                 errorMsg += 'Minimum frequency should be between 100 and 3000.\n';
             }
 
-            if (maxFrequency < 100 || maxFrequency > 3000) {
+            if (!(maxFrequency >= 100 && maxFrequency <= 3000)) {
                 errorMsg += 'Maximum frequency should be between 100 and 3000.\n';
             }
 
-            if (startFrequency < minFrequency || startFrequency > maxFrequency) {
+            // The server requires this too
+            if (minFrequency >= maxFrequency) {
+                errorMsg += 'Minimum frequency should be below the maximum frequency.\n';
+            }
+
+            if (!(startFrequency >= minFrequency && startFrequency <= maxFrequency)) {
                 errorMsg += 'Starting frequency should be between the minimum and maximum frequencies.\n';
             }
 
-            if (startVolume < 1 || startVolume > 90) {
+            if (!(startVolume >= 1 && startVolume <= 90)) {
                 errorMsg += 'Starting volume should be between 1% and 90%.\n';
             }
 
