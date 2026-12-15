@@ -4,6 +4,8 @@ $(document).ready(function () {
 
     let currentPainToolChannel;
     let painInProgress;
+    // The pending shock timeouts of a pain sequence, per channel, so a stop can cancel them
+    const painTimeouts = { left: [], right: [] };
     const tAtt = { left: 0.1, right: 0.1 };
     const tOn = { left: 0.1, right: 0.1 };
     const tOff = { left: 0.0, right: 0.0 };
@@ -387,7 +389,18 @@ $(document).ready(function () {
     };
 
 
+    // Cancels a pain sequence still running on this channel: its remaining shocks, and
+    // the restore at its end that would start the channel again
+    function cancelPain(channelName) {
+        if (painTimeouts[channelName].length === 0) return;
+
+        painTimeouts[channelName].forEach(clearTimeout);
+        painTimeouts[channelName] = [];
+        painInProgress = false;
+    }
+
     window.stopChannel = function (channelName) {
+        cancelPain(channelName);
         if (channelName == 'left') {
             leftOsc.stop();
             clearTimeout(onOffTimeouts['left']);
@@ -441,11 +454,12 @@ $(document).ready(function () {
         // effect
         for (let i = 0; i < parameters.numberOfShocks; i++) {
             timer += parameters.timeBetweenShocks * 1000;
-            setTimeout(() => { osc.amp(parameters.volume, 0); }, timer);
+            painTimeouts[channelName].push(setTimeout(() => { osc.amp(parameters.volume, 0); }, timer));
             timer += parameters.shockDuration * 1000;
             if (i == parameters.numberOfShocks - 1) {
                 // last shock, let's restore the previous parameters
-                setTimeout(() => {
+                painTimeouts[channelName].push(setTimeout(() => {
+                    painTimeouts[channelName] = [];
                     painInProgress = false;
                     if (wasRunning) {
                         window.applyChanges(channelName);
@@ -458,9 +472,9 @@ $(document).ready(function () {
                     } else {
                         osc.stop();
                     }
-                }, timer);
+                }, timer));
             } else {
-                setTimeout(() => { osc.amp(0, 0); }, timer);
+                painTimeouts[channelName].push(setTimeout(() => { osc.amp(0, 0); }, timer));
             }
         }
     };
