@@ -312,6 +312,14 @@ class CoyoteDevice extends DeviceOutput {
         } catch (e) {
             console.error('Coyote send error:', e);
             this.reportError(e);
+
+            // A sample that throws goes out as silence, as the 2B's does, so the device
+            // never plays on from the last level: the samples gathered go, and each
+            // packet due meanwhile is zero
+            this.v3Slots = [];
+            this.currentIntensityA = 0;
+            this.currentIntensityB = 0;
+            if (packetDue) this.writer.send(this.zeroPacket());
         }
     }
 
