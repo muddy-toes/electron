@@ -3,7 +3,7 @@
 // AM and FM modulation applied, the way the VU meter does, on a clock that keeps running
 // in a hidden tab.
 
-// How often the device loop takes a sample: 40 per second.
+// How often the device loop takes a sample: 40 per second, a Coyote V3 slot each.
 const DEVICE_SAMPLE_MS = 25;
 
 // Frames per audio callback for the device clock: ~10.7 ms at 48 kHz.

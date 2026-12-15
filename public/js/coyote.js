@@ -24,7 +24,6 @@ class CoyoteDevice {
 
         // Stops the send loop's clock (oscillator-sample.js startDeviceClock)
         this.stopClock = null;
-        this.sampleTick = 0;
 
         // Soft ramp state
         this.ramping = false;
@@ -266,6 +265,7 @@ class CoyoteDevice {
     startSendLoop() {
         this.stopSendLoop();
         this.sampleTick = 0;
+        this.v3Slots = [];
         this.stopClock = startDeviceClock(() => this.sendLoop());
     }
 
@@ -275,6 +275,7 @@ class CoyoteDevice {
             this.stopClock();
             this.stopClock = null;
         }
+        this.v3Slots = [];
     }
 
     // The soft ramp's current factor, 0-1. Ends the ramp once it has run its course.
@@ -289,16 +290,19 @@ class CoyoteDevice {
         return elapsed / this.rampDuration;
     }
 
-    // Main send loop - runs every 100ms, on every fourth tick of the 25ms device clock.
-    // The clock runs on the audio thread, so a hidden tab, whose timers the browser slows
-    // to once a second or less, still sends ten packets a second.
+    // Main send loop - samples every 25ms, sends every 100ms.
+    // Both versions take one packet per 100ms. A V3 B0 packet carries four 25ms slots
+    // per channel, so V3 gets every sample. V2 takes one value per packet, the latest
+    // sample.
     sendLoop() {
         if (!this.connected) return;
-        if (++this.sampleTick % TICKS_PER_PACKET !== 0) return;
+
+        const packetDue = ++this.sampleTick % SAMPLES_PER_PACKET === 0;
 
         // If e-stopped, just keep sending zero
         if (this.eStopped) {
-            this.sendZero();
+            this.v3Slots = [];
+            if (packetDue) this.sendZero();
             return;
         }
 
@@ -311,20 +315,67 @@ class CoyoteDevice {
         const periodA = mapFrequencyToPeriod(sample.leftFreq, bands.lowA, bands.highA);
         const periodB = mapFrequencyToPeriod(sample.rightFreq, bands.lowB, bands.highB);
 
-        const deviceMax = this.version === 'v2' ? COYOTE_V2.MAX_INTENSITY : COYOTE_V3.MAX_INTENSITY;
-        this.currentIntensityA = mapAmplitudeToIntensity(leftAmp, this.settings.maxIntensityA, deviceMax);
-        this.currentIntensityB = mapAmplitudeToIntensity(rightAmp, this.settings.maxIntensityB, deviceMax);
-
         try {
             if (this.version === 'v2') {
-                this.sendV2Commands(this.currentIntensityA, this.currentIntensityB, periodA, periodB);
+                if (!packetDue) return;
+
+                const targetA = mapAmplitudeToIntensity(leftAmp, this.settings.maxIntensityA, COYOTE_V2.MAX_INTENSITY);
+                const targetB = mapAmplitudeToIntensity(rightAmp, this.settings.maxIntensityB, COYOTE_V2.MAX_INTENSITY);
+                this.currentIntensityA = targetA;
+                this.currentIntensityB = targetB;
+                this.sendV2Commands(targetA, targetB, periodA, periodB);
             } else {
-                this.sendV3Command(this.currentIntensityA, this.currentIntensityB, periodA, periodB);
+                this.v3Slots.push({
+                    ampA: leftAmp,
+                    ampB: rightAmp,
+                    periodA,
+                    periodB
+                });
+                if (this.v3Slots.length < SAMPLES_PER_PACKET) return;
+
+                const slots = this.v3Slots;
+                this.v3Slots = [];
+                this.sendV3Slots(slots);
             }
         } catch (e) {
             console.error('Coyote send error:', e);
             if (this.onError) this.onError(e);
         }
+    }
+
+    // Send one B0 packet holding four 25ms slots. The level goes in the strength byte, as it
+    // did when a packet carried one sample: strength 80 at 12% waveform intensity feels
+    // far stronger than strength 10 at 100%. So the strength is the packet's loudest
+    // sample, and each slot's waveform intensity is its share of that.
+    sendV3Slots(slots) {
+        const a = this.v3Channel(slots.map(slot => slot.ampA), this.settings.maxIntensityA);
+        const b = this.v3Channel(slots.map(slot => slot.ampB), this.settings.maxIntensityB);
+
+        // The live display shows the effective intensity of the newest slot
+        this.currentIntensityA = Math.round(a.strength * a.waves[a.waves.length - 1] / 100);
+        this.currentIntensityB = Math.round(b.strength * b.waves[b.waves.length - 1] / 100);
+
+        if (!this.charWrite) return;
+
+        const cmd = this.v3Protocol.encodeB0Command(
+            a.strength, b.strength,
+            slots.map(slot => slot.periodA), a.waves,
+            slots.map(slot => slot.periodB), b.waves
+        );
+        this.charWrite.writeValueWithoutResponse(cmd).catch(e => {
+            console.error('Coyote send error:', e);
+            if (this.onError) this.onError(e);
+        });
+    }
+
+    // One channel's strength (0-200) and four waveform intensities (0-100)
+    v3Channel(amps, maxPercent) {
+        const peak = Math.max(...amps);
+        if (peak <= 0) return { strength: 0, waves: amps.map(() => 0) };
+        return {
+            strength: mapAmplitudeToIntensity(peak, maxPercent, COYOTE_V3.MAX_INTENSITY),
+            waves: amps.map(amp => Math.round(Math.max(amp, 0) / peak * 100))
+        };
     }
 
     // Send V2 commands
@@ -371,8 +422,8 @@ class CoyoteDevice {
     }
 }
 
-// One packet per 100ms: every this many ticks of the 25ms device clock
-const TICKS_PER_PACKET = 4;
+// One packet per 100ms holds this many 25ms samples
+const SAMPLES_PER_PACKET = 4;
 
 // Global instance
 if (typeof window !== 'undefined') {
