@@ -364,6 +364,15 @@
     color: #8a6040;
 }
 
+#coyote-panel .coyote-error {
+    background: #f8d7da;
+    border: 1px solid #f1aeb5;
+    border-radius: 5px;
+    padding: 10px;
+    margin-bottom: 15px;
+    color: #842029;
+}
+
 #coyote-panel .coyote-browser-warning {
     background: #fff3cd;
     border: 1px solid #ffc107;

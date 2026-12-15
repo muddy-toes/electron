@@ -1,13 +1,15 @@
 // Coyote Device Management
-// Handles Web Bluetooth connection and command sending
+// Handles Web Bluetooth connection and command sending. What every output device shares
+// (settings, soft ramp, clock, reset on disconnect) is DeviceOutput, in device-output.js.
 
-class CoyoteDevice {
+class CoyoteDevice extends DeviceOutput {
     constructor() {
+        super('coyoteSettings', CoyoteDevice.defaultSettings);
+
         this.device = null;
         this.server = null;
         this.service = null;
         this.version = null;  // 'v2' or 'v3'
-        this.connected = false;
         this.eStopped = false;  // E-stop state - when true, send loop outputs zero
 
         // Protocol handlers
@@ -22,27 +24,20 @@ class CoyoteDevice {
         // V3 characteristics
         this.charWrite = null;
 
-        // Stops the send loop's clock (oscillator-sample.js startDeviceClock)
-        this.stopClock = null;
+        // Clock ticks since the loop started, and the V3 samples for the next packet
+        this.sampleTick = 0;
+        this.v3Slots = [];
 
-        // Soft ramp state
-        this.ramping = false;
-        this.rampStartTime = 0;
-        this.rampDuration = 5000;  // 5 seconds default
-
-        // Current intensity (for ramping)
+        // Current intensity, for the live display
         this.currentIntensityA = 0;
         this.currentIntensityB = 0;
 
-        // Load settings
-        this.settings = this.loadSettings();
-        // Always start with zero intensity for safety - user must explicitly raise it
-        this.settings.maxIntensityA = 0;
-        this.settings.maxIntensityB = 0;
-
-        // Callbacks
-        this.onStatusChange = null;
-        this.onError = null;
+        // One packet on the link at a time: while one is being written, only the newest
+        // waits. Overlapping writes fail on Web Bluetooth, and a queue would play late.
+        this.writer = new LatestWinsWriter(packet => this.writePacket(packet), e => {
+            console.error('Coyote send error:', e);
+            this.reportError(e);
+        });
     }
 
     // Default settings
@@ -58,26 +53,6 @@ class CoyoteDevice {
             softRampDuration: 5000,   // ms
             panelCollapsed: true
         };
-    }
-
-    loadSettings() {
-        try {
-            const saved = localStorage.getItem('coyoteSettings');
-            if (saved) {
-                return { ...CoyoteDevice.defaultSettings, ...JSON.parse(saved) };
-            }
-        } catch (e) {
-            console.warn('Failed to load coyote settings:', e);
-        }
-        return { ...CoyoteDevice.defaultSettings };
-    }
-
-    saveSettings() {
-        try {
-            localStorage.setItem('coyoteSettings', JSON.stringify(this.settings));
-        } catch (e) {
-            console.warn('Failed to save coyote settings:', e);
-        }
     }
 
     // Check if Web Bluetooth is supported
@@ -164,6 +139,8 @@ class CoyoteDevice {
             }
 
             this.connected = true;
+            // A new link starts playing: an E-STOP from before it does not carry over
+            this.eStopped = false;
             this.updateStatus('connected');
 
             // Start soft ramp if enabled
@@ -172,7 +149,7 @@ class CoyoteDevice {
             }
 
             // Start send loop
-            this.startSendLoop();
+            this.startClock();
 
         } catch (e) {
             this.handleDisconnect();
@@ -182,16 +159,16 @@ class CoyoteDevice {
 
     // Disconnect from device
     async disconnect() {
-        // Send zero intensity before disconnecting
-        if (this.connected) {
-            try {
-                await this.sendZero();
-            } catch (e) {
-                console.warn('Failed to send zero on disconnect:', e);
-            }
-        }
+        // Stop sampling first, so the zero below is the last packet sent
+        this.stopClock();
 
-        this.stopSendLoop();
+        if (this.connected) {
+            this.writer.clear();
+            this.writer.send(this.zeroPacket());
+            // An E-STOP meanwhile replaces this zero with its own: wait for whichever
+            // goes last, so the link never closes on a level above zero
+            await this.writer.drain();
+        }
 
         if (this.server && this.server.connected) {
             this.server.disconnect();
@@ -202,7 +179,7 @@ class CoyoteDevice {
 
     // Handle disconnection
     handleDisconnect() {
-        this.connected = false;
+        this.writer.clear();
         this.device = null;
         this.server = null;
         this.service = null;
@@ -210,29 +187,24 @@ class CoyoteDevice {
         this.charWaveA = null;
         this.charWaveB = null;
         this.charWrite = null;
-        this.ramping = false;
+        this.v3Slots = [];
         this.currentIntensityA = 0;
         this.currentIntensityB = 0;
-        this.settings.maxIntensityA = 0;
-        this.settings.maxIntensityB = 0;
-        this.saveSettings();
-        this.stopSendLoop();
-        this.updateStatus('disconnected');
+        this.resetOutput();
     }
 
     // Emergency stop - immediately zero intensity and stay zeroed
     async emergencyStop() {
         this.eStopped = true;
         this.ramping = false;
+        this.v3Slots = [];
         this.currentIntensityA = 0;
         this.currentIntensityB = 0;
 
         if (this.connected) {
-            try {
-                await this.sendZero();
-            } catch (e) {
-                console.error('Emergency stop failed:', e);
-            }
+            // The zero goes next, ahead of any packet still waiting
+            this.writer.clear();
+            await this.writer.send(this.zeroPacket());
         }
     }
 
@@ -242,59 +214,24 @@ class CoyoteDevice {
         this.startSoftRamp();
     }
 
-    // Send zero intensity
-    async sendZero() {
-        if (this.version === 'v2') {
-            await this.sendV2Commands(0, 0, 50, 50);
-        } else {
-            await this.sendV3Command(0, 0, 50, 50);
-        }
-    }
-
     // Start soft ramp
     startSoftRamp() {
+        super.startSoftRamp();
         this.eStopped = false;  // Clear e-stop when starting ramp
-        this.ramping = true;
-        this.rampStartTime = Date.now();
-        this.rampDuration = this.settings.softRampDuration;
         this.currentIntensityA = 0;
         this.currentIntensityB = 0;
     }
 
-    // Start the send loop
-    startSendLoop() {
-        this.stopSendLoop();
+    startClock() {
         this.sampleTick = 0;
         this.v3Slots = [];
-        this.stopClock = startDeviceClock(() => this.sendLoop());
+        super.startClock();
     }
 
-    // Stop the send loop
-    stopSendLoop() {
-        if (this.stopClock) {
-            this.stopClock();
-            this.stopClock = null;
-        }
-        this.v3Slots = [];
-    }
-
-    // The soft ramp's current factor, 0-1. Ends the ramp once it has run its course.
-    currentRampFactor() {
-        if (!this.ramping) return 1;
-
-        const elapsed = Date.now() - this.rampStartTime;
-        if (elapsed >= this.rampDuration) {
-            this.ramping = false;
-            return 1;
-        }
-        return elapsed / this.rampDuration;
-    }
-
-    // Main send loop - samples every 25ms, sends every 100ms.
-    // Both versions take one packet per 100ms. A V3 B0 packet carries four 25ms slots
-    // per channel, so V3 gets every sample. V2 takes one value per packet, the latest
-    // sample.
-    sendLoop() {
+    // Each 25ms tick takes a sample; every fourth sends a packet, so one per 100ms.
+    // A V3 B0 packet carries four 25ms slots per channel, so V3 gets every sample. V2
+    // takes one value per packet, the latest sample.
+    tick() {
         if (!this.connected) return;
 
         const packetDue = ++this.sampleTick % SAMPLES_PER_PACKET === 0;
@@ -302,32 +239,25 @@ class CoyoteDevice {
         // If e-stopped, just keep sending zero
         if (this.eStopped) {
             this.v3Slots = [];
-            if (packetDue) this.sendZero();
+            if (packetDue) this.writer.send(this.zeroPacket());
             return;
         }
 
-        const sample = sampleOscillators();
-        const bands = frequencyBandsOf(this.settings, sample);
-        const ramp = this.currentRampFactor();
-
-        const leftAmp = sample.leftAmp * ramp;
-        const rightAmp = sample.rightAmp * ramp;
-        const periodA = mapFrequencyToPeriod(sample.leftFreq, bands.lowA, bands.highA);
-        const periodB = mapFrequencyToPeriod(sample.rightFreq, bands.lowB, bands.highB);
-
         try {
+            const output = this.sampleOutput();
+            const periodA = mapFrequencyToPeriod(output.freqA, output.bands.lowA, output.bands.highA);
+            const periodB = mapFrequencyToPeriod(output.freqB, output.bands.lowB, output.bands.highB);
+
             if (this.version === 'v2') {
                 if (!packetDue) return;
 
-                const targetA = mapAmplitudeToIntensity(leftAmp, this.settings.maxIntensityA, COYOTE_V2.MAX_INTENSITY);
-                const targetB = mapAmplitudeToIntensity(rightAmp, this.settings.maxIntensityB, COYOTE_V2.MAX_INTENSITY);
-                this.currentIntensityA = targetA;
-                this.currentIntensityB = targetB;
-                this.sendV2Commands(targetA, targetB, periodA, periodB);
+                this.currentIntensityA = mapAmplitudeToIntensity(output.ampA, this.settings.maxIntensityA, COYOTE_V2.MAX_INTENSITY);
+                this.currentIntensityB = mapAmplitudeToIntensity(output.ampB, this.settings.maxIntensityB, COYOTE_V2.MAX_INTENSITY);
+                this.writer.send({ v2: [this.currentIntensityA, this.currentIntensityB, periodA, periodB] });
             } else {
                 this.v3Slots.push({
-                    ampA: leftAmp,
-                    ampB: rightAmp,
+                    ampA: output.ampA,
+                    ampB: output.ampB,
                     periodA,
                     periodB
                 });
@@ -335,19 +265,19 @@ class CoyoteDevice {
 
                 const slots = this.v3Slots;
                 this.v3Slots = [];
-                this.sendV3Slots(slots);
+                this.writer.send({ v3: this.v3Packet(slots) });
             }
         } catch (e) {
             console.error('Coyote send error:', e);
-            if (this.onError) this.onError(e);
+            this.reportError(e);
         }
     }
 
-    // Send one B0 packet holding four 25ms slots. The level goes in the strength byte, as it
+    // One B0 packet holding four 25ms slots. The level goes in the strength byte, as it
     // did when a packet carried one sample: strength 80 at 12% waveform intensity feels
     // far stronger than strength 10 at 100%. So the strength is the packet's loudest
     // sample, and each slot's waveform intensity is its share of that.
-    sendV3Slots(slots) {
+    v3Packet(slots) {
         const a = this.v3Channel(slots.map(slot => slot.ampA), this.settings.maxIntensityA);
         const b = this.v3Channel(slots.map(slot => slot.ampB), this.settings.maxIntensityB);
 
@@ -355,17 +285,11 @@ class CoyoteDevice {
         this.currentIntensityA = Math.round(a.strength * a.waves[a.waves.length - 1] / 100);
         this.currentIntensityB = Math.round(b.strength * b.waves[b.waves.length - 1] / 100);
 
-        if (!this.charWrite) return;
-
-        const cmd = this.v3Protocol.encodeB0Command(
+        return this.v3Protocol.encodeB0Command(
             a.strength, b.strength,
             slots.map(slot => slot.periodA), a.waves,
             slots.map(slot => slot.periodB), b.waves
         );
-        this.charWrite.writeValueWithoutResponse(cmd).catch(e => {
-            console.error('Coyote send error:', e);
-            if (this.onError) this.onError(e);
-        });
     }
 
     // One channel's strength (0-200) and four waveform intensities (0-100)
@@ -376,6 +300,23 @@ class CoyoteDevice {
             strength: mapAmplitudeToIntensity(peak, maxPercent, COYOTE_V3.MAX_INTENSITY),
             waves: amps.map(amp => Math.round(Math.max(amp, 0) / peak * 100))
         };
+    }
+
+    // Zero intensity, in this version's packet
+    zeroPacket() {
+        if (this.version === 'v2') {
+            return { v2: [0, 0, 50, 50] };
+        }
+        return { v3: this.v3Protocol.encodeSimpleB0(0, 0, 50, 50) };
+    }
+
+    // Writes one packet; the writer makes sure no two overlap
+    async writePacket(packet) {
+        if (packet.v2) {
+            await this.sendV2Commands(...packet.v2);
+        } else if (this.charWrite) {
+            await this.charWrite.writeValueWithoutResponse(packet.v3);
+        }
     }
 
     // Send V2 commands
@@ -393,19 +334,9 @@ class CoyoteDevice {
         await this.charWaveB.writeValueWithoutResponse(waveBBytes);
     }
 
-    // Send V3 command
-    async sendV3Command(intensityA, intensityB, periodA, periodB) {
-        if (!this.charWrite) return;
-
-        const cmd = this.v3Protocol.encodeSimpleB0(intensityA, intensityB, periodA, periodB);
-        await this.charWrite.writeValueWithoutResponse(cmd);
-    }
-
     // Update status and notify callback
     updateStatus(status) {
-        if (this.onStatusChange) {
-            this.onStatusChange(status, this.device ? this.device.name : null);
-        }
+        super.updateStatus(status, this.device ? this.device.name : null);
     }
 
     // Get current state for UI display

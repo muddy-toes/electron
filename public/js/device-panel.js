@@ -1,0 +1,171 @@
+// Device panels: what every device panel shares
+// A panel's elements are named after its prefix (coyote-max-a-slider, coyote-error), so
+// this fills in the settings, follows the sliders and the frequency mapping, opens and
+// closes the panel and shows errors for any device. coyote-ui.js adds what is the
+// Coyote's own: scanning, the status line and its buttons.
+
+class DevicePanel {
+    constructor(prefix, device) {
+        this.prefix = prefix;
+        this.device = device;
+        DevicePanel.panels.push(this);
+        this.watchHelpTooltip();
+    }
+
+    el(name) {
+        return document.getElementById(this.prefix + '-' + name);
+    }
+
+    // Shows the panel in place of its Enable button, opened if it was left open
+    show({ restoreExpanded = true } = {}) {
+        const button = this.el('toggler');
+        if (button) button.style.display = 'none';
+
+        this.el('panel').classList.remove('hidden');
+        if (restoreExpanded && !this.device.settings.panelCollapsed) {
+            this.setExpanded(true);
+        }
+    }
+
+    setExpanded(expanded) {
+        const panel = this.el('panel');
+        panel.querySelector('.coyote-content').classList.toggle('expanded', expanded);
+        panel.querySelector('.toggle-icon').classList.toggle('expanded', expanded);
+    }
+
+    // Shown and opened, so its keys apply
+    isOpen() {
+        const panel = this.el('panel');
+        return !!panel && !panel.classList.contains('hidden')
+            && panel.querySelector('.coyote-content').classList.contains('expanded');
+    }
+
+    toggle() {
+        const expanded = this.isOpen();
+        this.setExpanded(!expanded);
+        this.device.settings.panelCollapsed = expanded;
+        this.device.saveSettings();
+    }
+
+    showSettings() {
+        const settings = this.device.settings;
+        this.showMax('a', settings.maxIntensityA);
+        this.showMax('b', settings.maxIntensityB);
+        this.el('freq-low').value = settings.freqBandLow;
+        this.el('freq-high').value = settings.freqBandHigh;
+        this.el('freq-width').value = settings.freqCenterWidth;
+        this.showFreqMappingMode(settings.freqMappingMode || 'fixed');
+        this.el('soft-ramp').checked = settings.softRampEnabled;
+    }
+
+    showMax(channel, value) {
+        this.el('max-' + channel + '-slider').value = value;
+        this.el('max-' + channel + '-display').textContent = value + '%';
+    }
+
+    // After a disconnect, or a connect that failed or was cancelled: both max intensities
+    // back at zero, in the settings as on the sliders, so the next connect starts silent
+    // and the panel says so. Zeroing only the sliders left a level set before connecting
+    // in place, to play while the sliders showed 0%.
+    resetMax() {
+        this.device.settings.maxIntensityA = 0;
+        this.device.settings.maxIntensityB = 0;
+        this.device.saveSettings();
+        this.showMax('a', 0);
+        this.showMax('b', 0);
+    }
+
+    updateSetting(setting, value) {
+        this.device.setSetting(setting, value);
+
+        if (setting === 'maxIntensityA') {
+            this.el('max-a-display').textContent = value + '%';
+        } else if (setting === 'maxIntensityB') {
+            this.el('max-b-display').textContent = value + '%';
+        }
+    }
+
+    // A max intensity one step down or up, from the keyboard
+    nudge(setting, delta) {
+        const value = Math.max(0, Math.min(100, this.device.settings[setting] + delta));
+        this.updateSetting(setting, value);
+        this.el(setting === 'maxIntensityA' ? 'max-a-slider' : 'max-b-slider').value = value;
+    }
+
+    setFreqMappingMode(mode) {
+        this.device.setSetting('freqMappingMode', mode);
+        this.showFreqMappingMode(mode);
+    }
+
+    showFreqMappingMode(mode) {
+        const centered = mode === 'centered';
+        const fixedOption = this.el('freq-fixed-option');
+        const centeredOption = this.el('freq-centered-option');
+        if (!fixedOption || !centeredOption) return;
+
+        fixedOption.classList.toggle('active', !centered);
+        fixedOption.classList.toggle('inactive', centered);
+        centeredOption.classList.toggle('active', centered);
+        centeredOption.classList.toggle('inactive', !centered);
+        this.el('freq-fixed-check').checked = !centered;
+        this.el('freq-centered-check').checked = centered;
+    }
+
+    // A message in the panel, in place of an alert that would block the page
+    showError(message) {
+        const error = this.el('error');
+        if (!error) return;
+        error.textContent = message;
+        error.style.display = 'block';
+    }
+
+    clearError() {
+        const error = this.el('error');
+        if (!error) return;
+        error.textContent = '';
+        error.style.display = 'none';
+    }
+
+    watchHelpTooltip() {
+        document.addEventListener('click', e => {
+            const helpIcon = this.el('freq-help');
+            const helpTooltip = this.el('freq-help-tooltip');
+            if (!helpIcon || !helpTooltip) return;
+
+            if (e.target === helpIcon) {
+                helpTooltip.classList.toggle('visible');
+            } else if (!helpTooltip.contains(e.target)) {
+                helpTooltip.classList.remove('visible');
+            }
+        });
+    }
+}
+
+// Every panel on the page, for the keys
+DevicePanel.panels = [];
+
+// Keyboard shortcuts for max intensity: V/B = Channel A down/up, N/M = Channel B down/up,
+// on every device whose panel is open
+const DEVICE_PANEL_KEYS = {
+    v: { setting: 'maxIntensityA', delta: -1 },
+    b: { setting: 'maxIntensityA', delta: 1 },
+    n: { setting: 'maxIntensityB', delta: -1 },
+    m: { setting: 'maxIntensityB', delta: 1 }
+};
+
+document.addEventListener('keydown', function(e) {
+    const key = DEVICE_PANEL_KEYS[e.key.toLowerCase()];
+    if (!key) return;
+
+    // Skip if focus is in an input/textarea/select
+    const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+    const open = DevicePanel.panels.filter(panel => panel.isOpen());
+    if (open.length === 0) return;
+
+    e.preventDefault();
+    open.forEach(panel => panel.nudge(key.setting, key.delta));
+});
+
+window.DevicePanel = DevicePanel;
