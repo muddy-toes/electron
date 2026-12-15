@@ -418,6 +418,12 @@ $(document).ready(function () {
             return;
         }
 
+        // No shocks, nothing to do. The restore below only runs after the last shock, so
+        // starting a sequence without one would leave the channel silent and pain blocked.
+        if (!(parameters.numberOfShocks >= 1)) {
+            return;
+        }
+
         // Save tOn/tOff state before clearing it
         const savedState = {
             tOnOffActive: onOffTimeouts[channelName] !== null
