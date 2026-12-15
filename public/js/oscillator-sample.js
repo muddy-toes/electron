@@ -54,8 +54,18 @@ function startDeviceClock(tick) {
     };
 }
 
+// Whether the page's audio is running. A suspended context makes no sound, but its
+// oscillators keep the levels they were set to, so a device reading them would play on.
+function isAudioRunning() {
+    const context = typeof getAudioContext === 'function' ? getAudioContext() : null;
+    return !context || context.state === 'running';
+}
+
+// Both channels as they sound now. While the audio is not running nothing sounds, so
+// the sample is silence, with `audible` false.
 function sampleOscillators() {
     const sample = {
+        audible: isAudioRunning(),
         leftAmp: 0,
         rightAmp: 0,
         leftFreq: 200,
@@ -67,6 +77,10 @@ function sampleOscillators() {
         leftBaseAmp: 0,
         rightBaseAmp: 0
     };
+
+    if (!sample.audible) {
+        return sample;
+    }
 
     if (typeof leftOsc !== 'undefined' && leftOsc.started) {
         const amplL = typeof wavLa !== 'undefined' ? wavLa.waveform()[0] : 0;

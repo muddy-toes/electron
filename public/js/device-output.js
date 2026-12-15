@@ -77,6 +77,9 @@ class DeviceOutput {
         this.rampStartTime = 0;
         this.rampDuration = 5000;
 
+        // Whether the last sample was silent because the page's audio was not running
+        this.audioWasSilent = false;
+
         this.settings = this.loadSettings();
         // Always start with zero intensity for safety - user must explicitly raise it
         this.zeroMaxIntensities();
@@ -130,9 +133,22 @@ class DeviceOutput {
     }
 
     startSoftRamp(duration = this.settings.softRampDuration) {
+        this.beginRamp(duration);
+    }
+
+    beginRamp(duration) {
         this.ramping = true;
         this.rampStartTime = Date.now();
         this.rampDuration = duration;
+    }
+
+    // The ramp a start gets, run again when the page's audio comes back after it was
+    // not running: the ramp counts wall-clock time, so it may have run out while
+    // nothing sounded. Leaves every other state, such as an E-STOP, as it is.
+    rampAfterSilence() {
+        if (this.settings.softRampEnabled) {
+            this.beginRamp(this.settings.softRampDuration);
+        }
     }
 
     // The soft ramp's current factor, 0-1. Ends the ramp once it has run its course.
@@ -163,9 +179,16 @@ class DeviceOutput {
     // Both channels now: amplitude (0-1, soft ramp applied, max intensity not yet),
     // frequency in Hz, and the band each frequency maps over. For a device that maps the
     // level before the ramp: the level without it, the ramp factor, and whether each
-    // channel is on (its own volume above 0).
+    // channel is on (its own volume above 0). While the page's audio is not running, both
+    // channels are silent and off; when it runs again, so does the ramp.
     sampleOutput() {
         const sample = sampleOscillators();
+        if (!sample.audible) {
+            this.audioWasSilent = true;
+        } else if (this.audioWasSilent) {
+            this.audioWasSilent = false;
+            this.rampAfterSilence();
+        }
         const ramp = this.currentRampFactor();
         return {
             ampA: sample.leftAmp * ramp,

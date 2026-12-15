@@ -202,6 +202,11 @@ class TwoBDevice extends DeviceOutput {
         this.startSoftRamp(this.settings.startRampSeconds * 1000);
     }
 
+    // The 2B always ramps in, on its own start ramp
+    rampAfterSilence() {
+        this.rampIn();
+    }
+
     // The start ramp in tenths of a second, min power in whole percents, each held to its
     // range; the rest as every device has them
     setSetting(setting, value) {
