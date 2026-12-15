@@ -305,6 +305,10 @@ class ElectronState {
     }
 
     addRiderSocket(sessId, socket) {
+        // A socket that registers again is already riding: adding it twice would send it
+        // every message twice, and only one copy would be removed when it disconnects
+        if (this.riders[sessId]?.includes(socket)) return;
+
         if (this.riders[sessId]) {
             this.riders[sessId].push(socket);
         } else {
