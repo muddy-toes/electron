@@ -22,8 +22,9 @@ class CoyoteDevice {
         // V3 characteristics
         this.charWrite = null;
 
-        // Send loop
-        this.sendInterval = null;
+        // Stops the send loop's clock (oscillator-sample.js startDeviceClock)
+        this.stopClock = null;
+        this.sampleTick = 0;
 
         // Soft ramp state
         this.ramping = false;
@@ -263,23 +264,37 @@ class CoyoteDevice {
 
     // Start the send loop
     startSendLoop() {
-        if (this.sendInterval) {
-            clearInterval(this.sendInterval);
-        }
-        this.sendInterval = setInterval(() => this.sendLoop(), 100);
+        this.stopSendLoop();
+        this.sampleTick = 0;
+        this.stopClock = startDeviceClock(() => this.sendLoop());
     }
 
     // Stop the send loop
     stopSendLoop() {
-        if (this.sendInterval) {
-            clearInterval(this.sendInterval);
-            this.sendInterval = null;
+        if (this.stopClock) {
+            this.stopClock();
+            this.stopClock = null;
         }
     }
 
-    // Main send loop - runs every 100ms
+    // The soft ramp's current factor, 0-1. Ends the ramp once it has run its course.
+    currentRampFactor() {
+        if (!this.ramping) return 1;
+
+        const elapsed = Date.now() - this.rampStartTime;
+        if (elapsed >= this.rampDuration) {
+            this.ramping = false;
+            return 1;
+        }
+        return elapsed / this.rampDuration;
+    }
+
+    // Main send loop - runs every 100ms, on every fourth tick of the 25ms device clock.
+    // The clock runs on the audio thread, so a hidden tab, whose timers the browser slows
+    // to once a second or less, still sends ten packets a second.
     sendLoop() {
         if (!this.connected) return;
+        if (++this.sampleTick % TICKS_PER_PACKET !== 0) return;
 
         // If e-stopped, just keep sending zero
         if (this.eStopped) {
@@ -287,75 +302,19 @@ class CoyoteDevice {
             return;
         }
 
-        // Get effective amplitude with all AM modulations (from VU meter pattern)
-        let leftAmp = 0;
-        let rightAmp = 0;
-        let leftFreq = 200;
-        let rightFreq = 200;
+        const sample = sampleOscillators();
+        const bands = frequencyBandsOf(this.settings, sample);
+        const ramp = this.currentRampFactor();
 
-        // Check if oscillators exist and are started
-        if (typeof leftOsc !== 'undefined' && leftOsc.started) {
-            const amplL = typeof wavLa !== 'undefined' ? wavLa.waveform()[0] : 0;
-            const amplL2 = typeof wavLa2 !== 'undefined' ? wavLa2.waveform()[0] : 0;
-            leftAmp = Math.min(Math.abs(leftOsc.getAmp() + amplL + amplL2), 1);
+        const leftAmp = sample.leftAmp * ramp;
+        const rightAmp = sample.rightAmp * ramp;
+        const periodA = mapFrequencyToPeriod(sample.leftFreq, bands.lowA, bands.highA);
+        const periodB = mapFrequencyToPeriod(sample.rightFreq, bands.lowB, bands.highB);
 
-            const freqL = typeof wavLf !== 'undefined' ? wavLf.waveform('float')[0] : 0;
-            leftFreq = leftOsc.getFreq() + freqL;
-        }
-
-        if (typeof rightOsc !== 'undefined' && rightOsc.started) {
-            const amplR = typeof wavRa !== 'undefined' ? wavRa.waveform()[0] : 0;
-            const amplR2 = typeof wavRa2 !== 'undefined' ? wavRa2.waveform()[0] : 0;
-            rightAmp = Math.min(Math.abs(rightOsc.getAmp() + amplR + amplR2), 1);
-
-            const freqR = typeof wavRf !== 'undefined' ? wavRf.waveform('float')[0] : 0;
-            rightFreq = rightOsc.getFreq() + freqR;
-        }
-
-        // Map to device parameters
         const deviceMax = this.version === 'v2' ? COYOTE_V2.MAX_INTENSITY : COYOTE_V3.MAX_INTENSITY;
+        this.currentIntensityA = mapAmplitudeToIntensity(leftAmp, this.settings.maxIntensityA, deviceMax);
+        this.currentIntensityB = mapAmplitudeToIntensity(rightAmp, this.settings.maxIntensityB, deviceMax);
 
-        let targetA = mapAmplitudeToIntensity(leftAmp, this.settings.maxIntensityA, deviceMax);
-        let targetB = mapAmplitudeToIntensity(rightAmp, this.settings.maxIntensityB, deviceMax);
-
-        // Calculate frequency bands based on mapping mode
-        let bandLowA, bandHighA, bandLowB, bandHighB;
-
-        if (this.settings.freqMappingMode === 'centered') {
-            // Centered mode: band follows each channel's base frequency
-            const halfWidth = this.settings.freqCenterWidth / 2;
-            const baseFreqL = typeof leftOsc !== 'undefined' && leftOsc.started ? leftOsc.getFreq() : 200;
-            const baseFreqR = typeof rightOsc !== 'undefined' && rightOsc.started ? rightOsc.getFreq() : 200;
-
-            bandLowA = Math.max(10, baseFreqL - halfWidth);
-            bandHighA = baseFreqL + halfWidth;
-            bandLowB = Math.max(10, baseFreqR - halfWidth);
-            bandHighB = baseFreqR + halfWidth;
-        } else {
-            // Fixed mode: use static frequency band
-            bandLowA = bandLowB = this.settings.freqBandLow;
-            bandHighA = bandHighB = this.settings.freqBandHigh;
-        }
-
-        const periodA = mapFrequencyToPeriod(leftFreq, bandLowA, bandHighA);
-        const periodB = mapFrequencyToPeriod(rightFreq, bandLowB, bandHighB);
-
-        // Apply soft ramp if active
-        if (this.ramping) {
-            const elapsed = Date.now() - this.rampStartTime;
-            if (elapsed >= this.rampDuration) {
-                this.ramping = false;
-            } else {
-                const rampFactor = elapsed / this.rampDuration;
-                targetA = Math.round(targetA * rampFactor);
-                targetB = Math.round(targetB * rampFactor);
-            }
-        }
-
-        this.currentIntensityA = targetA;
-        this.currentIntensityB = targetB;
-
-        // Send to device
         try {
             if (this.version === 'v2') {
                 this.sendV2Commands(this.currentIntensityA, this.currentIntensityB, periodA, periodB);
@@ -411,6 +370,9 @@ class CoyoteDevice {
         };
     }
 }
+
+// One packet per 100ms: every this many ticks of the 25ms device clock
+const TICKS_PER_PACKET = 4;
 
 // Global instance
 if (typeof window !== 'undefined') {

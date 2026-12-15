@@ -1,0 +1,114 @@
+// Oscillator sampling for device output
+// Reads the current left/right amplitude and frequency from the p5 oscillators, with all
+// AM and FM modulation applied, the way the VU meter does, on a clock that keeps running
+// in a hidden tab.
+
+// How often the device loop takes a sample: 40 per second.
+const DEVICE_SAMPLE_MS = 25;
+
+// Frames per audio callback for the device clock: ~10.7 ms at 48 kHz.
+const DEVICE_CLOCK_BUFFER_FRAMES = 512;
+
+// Calls `tick` every DEVICE_SAMPLE_MS on average, and returns a function that stops it.
+// Two things wake it: a timer, and the page's audio. A hidden tab throttles the page's
+// timers to once a second, and after a few minutes to once a minute, but its audio keeps
+// running; the browser can suspend the audio, but the timer keeps going. Each wake-up
+// runs the ticks that have come due, so the rate holds although neither lands on 25 ms,
+// and after a gap the clock resumes rather than catching up in a burst.
+function startDeviceClock(tick) {
+    let due = performance.now();
+    const runDue = () => {
+        const now = performance.now();
+        if (now - due > 2 * DEVICE_SAMPLE_MS) {
+            due = now;
+        }
+        while (due <= now) {
+            tick();
+            due += DEVICE_SAMPLE_MS;
+        }
+    };
+
+    const interval = setInterval(runDue, DEVICE_SAMPLE_MS);
+    const context = typeof getAudioContext === 'function' ? getAudioContext() : null;
+    if (!context || typeof context.createScriptProcessor !== 'function') {
+        return () => clearInterval(interval);
+    }
+
+    // Started from a click (connecting): resume a context the browser has kept suspended.
+    if (context.state === 'suspended') {
+        context.resume();
+    }
+
+    const node = context.createScriptProcessor(DEVICE_CLOCK_BUFFER_FRAMES, 1, 1);
+    const silence = context.createGain();
+    silence.gain.value = 0;
+    node.onaudioprocess = runDue;
+    node.connect(silence);
+    silence.connect(context.destination);
+
+    return () => {
+        clearInterval(interval);
+        node.onaudioprocess = null;
+        node.disconnect();
+        silence.disconnect();
+    };
+}
+
+function sampleOscillators() {
+    const sample = {
+        leftAmp: 0,
+        rightAmp: 0,
+        leftFreq: 200,
+        rightFreq: 200,
+        leftBaseFreq: 200,
+        rightBaseFreq: 200
+    };
+
+    if (typeof leftOsc !== 'undefined' && leftOsc.started) {
+        const amplL = typeof wavLa !== 'undefined' ? wavLa.waveform()[0] : 0;
+        const amplL2 = typeof wavLa2 !== 'undefined' ? wavLa2.waveform()[0] : 0;
+        sample.leftAmp = Math.min(Math.abs(leftOsc.getAmp() + amplL + amplL2), 1);
+
+        const freqL = typeof wavLf !== 'undefined' ? wavLf.waveform('float')[0] : 0;
+        sample.leftBaseFreq = leftOsc.getFreq();
+        sample.leftFreq = sample.leftBaseFreq + freqL;
+    }
+
+    if (typeof rightOsc !== 'undefined' && rightOsc.started) {
+        const amplR = typeof wavRa !== 'undefined' ? wavRa.waveform()[0] : 0;
+        const amplR2 = typeof wavRa2 !== 'undefined' ? wavRa2.waveform()[0] : 0;
+        sample.rightAmp = Math.min(Math.abs(rightOsc.getAmp() + amplR + amplR2), 1);
+
+        const freqR = typeof wavRf !== 'undefined' ? wavRf.waveform('float')[0] : 0;
+        sample.rightBaseFreq = rightOsc.getFreq();
+        sample.rightFreq = sample.rightBaseFreq + freqR;
+    }
+
+    return sample;
+}
+
+// The frequency band a channel's frequency maps over, per the shared mapping settings:
+// a fixed band, or one of `freqCenterWidth` centred on the channel's base frequency.
+function frequencyBandsOf(settings, sample) {
+    if (settings.freqMappingMode === 'centered') {
+        const halfWidth = settings.freqCenterWidth / 2;
+        return {
+            lowA: Math.max(10, sample.leftBaseFreq - halfWidth),
+            highA: sample.leftBaseFreq + halfWidth,
+            lowB: Math.max(10, sample.rightBaseFreq - halfWidth),
+            highB: sample.rightBaseFreq + halfWidth
+        };
+    }
+    return {
+        lowA: settings.freqBandLow,
+        highA: settings.freqBandHigh,
+        lowB: settings.freqBandLow,
+        highB: settings.freqBandHigh
+    };
+}
+
+if (typeof window !== 'undefined') {
+    window.sampleOscillators = sampleOscillators;
+    window.frequencyBandsOf = frequencyBandsOf;
+    window.startDeviceClock = startDeviceClock;
+}
