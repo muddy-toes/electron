@@ -48,20 +48,26 @@
 </head>
 
 <body>
-  <button onclick="toggleTheme()" id="theme-toggler">Toggle Theme</button>
-  <div style="position:absolute;top:0;right:0;display:flex;gap:5px;">
-    <% if (features['coyote']) { %>
-      <button onclick="enableCoyoteBT()" id="coyote-toggler" title="Enable Web Bluetooth connection to Coyote devices">Enable Coyote BT</button>
-    <% } %>
-    <% if (features['promode']) { %>
-      <button onclick="togglePromode()" id="promode-toggler" title="Pro Mode adds additional features useful for SS4 compatibility">Toggle Pro Mode</button>
-    <% } %>
-  </div>
-  <h1 class="electron-title"><a href="/">electron</a></h1>
+  <header class="app-bar">
+    <h1 class="electron-title"><a href="/">electron</a></h1>
+    <div class="app-tools">
+      <% if (features['coyote']) { %>
+        <button onclick="enableCoyoteBT()" id="coyote-toggler" title="Enable Web Bluetooth connection to Coyote devices">Enable Coyote BT</button>
+      <% } %>
+      <% if (features['promode']) { %>
+        <button onclick="togglePromode()" id="promode-toggler" title="Pro Mode adds additional features useful for SS4 compatibility">Toggle Pro Mode</button>
+      <% } %>
+      <button onclick="toggleTheme()" id="theme-toggler">Toggle Theme</button>
+    </div>
+  </header>
 
   <div id="status-message">
     Welcome to electron! You are currently playing in «solo mode».
     <p class='lastBottle'></p>
+  </div>
+
+  <div style="display:none;" id="initialize-audio">
+    <a href="#">Click here to start audio output for this session</a>
   </div>
 
   <div id="ride-info" style="display:none;">
@@ -184,10 +190,6 @@
   <% if (features['coyote']) { %>
   <%- include('coyote-panel.ejs'); %>
   <% } %>
-
-  <div style="display:none;" id="initialize-audio">
-    <a href="#">Click here to start audio output for this session</a>
-  </div>
 
   <div class='save-load-bar' style='display: none'>
     <div class='slb-left'>

@@ -19,9 +19,12 @@
 </head>
 
 <body>
-  <button onclick="toggleTheme()" id="theme-toggler">Toggle Theme</button>
-
-  <h1 class="electron-title">electron</h1>
+  <header class="app-bar">
+    <h1 class="electron-title">electron</h1>
+    <div class="app-tools">
+      <button onclick="toggleTheme()" id="theme-toggler">Toggle Theme</button>
+    </div>
+  </header>
   <div style="width: 100%; text-align: center;">
     <div id="mode-selector-container">
       <div id="join-session" class="mode-selector-box">
