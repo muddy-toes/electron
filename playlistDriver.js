@@ -222,7 +222,7 @@ class PlaylistDriver {
         let playing = false;
         let stoppedPlayingAt = 0;
 
-        this.intervalId = setInterval(() => {
+        const tick = () => {
             const riderCount = electronState.getRiderSockets(sessId).length;
             if (riderCount === 0) {
                 if (playing) {
@@ -371,6 +371,17 @@ class PlaylistDriver {
             const remainingTime = scriptDuration / 1000 - currentTime;
             logger("[%s] Script playback %f / %f", this.sessId, currentTime, remainingTime);
             */
+        };
+
+        // An exception in a timer ends the whole server. A file that throws, such as one
+        // holding null or a driverName that is not text, is logged and skipped instead.
+        this.intervalId = setInterval(() => {
+            try {
+                tick();
+            } catch (err) {
+                logger('[%s] Error playing file %s, skipping it: %s', sessId, filepath, err);
+                script = false;
+            }
         }, 250);
 
         logger('[%s] Playlist driver has been initialized', sessId);

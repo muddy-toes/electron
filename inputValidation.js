@@ -38,7 +38,7 @@ module.exports = {
             minFrequency < 100 || minFrequency > 3000 ||
             maxFrequency < 100 || maxFrequency > 3000 ||
             startFrequency < 0 || startFrequency < minFrequency || startFrequency > maxFrequency ||
-            startVolume < 0 ||
+            startVolume < 0 || startVolume > 90 ||
             fmPreset < 0 || fmPreset > 20 ||
             amPreset < 0 || amPreset > 20 ||
             amPreset2 < 0 || amPreset2 > 20 ||

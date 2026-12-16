@@ -305,6 +305,10 @@ class ElectronState {
     }
 
     addRiderSocket(sessId, socket) {
+        // A socket that registers again is already riding: adding it twice would send it
+        // every message twice, and only one copy would be removed when it disconnects
+        if (this.riders[sessId]?.includes(socket)) return;
+
         if (this.riders[sessId]) {
             this.riders[sessId].push(socket);
         } else {
@@ -615,8 +619,21 @@ class ElectronState {
     startPlaylistDriver(playlistConfig) {
         const sessId = playlistConfig.sessId;
         const dir = playlistConfig.directory;
-        if (! fs.lstatSync(dir).isDirectory()) {
+        let isDirectory;
+        try {
+            isDirectory = fs.lstatSync(dir).isDirectory();
+        } catch (err) {
+            // A missing directory threw here and stopped the server at startup
+            logger('[] Configured playlist directory cannot be read: %s (%s)', dir, err.code || err);
+            return false;
+        }
+        if (! isDirectory) {
             logger('[] Configured playlist directory is not a directory: %s', dir);
+            return false;
+        }
+        // Without its channels the playlist threw on every tick once a rider joined
+        if (! Array.isArray(playlistConfig.channels)) {
+            logger('[] Configured playlist has no channels list, for example [\'left\', \'right\', \'bottle\']');
             return false;
         }
 

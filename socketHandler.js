@@ -39,8 +39,10 @@ module.exports = function (electronState) {
 
         // Every client event takes an object payload with a string sessId.  Drop
         // anything else before it reaches a handler and throws.
+        // Payloads are flat, so one nested deeply is dropped too: relaying it to riders
+        // would overflow the stack in socket.io's encoder and take the server down.
         socket.use(function ([eventName, msg], next) {
-            if (!msg || typeof msg !== 'object' || typeof msg.sessId !== 'string') {
+            if (!msg || typeof msg !== 'object' || typeof msg.sessId !== 'string' || nestedTooDeep(msg)) {
                 if (electronState.getVerbose()) logger('[] Dropped malformed %s event from %s', eventName, remote_ip());
                 return;
             }
@@ -400,3 +402,21 @@ module.exports = function (electronState) {
         });
     };
 };
+
+
+// Whether an event payload nests objects or arrays deeper than any client sends.
+// Walked without recursion, so the check itself cannot overflow the stack.
+const MAX_PAYLOAD_DEPTH = 4;
+
+function nestedTooDeep(payload) {
+    const pending = [[payload, 1]];
+    while (pending.length > 0) {
+        const [value, depth] = pending.pop();
+        if (depth > MAX_PAYLOAD_DEPTH) return true;
+        for (const key in value) {
+            const child = value[key];
+            if (child !== null && typeof child === 'object') pending.push([child, depth + 1]);
+        }
+    }
+    return false;
+}
