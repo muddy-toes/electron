@@ -1,0 +1,256 @@
+// 2B UI Management
+// Handles the 2B panel: connecting and what ended the last connection, the box's mode,
+// knobs and supply, min power, Swap A/B, the start ramp, Start output and E-STOP. What
+// every device panel shares (settings, frequency mapping) is DevicePanel, in
+// device-panel.js.
+// Loaded as a module after twob-device.js, so window.twoBDevice exists when this runs.
+
+const MODE_LABELS = {
+    menu: 'Menu',
+    bridge: 'Bridge',
+    continuous: 'Continuous',
+    'amp wave': 'Amp Wave',
+    'feel wave': 'Feel Wave',
+    'wave editor': 'Wave Editor'
+};
+
+// A knob's arc: three quarters of the circle, of which the volume takes its share.
+const KNOB_CIRCUMFERENCE = 2 * Math.PI * 40;
+const KNOB_ARC = KNOB_CIRCUMFERENCE * 0.75;
+const KNOB_TOP = 100;
+
+const $ = id => document.getElementById(id);
+
+let panel = null;
+
+function device() {
+    return window.twoBDevice;
+}
+
+function initTwoBUI() {
+    if (typeof feature_twobridge === 'undefined' || !feature_twobridge) return;
+    if (!$('twob-panel') || !device()) return;
+
+    panel = new DevicePanel('twob', device());
+    panel.showSettings();
+    showMinimum();
+    showStartRamp();
+    device().onStatusChange = render;
+    device().onError = error => console.error('2B error:', error);
+
+    render();
+    setInterval(render, 200);
+}
+
+// Enable 2B - called from button click
+window.enableTwoB = function() {
+    if (!panel) return;
+    if (panel.isShown()) return panel.close(window.twoBDisconnect);
+
+    if (!TwoBDevice.isSupported()) {
+        panel.show({ restoreExpanded: false });
+        $('twob-browser-warning').style.display = 'block';
+        $('twob-scan-buttons').style.display = 'none';
+        $('twob-settings').style.display = 'none';
+        panel.setExpanded(true);
+        return;
+    }
+
+    panel.show();
+};
+
+// Everything from the device's state: run on every status change, and five times a
+// second, as a stall, a lost Bridge or Escape can end output without a click here.
+function render() {
+    const twoB = device();
+    const state = twoB.getState();
+    const connected = twoB.connected;
+
+    const statusText = $('twob-status-text');
+    statusText.classList.remove('connected', 'disconnected', 'connecting');
+    if (connected) {
+        statusText.classList.add('connected');
+        statusText.textContent = 'Status: Connected';
+    } else if (twoB.connecting) {
+        statusText.classList.add('connecting');
+        statusText.textContent = 'Status: Connecting...';
+    } else {
+        statusText.classList.add('disconnected');
+        statusText.textContent = 'Status: Disconnected';
+    }
+
+    // What the box reports, while connected
+    $('twob-facts').textContent = connected ? factsText(state) : '';
+    const mode = $('twob-mode');
+    mode.hidden = !connected;
+    if (connected) {
+        const [tone, text] = modeOf(state);
+        mode.dataset.tone = tone;
+        mode.textContent = text;
+    }
+    $('twob-device').hidden = !connected;
+    $('twob-disconnect-buttons').style.display = connected ? 'flex' : 'none';
+    if (connected) {
+        showKnob($('twob-knob-a'), 'A', state.volumeA);
+        showKnob($('twob-knob-b'), 'B', state.volumeB);
+    }
+    $('twob-swap').checked = twoB.swapChannels;
+
+    // Not connected: what ended the last connection, and the ways back
+    const ending = connected ? null : twoB.ending;
+    $('twob-ended').hidden = ending === null;
+    $('twob-ended-title').textContent = ending?.title ?? '';
+    $('twob-ended-detail').textContent = ending?.detail ?? '';
+    $('twob-reconnect-btn').hidden = ending?.isFinal ?? false;
+    $('twob-reconnect-btn').disabled = twoB.connecting;
+    $('twob-scan-buttons').style.display = connected || !TwoBDevice.isSupported() ? 'none' : 'flex';
+    $('twob-connect-btn').disabled = twoB.connecting;
+
+    renderSummary(state, ending);
+    $('twob-start-btn').style.display = connected && !twoB.playing ? 'inline-block' : 'none';
+}
+
+// The header, readable with the panel closed: the knobs and a dot, green while output
+// can reach the box, amber while it can't or a connection ended with a reason
+function renderSummary(state, ending) {
+    const twoB = device();
+    let summary = '';
+    let tone = ending ? 'warn' : null;
+    if (twoB.connecting) {
+        summary = '· Connecting...';
+        tone = null;
+    } else if (twoB.connected) {
+        summary = state.volumeA === null ? '' : '· A ' + knobText(state.volumeA) + ' · B ' + knobText(state.volumeB);
+        tone = isPlayable(state) && twoB.playing ? 'ok' : 'warn';
+    }
+    $('twob-summary').textContent = summary;
+    const dot = $('twob-dot');
+    dot.hidden = tone === null;
+    if (tone !== null) dot.dataset.tone = tone;
+}
+
+// The mode as the box names it, and what to do. The box plays for the page only in
+// Bridge, and only after Start output here.
+function modeOf(state) {
+    if (state.supply?.kind === 'switchedOff') return ['warn', 'Switch the 2B on'];
+    if (state.mode === null) return ['warn', 'Waiting for the 2B'];
+    if (state.mode === 'bridge') return state.playing ? ['ok', 'In Bridge'] : ['warn', 'In Bridge: press Start output'];
+    return ['warn', 'In ' + (MODE_LABELS[state.mode] || 'an unknown mode') + ': switch the 2B to Bridge'];
+}
+
+function isPlayable(state) {
+    return state.mode === 'bridge' && state.supply?.kind !== 'switchedOff';
+}
+
+function factsText(state) {
+    const facts = [];
+    if (state.version) facts.push('firmware ' + state.version);
+    const supply = supplyText(state.supply);
+    if (supply) facts.push(supply);
+    return facts.join(' · ');
+}
+
+// A knob as the box's VOL page shows it: Off at 0, FINE's quarter steps as decimals.
+function knobText(volume) {
+    if (volume === null) return '–';
+    return volume === 0 ? 'Off' : String(volume);
+}
+
+// One of the 2B's knobs as an arc over three quarters of a circle, with its volume in
+// the middle: a dash while the box has said nothing, Off at zero.
+function showKnob(svg, letter, volume) {
+    const share = volume === null ? 0 : Math.min(volume / KNOB_TOP, 1);
+    const text = knobText(volume);
+    const arc = (KNOB_ARC * share).toFixed(1);
+    svg.querySelector('.value').setAttribute('stroke-dasharray', arc + ' ' + KNOB_CIRCUMFERENCE.toFixed(1));
+    svg.querySelector('text').textContent = text;
+    svg.setAttribute('aria-label', volume === null ? 'Knob ' + letter : 'Knob ' + letter + ' at ' + text);
+}
+
+// The box's supply as the strip shows it, from the firmware's thresholds.
+function supplyText(supply) {
+    switch (supply?.kind) {
+        case 'switchedOff': return 'Switched off';
+        case 'mains': return 'Mains';
+        case 'empty': return 'Battery empty';
+        case 'battery': return 'Battery ' + supply.percent + '%';
+        default: return '';
+    }
+}
+
+function showMinimum() {
+    for (const letter of ['a', 'b']) {
+        const value = device().settings['minimum' + letter.toUpperCase()];
+        $('twob-minimum-' + letter).value = value;
+        $('twob-minimum-' + letter + '-display').textContent = value + '%';
+    }
+}
+
+function showStartRamp() {
+    const seconds = device().settings.startRampSeconds;
+    $('twob-start-ramp').value = seconds;
+    $('twob-start-ramp-display').textContent = seconds.toFixed(1) + ' s';
+}
+
+window.toggleTwoBPanel = function() {
+    if (panel) panel.toggle();
+};
+
+// A failure has set the device's ending, which the panel shows; a cancelled chooser
+// changes nothing.
+async function connectWith(connect) {
+    if (!panel) return;
+    try {
+        await connect();
+    } catch (e) {
+        if (e.message !== 'No device selected') console.error('2B connect failed:', e);
+    }
+    render();
+}
+
+window.twoBConnect = function() {
+    return connectWith(() => device().connect());
+};
+
+window.twoBReconnect = function() {
+    return connectWith(() => device().reconnect());
+};
+
+window.twoBDisconnect = async function() {
+    try {
+        await device().disconnect();
+    } catch (e) {
+        console.error('2B disconnect failed:', e);
+    }
+};
+
+window.twoBEmergencyStop = async function() {
+    await device().emergencyStop();
+    render();
+};
+
+window.twoBStart = async function() {
+    await device().start();
+    render();
+};
+
+window.setTwoBSwap = function(swap) {
+    device().swapChannels = !!swap;
+};
+
+window.updateTwoBSetting = function(setting, value) {
+    if (!panel) return;
+    panel.updateSetting(setting, value);
+    if (setting === 'minimumA' || setting === 'minimumB') showMinimum();
+    if (setting === 'startRampSeconds') showStartRamp();
+};
+
+window.setTwoBFreqMappingMode = function(mode) {
+    if (panel) panel.setFreqMappingMode(mode);
+};
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initTwoBUI);
+} else {
+    initTwoBUI();
+}

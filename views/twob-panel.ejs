@@ -1,0 +1,150 @@
+<%# The 2B panel, in Electron's panel style. Connected, it
+    shows what the box reports (mode, knobs, supply) beside min power; not connected,
+    what ended the last connection and a Reconnect. The knobs are the only volume: the
+    page sends each channel as a share of its knob. %>
+<div id="twob-panel" class="coyote-panel twob-panel hidden">
+    <div class="coyote-header" onclick="toggleTwoBPanel()">
+        <h3>
+            <span class="toggle-icon">&#9658;</span>
+            TwoBridge (2B)
+            <span class="device-summary" id="twob-summary"></span>
+            <span class="twob-dot" id="twob-dot" hidden></span>
+        </h3>
+        <div class="coyote-header-buttons">
+            <button class="coyote-resume" id="twob-start-btn" onclick="event.stopPropagation(); twoBStart()" style="display: none;">Start output</button>
+            <button class="coyote-estop" onclick="event.stopPropagation(); twoBEmergencyStop()" title="Ends a Bridge session on the 2B at once (Esc). A pattern the box plays on its own is left to its operator.">E-STOP</button>
+        </div>
+    </div>
+
+    <div class="coyote-content">
+        <div class="coyote-browser-warning" id="twob-browser-warning" style="display: none;">
+            Web Serial is not supported in this browser. Please use Chrome, Edge, or Opera on a desktop computer.
+        </div>
+
+        <div class="coyote-status twob-status">
+            <span class="coyote-status-text disconnected" id="twob-status-text">Status: Disconnected</span>
+            <span class="twob-facts" id="twob-facts"></span>
+            <span class="twob-mode" id="twob-mode" hidden></span>
+        </div>
+
+        <div class="coyote-settings twob-device" id="twob-device" hidden>
+            <div class="coyote-setting">
+                <div class="twob-volume-head">
+                    <label>Volume</label>
+                    <label class="twob-swap">
+                        <input type="checkbox" id="twob-swap" onchange="setTwoBSwap(this.checked)">
+                        Swap A/B
+                    </label>
+                </div>
+                <div class="twob-dials">
+                    <div class="twob-dial">
+                        <svg viewBox="0 0 100 100" role="img" id="twob-knob-a">
+                            <circle class="track" cx="50" cy="50" r="40"/>
+                            <circle class="value" cx="50" cy="50" r="40" stroke-dasharray="0 251.3"/>
+                            <text x="50" y="58"></text>
+                        </svg>
+                        <span>A</span>
+                    </div>
+                    <div class="twob-dial">
+                        <svg viewBox="0 0 100 100" role="img" id="twob-knob-b">
+                            <circle class="track" cx="50" cy="50" r="40"/>
+                            <circle class="value" cx="50" cy="50" r="40" stroke-dasharray="0 251.3"/>
+                            <text x="50" y="58"></text>
+                        </svg>
+                        <span>B</span>
+                    </div>
+                </div>
+                <span class="device-hint">Set on the 2B's knobs. After a stop it starts at zero, so turn the knobs up once output starts.</span>
+            </div>
+
+            <div class="coyote-setting">
+                <label for="twob-minimum-a">Min power</label>
+                <div class="coyote-setting-row">
+                    <span class="twob-letter">A</span>
+                    <input type="range" id="twob-minimum-a" min="0" max="100" value="0" aria-label="Channel A min power"
+                           oninput="updateTwoBSetting('minimumA', this.value)">
+                    <span class="value-display" id="twob-minimum-a-display">0%</span>
+                </div>
+                <div class="coyote-setting-row">
+                    <span class="twob-letter">B</span>
+                    <input type="range" id="twob-minimum-b" min="0" max="100" value="0" aria-label="Channel B min power"
+                           oninput="updateTwoBSetting('minimumB', this.value)">
+                    <span class="value-display" id="twob-minimum-b-display">0%</span>
+                </div>
+                <span class="device-hint">A channel that is on never drops below this share of its knob. A stopped channel, a volume of 0 and the off part of an on/off cycle still go to zero.</span>
+            </div>
+        </div>
+
+        <div class="coyote-settings" id="twob-settings">
+            <div class="coyote-setting coyote-freq-band">
+                <div class="coyote-freq-label-row">
+                    <div class="coyote-freq-mapping-label">
+                        <label>Frequency Mapping</label>
+                        <span class="coyote-help-icon" id="twob-freq-help">?</span>
+                    </div>
+                    <div class="coyote-freq-note">(maps to 80-980Hz strobe)</div>
+                    <div class="coyote-help-tooltip" id="twob-freq-help-tooltip">
+                        <strong>Choose how audio frequency maps to the 2B's strobe rate:</strong><br><br>
+                        <strong>Fixed Range:</strong> Set frequency limits for both channels. The default, 100 to 3000 Hz, is the whole frequency control: 100 Hz or below gives an 80 Hz strobe, 3000 Hz or above 980 Hz, and in between maps on a log scale. A range narrower than two octaves is widened to two octaves around its middle, so a small frequency change stays a small change of feel.<br><br>
+                        <strong>Centered Width:</strong> Uses a range of this width centered on each channel's base frequency, widened to at least two octaves. Makes the base frequency not matter: with FM controls disabled, the strobe sits mid-band, and only FM modulation moves it.
+                    </div>
+                </div>
+                <div class="coyote-freq-mapping">
+                    <div class="coyote-freq-option" id="twob-freq-fixed-option" onclick="setTwoBFreqMappingMode('fixed')">
+                        <input type="checkbox" id="twob-freq-fixed-check" onclick="setTwoBFreqMappingMode('fixed'); event.stopPropagation();">
+                        <input type="number" id="twob-freq-low" min="10" max="3000" value="300"
+                               onfocus="setTwoBFreqMappingMode('fixed')"
+                               onchange="updateTwoBSetting('freqBandLow', this.value)">
+                        <span>to</span>
+                        <input type="number" id="twob-freq-high" min="10" max="3000" value="700"
+                               onfocus="setTwoBFreqMappingMode('fixed')"
+                               onchange="updateTwoBSetting('freqBandHigh', this.value)">
+                        <span>Hz</span>
+                    </div>
+                    <div class="coyote-freq-divider">- or -</div>
+                    <div class="coyote-freq-option" id="twob-freq-centered-option" onclick="setTwoBFreqMappingMode('centered')">
+                        <input type="checkbox" id="twob-freq-centered-check" onclick="setTwoBFreqMappingMode('centered'); event.stopPropagation();">
+                        <span>Width:</span>
+                        <input type="number" id="twob-freq-width" min="10" max="2000" value="200"
+                               onfocus="setTwoBFreqMappingMode('centered')"
+                               onchange="updateTwoBSetting('freqCenterWidth', this.value)">
+                        <span>Hz</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="coyote-setting">
+                <label for="twob-start-ramp">Start ramp</label>
+                <div class="coyote-setting-row">
+                    <input type="range" id="twob-start-ramp" min="0.1" max="5" step="0.1" value="5"
+                           oninput="updateTwoBSetting('startRampSeconds', this.value)">
+                    <span class="value-display" id="twob-start-ramp-display">5.0 s</span>
+                </div>
+                <span class="device-hint">How long the 2B takes to come up on Start output and on re-entering Bridge. Audio is unaffected.</span>
+            </div>
+        </div>
+
+        <div class="coyote-error twob-ended" id="twob-ended" role="status" hidden>
+            <div>
+                <strong id="twob-ended-title"></strong>
+                <div id="twob-ended-detail"></div>
+            </div>
+            <button class="coyote-scan-btn" id="twob-reconnect-btn" onclick="twoBReconnect()">Reconnect</button>
+        </div>
+
+        <div class="coyote-scan-buttons" id="twob-scan-buttons">
+            <button class="coyote-scan-btn" id="twob-connect-btn" onclick="twoBConnect()">Connect TwoBridge (2B) over USB</button>
+            <div class="coyote-pairing-hint">
+                <strong>Only for a 2B running the TwoBridge replacement firmware; the 2B's original firmware
+                is not supported.</strong><br>
+                Plug the 2B in over USB, connect, select
+                Bridge on the box, then press Start output. Volume is set on the 2B's knobs.
+                E-STOP (or Esc) ends the output on the box.
+            </div>
+        </div>
+
+        <div class="coyote-disconnect-buttons" id="twob-disconnect-buttons" style="display: none;">
+            <button class="coyote-disconnect-btn" onclick="twoBDisconnect()">Disconnect</button>
+        </div>
+    </div>
+</div>

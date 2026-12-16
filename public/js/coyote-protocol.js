@@ -15,6 +15,9 @@ const COYOTE_V2 = {
 // V3 Device Constants
 const COYOTE_V3 = {
     NAME_PREFIX: '47',
+    // A Coyote 3 can advertise without a name, with only manufacturer data under this ID,
+    // so the chooser looks for either
+    MANUFACTURER_ID: 0xAA5D,
     SERVICE_UUID: '0000180c-0000-1000-8000-00805f9b34fb',
     CHAR_WRITE: '0000150a-0000-1000-8000-00805f9b34fb',
     CHAR_NOTIFY: '0000150b-0000-1000-8000-00805f9b34fb',
@@ -181,7 +184,14 @@ function mapAmplitudeToIntensity(amplitude, maxPercent, deviceMax) {
 // Map audio frequency to Coyote period (inverted: higher freq -> lower period -> faster pulses)
 // bandLow, bandHigh: audio frequency range to map (e.g., 200-800 Hz)
 // periodMin, periodMax: Coyote period range (10-100 ms)
+// An empty band, both ends equal, puts its one frequency mid-range, and the sides of
+// it at the ends.
 function mapFrequencyToPeriod(audioFreq, bandLow = 200, bandHigh = 800, periodMin = 10, periodMax = 100) {
+    if (!(bandHigh > bandLow)) {
+        if (audioFreq < bandLow) return periodMax;
+        if (audioFreq > bandHigh) return periodMin;
+        return (periodMin + periodMax) / 2;
+    }
     const clamped = Math.min(Math.max(audioFreq, bandLow), bandHigh);
     const normalized = (clamped - bandLow) / (bandHigh - bandLow);
     // Inverted: higher audio freq -> lower period

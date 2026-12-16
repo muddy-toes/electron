@@ -1,4 +1,4 @@
-#coyote-toggler {
+.coyote-toggler {
     background-color: #ffe8d0;
     border: 1px solid #b57030;
     border-radius: 5px;
@@ -8,12 +8,12 @@
     padding: 5px 10px;
 }
 
-#coyote-toggler:hover {
+.coyote-toggler:hover {
     background-color: #ffd8b0;
 }
 
 
-#coyote-panel {
+.coyote-panel {
     background: #ffe8d0;
     border: 1px solid #b57030;
     border-radius: 5px;
@@ -23,7 +23,7 @@
     color: #704020;
 }
 
-#coyote-panel .coyote-header {
+.coyote-panel .coyote-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -32,7 +32,7 @@
     user-select: none;
 }
 
-#coyote-panel .coyote-header h3 {
+.coyote-panel .coyote-header h3 {
     margin: 0;
     font-size: 18px;
     display: flex;
@@ -40,32 +40,32 @@
     gap: 8px;
 }
 
-#coyote-panel .coyote-header .toggle-icon {
+.coyote-panel .coyote-header .toggle-icon {
     font-size: 12px;
     transition: transform 0.2s;
 }
 
-#coyote-panel .coyote-header .toggle-icon.expanded {
+.coyote-panel .coyote-header .toggle-icon.expanded {
     transform: rotate(90deg);
 }
 
-#coyote-panel .coyote-content {
+.coyote-panel .coyote-content {
     padding: 15px;
     border-top: 1px solid #b57030;
     display: none;
 }
 
-#coyote-panel .coyote-content.expanded {
+.coyote-panel .coyote-content.expanded {
     display: block;
 }
 
-#coyote-panel .coyote-header-buttons {
+.coyote-panel .coyote-header-buttons {
     display: flex;
     gap: 8px;
     align-items: center;
 }
 
-#coyote-panel .coyote-estop {
+.coyote-panel .coyote-estop {
     background: #dc3545;
     border: 2px solid #9a0000;
     border-radius: 5px;
@@ -77,15 +77,15 @@
     box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3);
 }
 
-#coyote-panel .coyote-estop:hover {
+.coyote-panel .coyote-estop:hover {
     background: #c82333;
 }
 
-#coyote-panel .coyote-estop:active {
+.coyote-panel .coyote-estop:active {
     background: #9a0000;
 }
 
-#coyote-panel .coyote-resume {
+.coyote-panel .coyote-resume {
     background: #28a745;
     border: 2px solid #1e7e34;
     border-radius: 5px;
@@ -97,53 +97,47 @@
     box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3);
 }
 
-#coyote-panel .coyote-resume:hover {
+.coyote-panel .coyote-resume:hover {
     background: #218838;
 }
 
-#coyote-panel .coyote-resume:active {
+.coyote-panel .coyote-resume:active {
     background: #1e7e34;
 }
 
-#coyote-panel .coyote-status {
+.coyote-panel .coyote-status {
     margin-bottom: 15px;
     padding: 10px;
     background: rgba(255, 255, 255, 0.5);
     border-radius: 5px;
 }
 
-#coyote-panel .coyote-status-text {
+.coyote-panel .coyote-status-text {
     font-weight: bold;
     margin-bottom: 5px;
 }
 
-#coyote-panel .coyote-status-text.connected {
+.coyote-panel .coyote-status-text.connected {
     color: #28a745;
 }
 
-#coyote-panel .coyote-status-text.disconnected {
+.coyote-panel .coyote-status-text.disconnected {
     color: #6c757d;
 }
 
-#coyote-panel .coyote-status-text.scanning,
-#coyote-panel .coyote-status-text.connecting {
+.coyote-panel .coyote-status-text.scanning,
+.coyote-panel .coyote-status-text.connecting {
     color: #ffc107;
 }
 
-#coyote-panel .coyote-live-values {
-    font-family: monospace;
-    font-size: 14px;
-    color: #333;
-}
-
-#coyote-panel .coyote-scan-buttons {
+.coyote-panel .coyote-scan-buttons {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
     margin-bottom: 15px;
 }
 
-#coyote-panel .coyote-scan-btn {
+.coyote-panel .coyote-scan-btn {
     flex: 1;
     padding: 10px;
     font-size: 14px;
@@ -154,16 +148,16 @@
     background: #f8f9fa;
 }
 
-#coyote-panel .coyote-scan-btn:hover:not(:disabled) {
+.coyote-panel .coyote-scan-btn:hover:not(:disabled) {
     background: #e9ecef;
 }
 
-#coyote-panel .coyote-scan-btn:disabled {
+.coyote-panel .coyote-scan-btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
 
-#coyote-panel .coyote-pairing-hint {
+.coyote-panel .coyote-pairing-hint {
     flex-basis: 100%;
     font-size: 11px;
     color: #856030;
@@ -173,13 +167,13 @@
     padding-left: 50%;
 }
 
-#coyote-panel .coyote-disconnect-buttons {
+.coyote-panel .coyote-disconnect-buttons {
     display: flex;
     gap: 10px;
     margin-bottom: 15px;
 }
 
-#coyote-panel .coyote-disconnect-btn {
+.coyote-panel .coyote-disconnect-btn {
     flex: 1;
     padding: 10px;
     font-size: 14px;
@@ -191,87 +185,75 @@
     color: white;
 }
 
-#coyote-panel .coyote-disconnect-btn:hover {
+.coyote-panel .coyote-disconnect-btn:hover {
     background: #545b62;
 }
 
-#coyote-panel .coyote-settings {
+.coyote-panel .coyote-settings {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 15px;
 }
 
 @media (max-width: 600px) {
-    #coyote-panel .coyote-settings {
+    .coyote-panel .coyote-settings {
         grid-template-columns: 1fr;
     }
 }
 
-#coyote-panel .coyote-setting {
+.coyote-panel .coyote-setting {
     display: grid;
     background: rgba(255, 255, 255, 0.5);
     padding: 10px;
     border-radius: 5px;
 }
 
-#coyote-panel .coyote-setting label {
+.coyote-panel .coyote-setting label {
     display: block;
     font-weight: bold;
     margin-bottom: 5px;
     font-size: 14px;
 }
 
-#coyote-panel .coyote-setting input[type="range"] {
+.coyote-panel .coyote-setting input[type="range"] {
     width: 100%;
 }
 
-#coyote-panel .coyote-setting input[type="number"] {
+.coyote-panel .coyote-setting input[type="number"] {
     width: 80px;
     padding: 5px;
     border: 1px solid #ccc;
     border-radius: 3px;
 }
 
-#coyote-panel .coyote-setting .value-display {
+.coyote-panel .coyote-setting .value-display {
     font-family: monospace;
     font-size: 14px;
     margin-left: 5px;
 }
 
-#coyote-panel .coyote-key-hint {
-    font-family: monospace;
-    font-size: 10px;
-    color: #8a6040;
-    background: rgba(0, 0, 0, 0.08);
-    padding: 2px 6px;
-    border-radius: 3px;
-    margin-left: 5px;
-    margin-right: 5em;
-    float: right;
-}
-
-#coyote-panel .coyote-setting-row {
+.coyote-panel .coyote-setting-row {
     display: flex;
     align-items: center;
     gap: 10px;
 }
 
-#coyote-panel .coyote-checkbox-setting {
+.coyote-panel .coyote-checkbox-setting {
     display: flex;
     align-items: center;
     gap: 8px;
 }
 
-#coyote-panel .coyote-checkbox-setting input[type="checkbox"] {
+.coyote-panel .coyote-checkbox-setting input[type="checkbox"] {
     width: 18px;
     height: 18px;
 }
 
-#coyote-panel .coyote-freq-band {
+.coyote-panel .coyote-freq-band {
     grid-column: auto;
 }
 
-#coyote-panel .coyote-freq-label-row {
+.coyote-panel .coyote-freq-label-row {
     display: flex;
     justify-content: space-between;
     gap: 8px;
@@ -279,12 +261,12 @@
     position: relative;
 }
 
-#coyote-panel .coyote-freq-label-row label {
+.coyote-panel .coyote-freq-label-row label {
     display: inline-flex;
     margin-bottom: 0;
 }
 
-#coyote-panel .coyote-help-icon {
+.coyote-panel .coyote-help-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -299,7 +281,7 @@
     user-select: none;
 }
 
-#coyote-panel .coyote-help-tooltip {
+.coyote-panel .coyote-help-tooltip {
     display: none;
     position: absolute;
     top: 100%;
@@ -316,11 +298,11 @@
     z-index: 100;
 }
 
-#coyote-panel .coyote-help-tooltip.visible {
+.coyote-panel .coyote-help-tooltip.visible {
     display: block;
 }
 
-#coyote-panel .coyote-freq-mapping {
+.coyote-panel .coyote-freq-mapping {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -328,7 +310,7 @@
     flex-wrap: wrap;
 }
 
-#coyote-panel .coyote-freq-option {
+.coyote-panel .coyote-freq-option {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -339,32 +321,41 @@
     transition: opacity 0.2s, border-color 0.2s;
 }
 
-#coyote-panel .coyote-freq-option.active {
+.coyote-panel .coyote-freq-option.active {
     border-color: #b57030;
 }
 
-#coyote-panel .coyote-freq-option.inactive {
+.coyote-panel .coyote-freq-option.inactive {
     opacity: 0.5;
 }
 
-#coyote-panel .coyote-freq-option input[type="number"] {
+.coyote-panel .coyote-freq-option input[type="number"] {
     width: 70px;
 }
 
-#coyote-panel .coyote-freq-divider {
+.coyote-panel .coyote-freq-divider {
     color: #8a6040;
     font-style: italic;
     padding: 0 5px;
 }
 
-#coyote-panel .coyote-freq-note {
+.coyote-panel .coyote-freq-note {
     justify-content: flex-end;
     margin-top: 8px;
     font-size: 12px;
     color: #8a6040;
 }
 
-#coyote-panel .coyote-browser-warning {
+.coyote-panel .coyote-error {
+    background: #f8d7da;
+    border: 1px solid #f1aeb5;
+    border-radius: 5px;
+    padding: 10px;
+    margin-bottom: 15px;
+    color: #842029;
+}
+
+.coyote-panel .coyote-browser-warning {
     background: #fff3cd;
     border: 1px solid #ffc107;
     border-radius: 5px;
@@ -373,6 +364,197 @@
     color: #856404;
 }
 
-#coyote-panel.hidden {
+.coyote-panel.hidden {
     display: none;
+}
+
+/* What both panels share: the header's summary, boxes filled from the top, rows, hints
+   and values of one size, everything left-aligned, and the buttons at the bottom */
+
+.coyote-panel [hidden] {
+    display: none !important;
+}
+
+.coyote-panel .device-summary {
+    font-size: 14px;
+    font-weight: normal;
+}
+
+.coyote-panel .coyote-setting {
+    align-content: start;
+}
+
+.coyote-panel .coyote-setting-row + .coyote-setting-row {
+    margin-top: 8px;
+}
+
+.coyote-panel .coyote-status-text {
+    margin-bottom: 0;
+}
+
+.coyote-panel .device-hint,
+.coyote-panel .coyote-pairing-hint {
+    font-size: 12px;
+    color: #8a6040;
+    margin-top: 8px;
+}
+
+.coyote-panel .coyote-pairing-hint {
+    margin-top: 0;
+    padding-left: 0;
+    text-align: left;
+}
+
+/* Values on one line and one width, so the sliders end in the same place */
+.coyote-panel .coyote-setting .value-display {
+    white-space: nowrap;
+    min-width: 3.5em;
+    text-align: right;
+}
+
+/* The Coyote's maxima carry the 0-200 strength as well: "40% · 80" */
+.coyote-panel #coyote-max-a-display,
+.coyote-panel #coyote-max-b-display {
+    min-width: 6.5em;
+}
+
+.coyote-panel .coyote-freq-label-row {
+    justify-content: flex-start;
+    align-items: baseline;
+}
+
+.coyote-panel .coyote-freq-mapping {
+    justify-content: flex-start;
+}
+
+.coyote-panel .coyote-error,
+.coyote-panel .coyote-disconnect-buttons,
+.coyote-panel .coyote-scan-buttons {
+    margin: 15px 0 0;
+}
+
+/* The 2B panel's own parts: the box's mode, its knobs, what ended a connection */
+
+.twob-panel .twob-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.twob-panel .twob-dot[data-tone="ok"] {
+    background: #28a745;
+}
+
+.twob-panel .twob-dot[data-tone="warn"] {
+    background: #ffc107;
+}
+
+.twob-panel .twob-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.twob-panel .twob-facts {
+    font-size: 13px;
+    color: #8a6040;
+}
+
+.twob-panel .twob-mode {
+    font-size: 12px;
+    font-weight: bold;
+    padding: 2px 8px;
+    border-radius: 10px;
+}
+
+.twob-panel .twob-mode[data-tone="ok"] {
+    background: #d4edda;
+    color: #1e6b30;
+}
+
+.twob-panel .twob-mode[data-tone="warn"] {
+    background: #fff3cd;
+    color: #856404;
+}
+
+.twob-panel .twob-ended {
+    margin: 15px 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+}
+
+.twob-panel .twob-ended .coyote-scan-btn {
+    flex: none;
+}
+
+.twob-panel .twob-device {
+    margin-bottom: 15px;
+}
+
+.twob-panel .twob-dials {
+    display: flex;
+    justify-content: flex-start;
+    gap: 30px;
+}
+
+.twob-panel .twob-dial {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-weight: bold;
+}
+
+.twob-panel .twob-dial svg {
+    width: 76px;
+    height: 76px;
+}
+
+.twob-panel .twob-dial circle {
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    transform: rotate(135deg);
+    transform-origin: 50% 50%;
+}
+
+.twob-panel .twob-dial .track {
+    stroke: rgba(181, 112, 48, 0.25);
+    stroke-dasharray: 188.5 251.3;
+}
+
+.twob-panel .twob-dial .value {
+    stroke: #b57030;
+}
+
+.twob-panel .twob-dial text {
+    text-anchor: middle;
+    font-size: 22px;
+    font-weight: bold;
+    fill: #704020;
+}
+
+.twob-panel .twob-letter {
+    font-weight: bold;
+    width: 1em;
+}
+
+/* The volume box's heading, with Swap A/B on its right */
+.twob-panel .twob-volume-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.twob-panel .coyote-setting .twob-swap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: normal;
+    white-space: nowrap;
+    cursor: pointer;
 }

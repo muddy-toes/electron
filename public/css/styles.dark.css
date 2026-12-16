@@ -295,3 +295,78 @@ html .ui-button.ui-state-disabled:active {
     background: #888;
 }
 
+
+/* The device panels (Coyote, 2B) on the page's dark greys, keeping their brown accent */
+.coyote-toggler {
+    background-color: #303030;
+    color: #e0c0a0;
+}
+
+.coyote-toggler:hover {
+    background-color: #404040;
+}
+
+.coyote-panel {
+    background: #303030;
+    color: #e0c0a0;
+}
+
+.coyote-panel .coyote-status,
+.coyote-panel .coyote-setting,
+.coyote-panel .coyote-freq-option {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.coyote-panel .coyote-scan-btn {
+    background: #404040;
+    border-color: #777;
+    color: #fff;
+}
+
+.coyote-panel .coyote-scan-btn:hover:not(:disabled) {
+    background: #555;
+}
+
+.coyote-panel .coyote-pairing-hint,
+.coyote-panel .device-hint,
+.coyote-panel .coyote-freq-divider,
+.coyote-panel .coyote-freq-note,
+.twob-panel .twob-facts {
+    color: #c0a080;
+}
+
+.coyote-panel .coyote-setting input[type="number"] {
+    background: #212121;
+    border-color: #555;
+    color: #fff;
+}
+
+.coyote-panel .coyote-help-tooltip {
+    background: #212121;
+    color: #ccc;
+}
+
+.coyote-panel .coyote-error {
+    background: #300;
+    border-color: #7a2a2a;
+    color: #f5b5b5;
+}
+
+.coyote-panel .coyote-browser-warning,
+.twob-panel .twob-mode[data-tone="warn"] {
+    background: #3a3000;
+    color: #ffd966;
+}
+
+.twob-panel .twob-mode[data-tone="ok"] {
+    background: #0f3a1a;
+    color: #8fd9a0;
+}
+
+.twob-panel .twob-dial .track {
+    stroke: rgba(224, 192, 160, 0.2);
+}
+
+.twob-panel .twob-dial text {
+    fill: #e0c0a0;
+}

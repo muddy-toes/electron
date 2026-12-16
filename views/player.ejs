@@ -14,7 +14,7 @@
   <% if (features['emojiResponses']) { %>
   <link rel="stylesheet" href="/css/emoji-picker.css">
   <% } %>
-  <% if (features['coyote']) { %>
+  <% if (features['coyote'] || features['twobridge']) { %>
   <link rel="stylesheet" href="/css/coyote.css">
   <% } %>
   <link rel="stylesheet" href="" id='darkmode-stylesheet'>
@@ -52,7 +52,10 @@
     <h1 class="electron-title"><a href="/">electron</a></h1>
     <div class="app-tools">
       <% if (features['coyote']) { %>
-        <button onclick="enableCoyoteBT()" id="coyote-toggler" title="Enable Web Bluetooth connection to Coyote devices">Enable Coyote BT</button>
+        <button onclick="enableCoyoteBT()" id="coyote-toggler" class="coyote-toggler" title="Enable Web Bluetooth connection to Coyote devices">Enable Coyote BT</button>
+      <% } %>
+      <% if (features['twobridge']) { %>
+        <button onclick="enableTwoB()" id="twob-toggler" class="coyote-toggler" title="Connect to a 2B running the TwoBridge replacement firmware over USB. A 2B on its original firmware is not supported.">Enable TwoBridge (2B)</button>
       <% } %>
       <% if (features['promode']) { %>
         <button onclick="togglePromode()" id="promode-toggler" title="Pro Mode adds additional features useful for SS4 compatibility">Toggle Pro Mode</button>
@@ -189,6 +192,9 @@
 
   <% if (features['coyote']) { %>
   <%- include('coyote-panel.ejs'); %>
+  <% } %>
+  <% if (features['twobridge']) { %>
+  <%- include('twob-panel.ejs'); %>
   <% } %>
 
   <div class='save-load-bar' style='display: none'>
@@ -371,6 +377,15 @@
   <% } %>
   <% if (features['emojiResponses']) { %>
   <script type="module" src="/js/emojiresponse.js"></script>
+  <% } %>
+  <% if (features['coyote'] || features['twobridge']) { %>
+  <script src="/js/oscillator-sample.js"></script>
+  <script src="/js/device-output.js"></script>
+  <script src="/js/device-panel.js"></script>
+  <% } %>
+  <% if (features['twobridge']) { %>
+  <script type="module" src="/js/twob-device.js"></script>
+  <script type="module" src="/js/twob-ui.js"></script>
   <% } %>
   <% if (features['coyote']) { %>
   <script src="/js/coyote-protocol.js"></script>

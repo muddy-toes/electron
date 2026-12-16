@@ -1,8 +1,9 @@
-<div id="coyote-panel" class="hidden">
+<div id="coyote-panel" class="coyote-panel hidden">
     <div class="coyote-header" onclick="toggleCoyotePanel()">
         <h3>
             <span class="toggle-icon">&#9658;</span>
             Coyote Device
+            <span class="device-summary" id="coyote-summary"></span>
         </h3>
         <div class="coyote-header-buttons">
             <button class="coyote-resume" id="coyote-resume-btn" onclick="event.stopPropagation(); coyoteResume()" style="display: none;">Resume</button>
@@ -19,24 +20,6 @@
             <div class="coyote-status-text disconnected" id="coyote-status-text">
                 Status: Disconnected
             </div>
-            <div class="coyote-live-values" id="coyote-live-values" style="display: none;">
-                A: <span id="coyote-val-a">0</span>/<span id="coyote-max-a">200</span>
-                &nbsp;|&nbsp;
-                B: <span id="coyote-val-b">0</span>/<span id="coyote-max-b">200</span>
-            </div>
-        </div>
-
-        <div class="coyote-scan-buttons" id="coyote-scan-buttons">
-            <button class="coyote-scan-btn" onclick="coyoteScan('v2')">Scan V2 (D-LAB)</button>
-            <button class="coyote-scan-btn" onclick="coyoteScan('v3')">Scan V3 (47L)</button>
-            <div class="coyote-pairing-hint" id="coyote-pairing-hint">
-                <strong>V3 not showing up?</strong> Firmware v10+ requires pairing mode:
-                pull down both wheels until the lights flash yellow/blue, then release.
-            </div>
-        </div>
-
-        <div class="coyote-disconnect-buttons" id="coyote-disconnect-buttons" style="display: none;">
-            <button class="coyote-disconnect-btn" onclick="coyoteDisconnect()">Disconnect</button>
         </div>
 
         <div class="coyote-settings">
@@ -46,7 +29,7 @@
                     <input type="range" id="coyote-max-a-slider" min="0" max="100" value="50" oninput="updateCoyoteSetting('maxIntensityA', this.value)">
                     <span class="value-display" id="coyote-max-a-display">50%</span>
                 </div>
-                <span class="coyote-key-hint">V/B for Down/Up &mdash; only when this panel is open</span>
+                <span class="device-hint">V/B for Down/Up &mdash; only when this panel is open</span>
             </div>
 
             <div class="coyote-setting">
@@ -56,7 +39,7 @@
                            oninput="updateCoyoteSetting('maxIntensityB', this.value)">
                     <span class="value-display" id="coyote-max-b-display">50%</span>
                 </div>
-                <span class="coyote-key-hint">N/M for Down/Up &mdash; only when this panel is open</span>
+                <span class="device-hint">N/M for Down/Up &mdash; only when this panel is open</span>
             </div>
 
             <div class="coyote-setting coyote-freq-band">
@@ -103,6 +86,21 @@
                     <label for="coyote-soft-ramp">Soft ramp on connect (5 seconds)</label>
                 </div>
             </div>
+        </div>
+
+        <div class="coyote-error" id="coyote-error" style="display: none;"></div>
+
+        <div class="coyote-scan-buttons" id="coyote-scan-buttons">
+            <button class="coyote-scan-btn" onclick="coyoteScan('v2')">Scan V2 (D-LAB)</button>
+            <button class="coyote-scan-btn" onclick="coyoteScan('v3')">Scan V3 (47L)</button>
+            <div class="coyote-pairing-hint" id="coyote-pairing-hint">
+                <strong>V3 not showing up?</strong> Turn off Bluetooth on your phone: a Coyote
+                connected to it doesn't show. A Coyote 3 may be listed without a name.
+            </div>
+        </div>
+
+        <div class="coyote-disconnect-buttons" id="coyote-disconnect-buttons" style="display: none;">
+            <button class="coyote-disconnect-btn" onclick="coyoteDisconnect()">Disconnect</button>
         </div>
     </div>
 </div>
