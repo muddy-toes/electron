@@ -26,7 +26,7 @@
         panel.showSettings();
 
         window.coyoteDevice.onStatusChange = updateStatusUI;
-        window.coyoteDevice.onError = handleError;
+        window.coyoteDevice.onError = error => panel.reportError(error);
         window.coyoteDevice.onConnectionLost = message => panel.showError(message);
 
         // Start live value update loop
@@ -111,10 +111,6 @@
         });
     }
 
-    function handleError(error) {
-        console.error('Coyote error:', error);
-    }
-
     // Global functions for onclick handlers
     window.toggleCoyotePanel = function() {
         if (panel) panel.toggle();
@@ -136,7 +132,7 @@
             console.error('Scan failed:', e);
             updateStatusUI('disconnected', null);
             if (e.message !== 'No device selected') {
-                panel.showError('Connection failed: ' + e.message);
+                panel.showError('Connection failed: ' + describeError(e));
             }
         }
     };

@@ -664,3 +664,65 @@ test('15. stopAll and pagehide leave a device that is only connecting alone (bas
     h.context.DeviceOutput.stopAll();
     assert.equal(plain.stops, 1);
 });
+
+// 16
+test('16. a write that fails on a link still up says so with its kind, and is no drop', async () => {
+    const h = load();
+    await connected(h);
+    h.bt.fail('writeValueWithoutResponse', new DOMException('GATT operation failed for unknown reason.', 'NotSupportedError'));
+    await h.tick(4);
+
+    assert.equal(h.errors.length, 1);
+    assert.equal(h.errors[0].message, 'Could not send to the Coyote (NotSupportedError: GATT operation failed for unknown reason.)');
+    assert.equal(h.lost.length, 0);
+    assert.equal(h.coyote.connected, true);
+});
+
+// 17
+test('17. a sample that throws says so with its kind, and sends zero in its place', async () => {
+    const h = load();
+    await connected(h);
+    h.context.sampleOscillators = () => { throw new TypeError('leftOsc.getAmp is not a function'); };
+    const before = h.bt.writes.length;
+    await h.tick(4);
+
+    assert.equal(h.errors.length, 4);
+    assert.equal(h.errors[0].message, 'Could not read the audio for the Coyote (TypeError: leftOsc.getAmp is not a function)');
+    const sent = h.bt.writes.slice(before);
+    assert.equal(sent.length, 1);
+    assert.deepEqual(sent[0].bytes.slice(2, 4), [0, 0], 'strength zero on both channels');
+});
+
+// 18
+test('18. a write that fails after its drop was reported leaves the dropped message in place', async () => {
+    const h = load();
+    await connected(h);
+    const write = h.bt.hold('writeValueWithoutResponse');
+    await h.tick(4);
+    assert.equal(write.isCalled, true, 'a packet is being written');
+
+    h.bt.drop();
+    await settle();
+    assert.equal(h.lost.length, 1);
+    assert.match(h.lost[0], /^The Coyote dropped the connection after \d+\.\d s connected$/);
+
+    write.reject();
+    await settle();
+    assert.equal(h.errors.length, 0, 'no send error over the dropped message: ' + h.errors.map(e => e.message));
+});
+
+// 19
+test('19. a write that fails before its drop event shows the dropped message last', async () => {
+    const h = load();
+    await connected(h);
+    const write = h.bt.hold('writeValueWithoutResponse');
+    await h.tick(4);
+
+    h.bt.dropSilently();
+    write.reject();
+    await settle();
+
+    assert.equal(h.lost.length, 1, 'the failed write finds the drop');
+    assert.match(h.lost[0], /^The Coyote dropped the connection after/);
+    assert.equal(h.coyote.connected, false);
+});
