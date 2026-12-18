@@ -10,7 +10,7 @@
 // reconnect. The E-STOP ends it on the box (back to its menu); a stall or a lost link
 // ends it too, and Start output is needed again afterwards.
 
-import { TwoB, SerialTransport, TWO_B_ERRORS } from './twob/two-b.js';
+import { TwoB, SerialTransport, TWO_B_ERRORS, TWO_B_LOSSES } from './twob/two-b.js';
 import { mapAmplitude, mapStrobe, STROBE_HZ_MIN } from './twob/two-b-protocol.js';
 
 // What ended a connection, as the panel tells it. Reconnect is offered unless only new
@@ -42,16 +42,35 @@ const ENDINGS = {
     }
 };
 
+// What the box does once a link is lost, whatever was lost
+const LOST_OUTPUT = 'The 2B stops its output on its own within 2 seconds.';
+
+// An error in brackets, without the full stop its message may end in, as the sentence
+// it sits in has its own; nothing for no error
+function inBrackets(cause) {
+    return cause ? ' (' + describeError(cause).replace(/\.$/, '') + ')' : '';
+}
+
+// What a lost link lost, as the panel tells it, in place of the USB connection dropping
+const LOSSES = {
+    [TWO_B_LOSSES.unplugged]: () => 'The USB cable or its adapter was unplugged.',
+    [TWO_B_LOSSES.readEnded]: cause => 'The USB port stopped giving data' + inBrackets(cause) + '.',
+    [TWO_B_LOSSES.writeFailed]: cause => 'Writing to the USB port failed' + inBrackets(cause) + '.',
+    [TWO_B_LOSSES.noHeartbeat]: () => 'The 2B stopped answering over the cable: three heartbeats in a row went unanswered.'
+};
+
 // An ending, from the link's error code or an Error, with the cable to reconnect to; one
 // the link has no words for, such as a port another tab holds, shows the browser's
-// error, with its kind (NetworkError, InvalidStateError).
-function endingOf(error, cable) {
+// error, with its kind (NetworkError, InvalidStateError). A lost link says what was lost.
+function endingOf(error, cable, loss = null) {
     const code = typeof error === 'string' ? error : error.message;
     const ending = ENDINGS[code] || {
         title: 'Could not connect to the TwoBridge (2B)',
         detail: typeof error === 'string' ? error : describeError(error)
     };
-    return { ...ending, cable };
+    const lost = code === TWO_B_ERRORS.connectionLost && loss && LOSSES[loss.kind];
+    const detail = lost ? lost(loss.cause) + ' ' + LOST_OUTPUT : ending.detail;
+    return { ...ending, detail, cable };
 }
 
 // A channel's level raised onto its min power, a 0-1 share, while the channel is on.
@@ -148,7 +167,7 @@ class TwoBDevice extends DeviceOutput {
         const cable = transport.info ?? null;
         const sink = new TwoB(transport, command => command);
         sink.onStatus = status => this.handleDeviceStatus(status);
-        sink.onEnded = error => this.handleEnded(error);
+        sink.onEnded = (error, loss) => this.handleEnded(error, loss);
         this.sink = sink;
 
         try {
@@ -194,8 +213,13 @@ class TwoBDevice extends DeviceOutput {
         this.ramping = false;
 
         if (this.sink) {
+            // Power zero always goes first; the ESTOP after it is what the box confirms
             try {
-                await this.sink.stopOutput();
+                if (await this.sink.stopOutput() === false) {
+                    console.error('2B emergency stop: no acknowledgement from the box');
+                    this.reportError(new Error('The 2B did not confirm the E-STOP. Power zero was sent, '
+                        + 'but turn its knobs down or switch it off'));
+                }
             } catch (e) {
                 console.error('2B emergency stop failed:', e);
                 this.reportError(new Error('The E-STOP could not reach the 2B (' + describeError(e) + '): '
@@ -241,10 +265,10 @@ class TwoBDevice extends DeviceOutput {
         this.updateStatus(this.connected ? 'connected' : 'connecting');
     }
 
-    handleEnded(error) {
+    handleEnded(error, loss = null) {
         // A disconnect asked for ends without one, and leaves nothing to show
-        if (error) console.error('2B connection ended:', error);
-        this.ending = error ? endingOf(error, this.cable) : null;
+        if (error) console.error('2B connection ended:', error, ...(loss ? [loss.kind, loss.cause ?? ''] : []));
+        this.ending = error ? endingOf(error, this.cable, loss) : null;
         this.connecting = false;
         this.sink = null;
         this.deviceStatus = null;

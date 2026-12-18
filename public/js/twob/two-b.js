@@ -3,13 +3,15 @@
  * Envelope output to a 2B running the TwoBridge firmware, over Web Serial.
  *
  * Follows the host rules of the TwoBridge firmware's host guide (§6): connecting, the
- * gate, the stall watchdog, the heartbeat and when to stop. Four hooks are Electron's:
+ * gate, the stall watchdog, the heartbeat and when to stop. Five hooks are Electron's:
  * the constructor takes an optional `toCommand`, so Electron can map its own intensity
  * and frequency settings;
  * `stopOutput()` runs the stop sequence with the link kept open, for the panel's E-STOP;
  * `isPlaying` reports the gate, which a stall stop can close without the panel asking;
  * `beatIfDue()` lets the audio-clocked send loop drive the heartbeat too, which a hidden
- * tab's throttled timer would starve.
+ * tab's throttled timer would starve;
+ * `onEnded` gets, after a lost link's error, what was lost (`TWO_B_LOSSES`) and the error
+ * behind it, so the panel can say why rather than only that it was lost.
  *
  * Play and pause are handled in the order they arrive, by `#inTurn`.
  *
@@ -75,6 +77,19 @@ export const TWO_B_ERRORS = Object.freeze({
     newerFirmware: "newer-firmware",
     olderFirmware: "older-firmware",
     connectionLost: "connection-lost",
+});
+
+// What was lost, when a session ends with connectionLost: onEnded's second argument,
+// `{ kind, cause }`, with the error behind it as cause where there is one.
+export const TWO_B_LOSSES = Object.freeze({
+    // The port's disconnect event: the cable, or the USB-serial adapter, went
+    unplugged: "unplugged",
+    // The port stopped giving data, and gave no fresh readable to read on from
+    readEnded: "read-ended",
+    // A write to the port failed
+    writeFailed: "write-failed",
+    // The box left MAX_HEARTBEAT_FAILURES heartbeats in a row unanswered
+    noHeartbeat: "no-heartbeat",
 });
 
 
@@ -227,8 +242,8 @@ export class PowerRamp {
  * In Bridge is what the last STATE reply says, as `Device.Status.inBridge` is the
  * bridge's, and false until one arrives. `onStatus({ version, mode, volumeA, volumeB,
  * supply })` reports the device; `mode` is what the box is doing, and it plays for a host
- * only in "bridge"; the volumes are the box's VOL numbers, 0 for Off; `supply` is `supplyOf`'s. `onEnded(error)` fires once, null for a
- * disconnect asked for.
+ * only in "bridge"; the volumes are the box's VOL numbers, 0 for Off; `supply` is `supplyOf`'s. `onEnded(error, loss)` fires once, null for a
+ * disconnect asked for; `loss` is set for connectionLost.
  *
  * A box that leaves PING unanswered is sent the vendor firmware's probe before the
  * connect gives up, so a stock 2B is named as one rather than as a silent box.
@@ -275,7 +290,7 @@ export class TwoB {
         this.#toCommand = toCommand ?? ((frame) => commandOf(frame, this.#trackRange, this.#minimum));
         transport.listen({
             data: (bytes) => this.#receive(bytes),
-            disconnected: () => this.#lose(),
+            disconnected: (loss) => this.#lose(loss),
         });
     }
 
@@ -363,7 +378,8 @@ export class TwoB {
 
     // The user's stop: SET_POWER 0 0, then for a box in Bridge ESTOP until acknowledged.
     // The box leaves Bridge for its menu showing `Host stopped`; the link stays open and
-    // only a play reopens the gate.
+    // only a play reopens the gate. Resolves false when every ESTOP went unacknowledged,
+    // so the panel can say the box did not confirm it.
     stopOutput() {
         return this.#inTurn(() => this.#quiesce());
     }
@@ -455,7 +471,7 @@ export class TwoB {
         // The gate first, so a frame arriving mid-sequence is refused.
         this.#gate.close();
         if (this.#link !== "open" && this.#link !== "closing") {
-            return;
+            return true;
         }
 
         // Power zero at once; the box ignores it outside Bridge.
@@ -463,22 +479,25 @@ export class TwoB {
 
         // ESTOP ends whatever the box is doing, so only a Bridge session gets one: a
         // fresh STATE decides, as the heartbeat's can be 750 ms old, or the last one.
+        // False only for an ESTOP sent and never acknowledged.
         await this.#request(OPCODES.getState, RESPONSES.state, STOP_STATE_TIMEOUT_MILLISECONDS).catch(() => {});
         if (this.#isInBridge) {
-            await this.#estop();
+            return this.#estop();
         }
+        return true;
     }
 
     async #estop() {
         for (let attempt = 0; attempt < ESTOP_ATTEMPTS; attempt++) {
             try {
                 await this.#request(OPCODES.estop, RESPONSES.ack, ESTOP_TIMEOUT_MILLISECONDS);
-                return;
+                return true;
             }
             catch {
                 // Unacknowledged: the SET_POWER 0 0 before it still stands.
             }
         }
+        return false;
     }
 
     #watch(now) {
@@ -499,26 +518,27 @@ export class TwoB {
             await this.#request(OPCODES.getState, RESPONSES.state, HEARTBEAT_TIMEOUT_MILLISECONDS);
             this.#heartbeatFailures = 0;
         }
-        catch {
+        catch (error) {
             this.#heartbeatFailures += 1;
             if (this.#heartbeatFailures >= MAX_HEARTBEAT_FAILURES) {
-                this.#lose();
+                this.#lose({ kind: TWO_B_LOSSES.noHeartbeat, cause: error });
             }
         }
     }
 
-    async #lose() {
-        // As far as the port allows: the stop sequence, then the strip is told.
+    async #lose(loss) {
+        // As far as the port allows: the stop sequence, then the strip is told. The first
+        // loss is the one told: the others follow from it.
         if (this.#link !== "open") {
             return;
         }
 
         this.#link = "closing";
         await this.#quiesce();
-        this.#close(TWO_B_ERRORS.connectionLost);
+        this.#close(TWO_B_ERRORS.connectionLost, loss);
     }
 
-    #close(error) {
+    #close(error, loss = null) {
         if (this.#link === "closed") {
             return;
         }
@@ -529,7 +549,7 @@ export class TwoB {
         for (const waiter of this.#waiters.values()) waiter.reject(new Error("closed"));
         this.#waiters.clear();
         this.#transport.close();
-        this.onEnded?.(error);
+        this.onEnded?.(error, loss);
     }
 
 
@@ -538,7 +558,7 @@ export class TwoB {
     #write(bytes) {
         // Settles once the port has taken the bytes; a failure ends the session instead
         // of rejecting.
-        return this.#transport.write(bytes).catch(() => this.#lose());
+        return this.#transport.write(bytes).catch((error) => this.#lose({ kind: TWO_B_LOSSES.writeFailed, cause: error }));
     }
 
     #request(opcode, response, timeout) {
@@ -675,7 +695,7 @@ export class SerialTransport {
 
     listen(handlers) {
         this.#handlers = handlers;
-        this.#port.addEventListener("disconnect", () => this.#disconnected());
+        this.#port.addEventListener("disconnect", () => this.#disconnected({ kind: TWO_B_LOSSES.unplugged, cause: null }));
         this.#read();
     }
 
@@ -697,7 +717,8 @@ export class SerialTransport {
 
     async #read() {
         // A recoverable error — a framing or parity fault — leaves a fresh readable;
-        // a lost device leaves none.
+        // a lost device leaves none. The last error is what ended the reading.
+        let lastError = null;
         while (this.#port.readable && !this.#isClosed) {
             this.#reader = this.#port.readable.getReader();
             try {
@@ -707,20 +728,21 @@ export class SerialTransport {
                     this.#handlers.data(value);
                 }
             }
-            catch {
+            catch (error) {
                 // Read on from the next readable, if there is one.
+                lastError = error;
             }
             finally {
                 this.#reader.releaseLock();
             }
         }
 
-        this.#disconnected();
+        this.#disconnected({ kind: TWO_B_LOSSES.readEnded, cause: lastError });
     }
 
-    #disconnected() {
+    #disconnected(loss) {
         if (!this.#isClosed) {
-            this.#handlers.disconnected();
+            this.#handlers.disconnected(loss);
         }
     }
 
