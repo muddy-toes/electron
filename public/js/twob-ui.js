@@ -23,6 +23,9 @@ const $ = id => document.getElementById(id);
 
 let panel = null;
 
+// The ending render last showed, so each opens the panel only once
+let shownEnding = null;
+
 function device() {
     return window.twoBDevice;
 }
@@ -36,7 +39,7 @@ function initTwoBUI() {
     showMinimum();
     showStartRamp();
     device().onStatusChange = render;
-    device().onError = error => console.error('2B error:', error);
+    device().onError = error => panel.reportError(error);
 
     render();
     setInterval(render, 200);
@@ -108,6 +111,10 @@ function render() {
 
     renderSummary(state, ending);
     $('twob-start-btn').style.display = connected && !twoB.playing ? 'inline-block' : 'none';
+
+    // A new ending opens a collapsed panel, which hides it, once
+    if (ending !== null && ending !== shownEnding && panel?.isShown()) panel.setExpanded(true);
+    shownEnding = ending;
 }
 
 // The header, readable with the panel closed: the knobs and a dot, green while output
@@ -200,10 +207,16 @@ window.toggleTwoBPanel = function() {
 // changes nothing.
 async function connectWith(connect) {
     if (!panel) return;
+    panel.clearError();
     try {
         await connect();
     } catch (e) {
-        if (e.message !== 'No device selected') console.error('2B connect failed:', e);
+        if (e.message === 'No device selected') {
+            console.info('2B connect ended:', e.message);
+        } else {
+            // The link's codes (ping-failed, ...) carry what went wrong underneath
+            console.error('2B connect failed:', e, ...(e.cause ? ['caused by', e.cause] : []));
+        }
     }
     render();
 }
@@ -221,6 +234,7 @@ window.twoBDisconnect = async function() {
         await device().disconnect();
     } catch (e) {
         console.error('2B disconnect failed:', e);
+        panel?.showError('Disconnect failed: ' + describeError(e));
     }
 };
 

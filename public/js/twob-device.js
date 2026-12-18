@@ -42,10 +42,15 @@ const ENDINGS = {
     }
 };
 
-// An ending, with the cable to reconnect to; one the link has no words for, such as a
-// port another tab holds, shows the browser's message.
+// An ending, from the link's error code or an Error, with the cable to reconnect to; one
+// the link has no words for, such as a port another tab holds, shows the browser's
+// error, with its kind (NetworkError, InvalidStateError).
 function endingOf(error, cable) {
-    const ending = ENDINGS[error] || { title: 'Could not connect to the TwoBridge (2B)', detail: error };
+    const code = typeof error === 'string' ? error : error.message;
+    const ending = ENDINGS[code] || {
+        title: 'Could not connect to the TwoBridge (2B)',
+        detail: typeof error === 'string' ? error : describeError(error)
+    };
     return { ...ending, cable };
 }
 
@@ -132,7 +137,7 @@ class TwoBDevice extends DeviceOutput {
                 throw new Error('No device selected');
             }
             // The port would not open: another tab or program may hold it.
-            this.ending = endingOf(e.message, this.ending?.cable ?? null);
+            this.ending = endingOf(e, this.ending?.cable ?? null);
             this.updateStatus('disconnected');
             throw e;
         }
@@ -153,7 +158,7 @@ class TwoBDevice extends DeviceOutput {
             if (this.sink === sink) {
                 this.sink = null;
                 this.connecting = false;
-                this.ending = endingOf(e.message, cable);
+                this.ending = endingOf(e, cable);
                 this.updateStatus('disconnected');
             }
             throw e;
@@ -193,6 +198,8 @@ class TwoBDevice extends DeviceOutput {
                 await this.sink.stopOutput();
             } catch (e) {
                 console.error('2B emergency stop failed:', e);
+                this.reportError(new Error('The E-STOP could not reach the 2B (' + describeError(e) + '): '
+                    + 'turn its knobs down or switch it off', { cause: e }));
             }
         }
         this.updateStatus(this.connected ? 'connected' : 'disconnected');
@@ -236,6 +243,7 @@ class TwoBDevice extends DeviceOutput {
 
     handleEnded(error) {
         // A disconnect asked for ends without one, and leaves nothing to show
+        if (error) console.error('2B connection ended:', error);
         this.ending = error ? endingOf(error, this.cable) : null;
         this.connecting = false;
         this.sink = null;
@@ -257,8 +265,8 @@ class TwoBDevice extends DeviceOutput {
             try {
                 command = this.commandNow();
             } catch (e) {
-                console.error('2B send error:', e);
-                this.reportError(e);
+                console.error('2B sample error:', e);
+                this.reportError(new Error('Could not read the audio for the 2B (' + describeError(e) + ')', { cause: e }));
                 command = this.silentCommand();
             }
             this.sink.send(command);
