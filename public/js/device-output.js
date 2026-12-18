@@ -63,6 +63,14 @@ class LatestWinsWriter {
     }
 }
 
+// An error's message, with its kind for the browser's own errors (NetworkError,
+// NotFoundError, ...), which say most about what Bluetooth or the serial port did
+function describeError(e) {
+    if (!e) return 'unknown error';
+    const message = e.message || String(e);
+    return e.name && e.name !== 'Error' ? e.name + ': ' + message : message;
+}
+
 class DeviceOutput {
     constructor(storageKey, defaultSettings) {
         this.storageKey = storageKey;
@@ -274,6 +282,7 @@ if (typeof document !== 'undefined') {
 }
 
 if (typeof window !== 'undefined') {
+    window.describeError = describeError;
     window.LatestWinsWriter = LatestWinsWriter;
     window.DeviceOutput = DeviceOutput;
 }

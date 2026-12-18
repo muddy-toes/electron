@@ -10,7 +10,7 @@
 // reconnect. The E-STOP ends it on the box (back to its menu); a stall or a lost link
 // ends it too, and Start output is needed again afterwards.
 
-import { TwoB, SerialTransport, TWO_B_ERRORS } from './twob/two-b.js';
+import { TwoB, SerialTransport, TWO_B_ERRORS, TWO_B_LOSSES, TWO_B_STOPS } from './twob/two-b.js';
 import { mapAmplitude, mapStrobe, STROBE_HZ_MIN } from './twob/two-b-protocol.js';
 
 // What ended a connection, as the panel tells it. Reconnect is offered unless only new
@@ -42,11 +42,35 @@ const ENDINGS = {
     }
 };
 
-// An ending, with the cable to reconnect to; one the link has no words for, such as a
-// port another tab holds, shows the browser's message.
-function endingOf(error, cable) {
-    const ending = ENDINGS[error] || { title: 'Could not connect to the TwoBridge (2B)', detail: error };
-    return { ...ending, cable };
+// What the box does once a link is lost, whatever was lost
+const LOST_OUTPUT = 'The 2B stops its output on its own within 2 seconds.';
+
+// An error in brackets, without the full stop its message may end in, as the sentence
+// it sits in has its own; nothing for no error
+function inBrackets(cause) {
+    return cause ? ' (' + describeError(cause).replace(/\.$/, '') + ')' : '';
+}
+
+// What a lost link lost, as the panel tells it, in place of the USB connection dropping
+const LOSSES = {
+    [TWO_B_LOSSES.unplugged]: () => 'The USB cable or its adapter was unplugged.',
+    [TWO_B_LOSSES.readEnded]: cause => 'The USB port stopped giving data' + inBrackets(cause) + '.',
+    [TWO_B_LOSSES.writeFailed]: cause => 'Writing to the USB port failed' + inBrackets(cause) + '.',
+    [TWO_B_LOSSES.noHeartbeat]: () => 'The 2B stopped answering over the cable: three heartbeats in a row went unanswered.'
+};
+
+// An ending, from the link's error code or an Error, with the cable to reconnect to; one
+// the link has no words for, such as a port another tab holds, shows the browser's
+// error, with its kind (NetworkError, InvalidStateError). A lost link says what was lost.
+function endingOf(error, cable, loss = null) {
+    const code = typeof error === 'string' ? error : error.message;
+    const ending = ENDINGS[code] || {
+        title: 'Could not connect to the TwoBridge (2B)',
+        detail: typeof error === 'string' ? error : describeError(error)
+    };
+    const lost = code === TWO_B_ERRORS.connectionLost && loss && LOSSES[loss.kind];
+    const detail = lost ? lost(loss.cause) + ' ' + LOST_OUTPUT : ending.detail;
+    return { ...ending, detail, cable };
 }
 
 // A channel's level raised onto its min power, a 0-1 share, while the channel is on.
@@ -70,6 +94,9 @@ class TwoBDevice extends DeviceOutput {
 
         // Left to B and right to A. For this page only.
         this.swapChannels = false;
+
+        // An E-STOP has ended output on this connection, until Start output plays again
+        this.eStopped = false;
 
         // The box's last report: { version, mode, volumeA, volumeB, supply }
         this.deviceStatus = null;
@@ -132,7 +159,7 @@ class TwoBDevice extends DeviceOutput {
                 throw new Error('No device selected');
             }
             // The port would not open: another tab or program may hold it.
-            this.ending = endingOf(e.message, this.ending?.cable ?? null);
+            this.ending = endingOf(e, this.ending?.cable ?? null);
             this.updateStatus('disconnected');
             throw e;
         }
@@ -143,7 +170,7 @@ class TwoBDevice extends DeviceOutput {
         const cable = transport.info ?? null;
         const sink = new TwoB(transport, command => command);
         sink.onStatus = status => this.handleDeviceStatus(status);
-        sink.onEnded = error => this.handleEnded(error);
+        sink.onEnded = (error, loss) => this.handleEnded(error, loss);
         this.sink = sink;
 
         try {
@@ -153,7 +180,7 @@ class TwoBDevice extends DeviceOutput {
             if (this.sink === sink) {
                 this.sink = null;
                 this.connecting = false;
-                this.ending = endingOf(e.message, cable);
+                this.ending = endingOf(e, cable);
                 this.updateStatus('disconnected');
             }
             throw e;
@@ -161,6 +188,7 @@ class TwoBDevice extends DeviceOutput {
 
         this.connecting = false;
         this.connected = true;
+        this.eStopped = false;
         this.cable = cable;
         this.ending = null;
         this.startClock();
@@ -179,6 +207,7 @@ class TwoBDevice extends DeviceOutput {
         if (!this.connected || this.playing) return;
 
         await this.sink.start();
+        this.eStopped = false;
         this.rampIn();
         this.updateStatus('connected');
     }
@@ -189,13 +218,42 @@ class TwoBDevice extends DeviceOutput {
         this.ramping = false;
 
         if (this.sink) {
+            // E-STOPPED only for a box the stop reached in Bridge: one playing its own
+            // mode is not stopped, and the panel must not say it is
             try {
-                await this.sink.stopOutput();
+                const stop = await this.sink.stopOutput();
+                if (stop === TWO_B_STOPS.stopped) {
+                    this.eStopped = true;
+                } else if (stop === TWO_B_STOPS.unconfirmed) {
+                    this.eStopped = true;
+                    console.error('2B emergency stop: no acknowledgement from the box');
+                    this.reportError(new Error('The 2B did not confirm the E-STOP. Power zero was sent, '
+                        + 'but turn its knobs down or switch it off'));
+                } else if (stop === TWO_B_STOPS.notInBridge) {
+                    this.reportNotStopped();
+                }
             } catch (e) {
                 console.error('2B emergency stop failed:', e);
+                this.reportError(new Error('The E-STOP could not reach the 2B (' + describeError(e) + '): '
+                    + 'turn its knobs down or switch it off', { cause: e }));
             }
         }
         this.updateStatus(this.connected ? 'connected' : 'disconnected');
+    }
+
+    // An E-STOP that found the box out of Bridge, where the page does not drive it and the
+    // box takes no ESTOP. In its menu nothing plays; in one of its own modes, or with its
+    // mode unknown, it may still be playing, and only the box can stop it.
+    reportNotStopped() {
+        const mode = this.deviceStatus?.mode ?? null;
+        if (mode === 'menu') return;
+        const message = mode && mode !== 'unknown'
+            ? 'The 2B is playing its own ' + mode + ' mode, which the E-STOP here does not stop: '
+                + 'turn its knobs down or switch it off'
+            : 'The 2B did not say it was in Bridge, so the E-STOP here could not stop it: '
+                + 'if it is playing, turn its knobs down or switch it off';
+        console.error('2B emergency stop: not in Bridge (' + (mode ?? 'no state') + ')');
+        this.reportError(new Error(message));
     }
 
     rampIn() {
@@ -234,10 +292,12 @@ class TwoBDevice extends DeviceOutput {
         this.updateStatus(this.connected ? 'connected' : 'connecting');
     }
 
-    handleEnded(error) {
+    handleEnded(error, loss = null) {
         // A disconnect asked for ends without one, and leaves nothing to show
-        this.ending = error ? endingOf(error, this.cable) : null;
+        if (error) console.error('2B connection ended:', error, ...(loss ? [loss.kind, loss.cause ?? ''] : []));
+        this.ending = error ? endingOf(error, this.cable, loss) : null;
         this.connecting = false;
+        this.eStopped = false;
         this.sink = null;
         this.deviceStatus = null;
         this.resetOutput();
@@ -257,8 +317,8 @@ class TwoBDevice extends DeviceOutput {
             try {
                 command = this.commandNow();
             } catch (e) {
-                console.error('2B send error:', e);
-                this.reportError(e);
+                console.error('2B sample error:', e);
+                this.reportError(new Error('Could not read the audio for the 2B (' + describeError(e) + ')', { cause: e }));
                 command = this.silentCommand();
             }
             this.sink.send(command);

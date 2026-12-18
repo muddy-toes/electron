@@ -141,12 +141,22 @@ class DevicePanel {
         this.el('freq-centered-check').checked = centered;
     }
 
-    // A message in the panel, in place of an alert that would block the page
+    // A message in the panel, in place of an alert that would block the page. The first
+    // opens the panel, as a collapsed one hides it, without changing whether it opens
+    // next time; one that repeats, as a failing send does, leaves it as the user put it.
     showError(message) {
         const error = this.el('error');
         if (!error) return;
+        const first = error.style.display === 'none';
         error.textContent = message;
         error.style.display = 'block';
+        if (first && this.isShown()) this.setExpanded(true);
+    }
+
+    // An error while connected (a send, a sample), with the time it happened, as it stays
+    // until the next connect. The device has logged it already.
+    reportError(error) {
+        this.showError(new Date().toLocaleTimeString() + ': ' + describeError(error));
     }
 
     clearError() {

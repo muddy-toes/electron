@@ -23,6 +23,9 @@ const $ = id => document.getElementById(id);
 
 let panel = null;
 
+// The ending render last showed, so each opens the panel only once
+let shownEnding = null;
+
 function device() {
     return window.twoBDevice;
 }
@@ -36,7 +39,8 @@ function initTwoBUI() {
     showMinimum();
     showStartRamp();
     device().onStatusChange = render;
-    device().onError = error => console.error('2B error:', error);
+    $('twob-status-text').addEventListener('click', resumeAudioIfPaused);
+    device().onError = error => panel.reportError(error);
 
     render();
     setInterval(render, 200);
@@ -66,9 +70,17 @@ function render() {
     const state = twoB.getState();
     const connected = twoB.connected;
 
+    // While connected, what keeps the box silent comes first: an E-STOP, or the page's
+    // audio paused while playing, which the status line then resumes when clicked
     const statusText = $('twob-status-text');
-    statusText.classList.remove('connected', 'disconnected', 'connecting');
-    if (connected) {
+    statusText.classList.remove('connected', 'disconnected', 'connecting', 'estopped', 'paused');
+    if (connected && twoB.eStopped) {
+        statusText.classList.add('estopped');
+        statusText.textContent = 'Status: E-STOPPED: select Bridge on the 2B, then press Start output';
+    } else if (connected && twoB.playing && isPausedWhilePlaying()) {
+        statusText.classList.add('paused');
+        statusText.textContent = "Status: Silent: the page's audio is paused. Click here to resume it";
+    } else if (connected) {
         statusText.classList.add('connected');
         statusText.textContent = 'Status: Connected';
     } else if (twoB.connecting) {
@@ -108,6 +120,10 @@ function render() {
 
     renderSummary(state, ending);
     $('twob-start-btn').style.display = connected && !twoB.playing ? 'inline-block' : 'none';
+
+    // A new ending opens a collapsed panel, which hides it, once
+    if (ending !== null && ending !== shownEnding && panel?.isShown()) panel.setExpanded(true);
+    shownEnding = ending;
 }
 
 // The header, readable with the panel closed: the knobs and a dot, green while output
@@ -120,8 +136,12 @@ function renderSummary(state, ending) {
         summary = '· Connecting...';
         tone = null;
     } else if (twoB.connected) {
-        summary = state.volumeA === null ? '' : '· A ' + knobText(state.volumeA) + ' · B ' + knobText(state.volumeB);
-        tone = isPlayable(state) && twoB.playing ? 'ok' : 'warn';
+        // What keeps it silent goes first, so a closed panel shows it too
+        const paused = twoB.playing && isPausedWhilePlaying();
+        const silent = twoB.eStopped ? '· E-STOPPED ' : paused ? '· audio paused ' : '';
+        const knobs = state.volumeA === null ? '' : '· A ' + knobText(state.volumeA) + ' · B ' + knobText(state.volumeB);
+        summary = (silent + knobs).trim();
+        tone = isPlayable(state) && twoB.playing && !paused ? 'ok' : 'warn';
     }
     $('twob-summary').textContent = summary;
     const dot = $('twob-dot');
@@ -192,6 +212,12 @@ function showStartRamp() {
     $('twob-start-ramp-display').textContent = seconds.toFixed(1) + ' s';
 }
 
+// While the page's audio is paused, the status line resumes it
+function resumeAudioIfPaused() {
+    if (!device().connected || isAudioRunning()) return;
+    getAudioContext().resume().then(render, e => panel.reportError(e));
+}
+
 window.toggleTwoBPanel = function() {
     if (panel) panel.toggle();
 };
@@ -200,10 +226,16 @@ window.toggleTwoBPanel = function() {
 // changes nothing.
 async function connectWith(connect) {
     if (!panel) return;
+    panel.clearError();
     try {
         await connect();
     } catch (e) {
-        if (e.message !== 'No device selected') console.error('2B connect failed:', e);
+        if (e.message === 'No device selected') {
+            console.info('2B connect ended:', e.message);
+        } else {
+            // The link's codes (ping-failed, ...) carry what went wrong underneath
+            console.error('2B connect failed:', e, ...(e.cause ? ['caused by', e.cause] : []));
+        }
     }
     render();
 }
@@ -221,6 +253,7 @@ window.twoBDisconnect = async function() {
         await device().disconnect();
     } catch (e) {
         console.error('2B disconnect failed:', e);
+        panel?.showError('Disconnect failed: ' + describeError(e));
     }
 };
 

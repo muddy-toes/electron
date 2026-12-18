@@ -48,7 +48,11 @@ class CoyoteDevice extends DeviceOutput {
         // waits. Overlapping writes fail on Web Bluetooth, and a queue would play late.
         this.writer = new LatestWinsWriter(packet => this.writePacket(packet), e => {
             console.error('Coyote send error:', e);
-            this.reportError(e);
+            // Only while connected: a write that fails after its drop was reported would
+            // put itself over the dropped message, which says why the link ended
+            if (this.connected) {
+                this.reportError(new Error('Could not send to the Coyote (' + describeError(e) + ')', { cause: e }));
+            }
             // A drop whose event never came shows here first
             this.checkLinkLost();
         });
@@ -498,8 +502,8 @@ class CoyoteDevice extends DeviceOutput {
                 this.writer.send({ v3: this.v3Packet(slots) });
             }
         } catch (e) {
-            console.error('Coyote send error:', e);
-            this.reportError(e);
+            console.error('Coyote sample error:', e);
+            this.reportError(new Error('Could not read the audio for the Coyote (' + describeError(e) + ')', { cause: e }));
 
             // A sample that throws goes out as silence, as the 2B's does, so the device
             // never plays on from the last level: the samples gathered go, and each

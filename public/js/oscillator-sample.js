@@ -61,6 +61,16 @@ function isAudioRunning() {
     return !context || context.state === 'running';
 }
 
+// Whether a channel is started while the page's audio is not running: it would sound,
+// but a device gets silence. With no channel started, the device is silent anyway.
+// The oscillators are sketch.js's top-level consts, which are not window's properties,
+// so they are named as sampleOscillators names them.
+function isPausedWhilePlaying() {
+    const leftStarted = typeof leftOsc !== 'undefined' && leftOsc.started;
+    const rightStarted = typeof rightOsc !== 'undefined' && rightOsc.started;
+    return !isAudioRunning() && (leftStarted || rightStarted);
+}
+
 // Both channels as they sound now. While the audio is not running nothing sounds, so
 // the sample is silence, with `audible` false.
 // The modulators are read as floats: p5's default waveform() reads bytes and maps 128,
@@ -135,4 +145,5 @@ if (typeof window !== 'undefined') {
     window.sampleOscillators = sampleOscillators;
     window.frequencyBandsOf = frequencyBandsOf;
     window.startDeviceClock = startDeviceClock;
+    window.isPausedWhilePlaying = isPausedWhilePlaying;
 }
