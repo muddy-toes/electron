@@ -12,6 +12,18 @@ class CoyoteDevice extends DeviceOutput {
         this.version = null;  // 'v2' or 'v3'
         this.eStopped = false;  // E-stop state - when true, send loop outputs zero
 
+        // The connect under way, or the one that made the link, and the number of the
+        // last one started. Only the current attempt may touch the link or the status.
+        this.attempt = 0;
+        this.current = null;
+        // The scan whose chooser is open, if any
+        this.scanning = null;
+        // Device objects that have our gattserverdisconnected listener
+        this.watched = new WeakSet();
+
+        // Called with a message when the link drops after it connected
+        this.onConnectionLost = null;
+
         // Protocol handlers
         this.v2Protocol = new CoyoteV2Protocol();
         this.v3Protocol = new CoyoteV3Protocol();
@@ -37,6 +49,8 @@ class CoyoteDevice extends DeviceOutput {
         this.writer = new LatestWinsWriter(packet => this.writePacket(packet), e => {
             console.error('Coyote send error:', e);
             this.reportError(e);
+            // A drop whose event never came shows here first
+            this.checkLinkLost();
         });
     }
 
@@ -83,21 +97,27 @@ class CoyoteDevice extends DeviceOutput {
 
         const config = version === 'v2' ? COYOTE_V2 : COYOTE_V3;
 
+        // An E-STOP while the chooser is open is kept for the link it leads to
+        const scan = { eStopped: false };
+        this.scanning = scan;
         this.updateStatus('scanning');
 
         // Only the chooser's NotFoundError means nothing was picked. Connecting raises one
         // too, when the device lacks a service or characteristic, and that is a failure
         // to show.
+        let device;
         try {
             const filters = [{ namePrefix: config.NAME_PREFIX }];
             if (config.MANUFACTURER_ID !== undefined) {
                 filters.push({ manufacturerData: [{ companyIdentifier: config.MANUFACTURER_ID }] });
             }
-            this.device = await navigator.bluetooth.requestDevice({
+            device = await navigator.bluetooth.requestDevice({
                 filters,
                 optionalServices: [config.SERVICE_UUID]
             });
         } catch (e) {
+            if (this.scanning !== scan) throw new Error(CoyoteDevice.cancelled);
+            this.scanning = null;
             this.updateStatus('disconnected');
             if (e.name === 'NotFoundError') {
                 throw new Error('No device selected');
@@ -105,29 +125,56 @@ class CoyoteDevice extends DeviceOutput {
             throw e;
         }
 
-        // Only while it is still this page's device: a link an earlier attempt closes
-        // later must not end the next one
-        const device = this.device;
-        device.addEventListener('gattserverdisconnected', () => {
-            if (this.device === device) this.handleDisconnect();
-        });
+        // A disconnect, or another scan, while the chooser was open has ended this one
+        if (this.scanning !== scan) throw new Error(CoyoteDevice.cancelled);
+        this.scanning = null;
+        this.device = device;
+
+        // Chrome hands back the same object for the same device every time, so it gets
+        // one listener, which asks what is current: an event from a link an earlier
+        // attempt closed must not end the next one
+        if (!this.watched.has(device)) {
+            this.watched.add(device);
+            device.addEventListener('gattserverdisconnected', () => this.handleGattDisconnected(device));
+        }
 
         try {
-            await this.connect(version);
+            await this.connect(version, { eStopped: scan.eStopped });
         } catch (e) {
-            this.updateStatus('disconnected');
+            // A cancelled attempt touches nothing: a newer one may own the status by now
+            if (e.message !== CoyoteDevice.cancelled) this.updateStatus('disconnected');
             throw e;
         }
     }
 
-    // Connect to discovered device. A disconnect while this runs resets the device, which
-    // ends the attempt: the link is held in locals until the end, so a cancelled attempt
-    // leaves nothing on the device and closes what it opened.
-    async connect(version) {
+    // Connect to discovered device. A disconnect while this runs ends the attempt and
+    // closes the link itself: the link is held in locals until the end, so a cancelled
+    // attempt leaves nothing on the device.
+    // Each connect is an attempt of its own; one that is no longer current only rejects
+    // as cancelled, and leaves the link alone, as it may be a newer attempt's by then.
+    // A disconnect event while connecting is noted rather than ending the attempt: the
+    // link may have survived it. eStopped: an E-STOP made while scanning for this link.
+    async connect(version, { eStopped = false } = {}) {
         const device = this.device;
         if (!device) {
             throw new Error('No device to connect to');
         }
+
+        const attempt = {
+            number: ++this.attempt,
+            device,
+            startedAt: performance.now(),
+            step: null,
+            // The last drop while connecting, as { at: ms into the attempt, step }
+            drop: null,
+            drops: 0,
+            connecting: true,
+            // This page is closing the link itself: its event is not a drop
+            closing: false,
+            eStopped,
+            connectedAt: null
+        };
+        this.current = attempt;
 
         this.version = version;
         const config = version === 'v2' ? COYOTE_V2 : COYOTE_V3;
@@ -135,47 +182,33 @@ class CoyoteDevice extends DeviceOutput {
         this.updateStatus('connecting');
 
         try {
-            const server = await withTimeout(device.gatt.connect(), CoyoteDevice.connectTimeout,
+            const link = await withTimeout(this.openLink(attempt, config), CoyoteDevice.connectTimeout,
                 'The Coyote did not answer within ' + CoyoteDevice.connectTimeout / 1000 + ' seconds');
-            const service = await server.getPrimaryService(config.SERVICE_UUID);
 
-            let charIntensity = null, charWaveA = null, charWaveB = null, charWrite = null;
-            if (version === 'v2') {
-                charIntensity = await service.getCharacteristic(config.CHAR_INTENSITY);
-                charWaveA = await service.getCharacteristic(config.CHAR_WAVE_A);
-                charWaveB = await service.getCharacteristic(config.CHAR_WAVE_B);
-            } else {
-                charWrite = await service.getCharacteristic(config.CHAR_WRITE);
-
-                // Send BF initialization command with maximum device soft limits.
-                // Intensity control is handled in software via mapAmplitudeToIntensity().
-                // BF soft limits persist across power cycles on the device, so we always
-                // reset to maximum on connect to avoid leaving a restrictive limit behind.
-                const bfCmd = this.v3Protocol.encodeBFCommand(
-                    200, 200,  // Always max - software controls actual intensity
-                    160, 160,  // Frequency balance
-                    0, 0       // Intensity balance
-                );
-                await charWrite.writeValue(bfCmd);
-            }
-
-            if (this.device !== device) {
+            if (this.current !== attempt) {
                 throw new Error(CoyoteDevice.cancelled);
             }
-            this.server = server;
-            this.service = service;
-            this.charIntensity = charIntensity;
-            this.charWaveA = charWaveA;
-            this.charWaveB = charWaveB;
-            this.charWrite = charWrite;
+            if (device.gatt.connected !== true) {
+                throw this.droppedError(attempt);
+            }
+            this.server = link.server;
+            this.service = link.service;
+            this.charIntensity = link.charIntensity;
+            this.charWaveA = link.charWaveA;
+            this.charWaveB = link.charWaveB;
+            this.charWrite = link.charWrite;
 
             this.connected = true;
+            attempt.connecting = false;
+            attempt.connectedAt = performance.now();
             // A new link starts playing: an E-STOP from before it does not carry over
-            this.eStopped = false;
+            // One made while this attempt scanned or connected does
+            this.eStopped = attempt.eStopped;
             this.updateStatus('connected');
+            this.trace(attempt, 'connected');
 
             // Start soft ramp if enabled
-            if (this.settings.softRampEnabled) {
+            if (this.settings.softRampEnabled && !this.eStopped) {
                 this.startSoftRamp();
             }
 
@@ -183,25 +216,175 @@ class CoyoteDevice extends DeviceOutput {
             this.startClock();
 
         } catch (e) {
+            // Cancelled: the disconnect has reset the device already, and there is no
+            // failure to show
+            if (this.current !== attempt) {
+                throw new Error(CoyoteDevice.cancelled);
+            }
+            // A step can fail on a dropped link before the drop's event arrives. Past
+            // gatt.connect(), a link found down is a drop all the same.
+            if (!attempt.drop && attempt.step !== 'connecting' && device.gatt.connected === false) {
+                attempt.drop = { at: this.attemptTime(attempt), step: attempt.step };
+                attempt.drops++;
+            }
+            const error = attempt.drop && !e.dropped ? this.droppedError(attempt, e) : e;
+
             // Close the link, or cancel the attempt that timed out: a Coyote left
             // connected stops advertising, so it would show in no chooser until the page
             // closed
+            attempt.closing = true;
             device.gatt.disconnect();
+            attempt.connecting = false;
 
-            // Cancelled: the disconnect has reset the device already, and there is no
-            // failure to show
-            if (this.device !== device) {
-                throw new Error(CoyoteDevice.cancelled);
-            }
+            this.trace(attempt, 'failed (' + error.message + ')');
             this.handleDisconnect();
-            throw e;
+            throw error;
         }
+    }
+
+    // The GATT steps of a connect. After a drop, everything fetched before it is dead
+    // even if the link is back, so the steps after gatt.connect() run once more.
+    async openLink(attempt, config) {
+        const device = attempt.device;
+        const server = await this.connectStep(attempt, 'connecting', () => device.gatt.connect());
+
+        let link = null;
+        try {
+            link = await this.fetchLink(attempt, server, config);
+        } catch (e) {
+            if (!attempt.drop || e.message === CoyoteDevice.cancelled || device.gatt.connected !== true) {
+                throw e;
+            }
+        }
+
+        if (attempt.drop) {
+            if (device.gatt.connected !== true) {
+                throw this.droppedError(attempt);
+            }
+            const drops = attempt.drops;
+            this.trace(attempt, 'fetching everything again after the drop');
+            link = await this.fetchLink(attempt, server, config);
+            if (attempt.drops !== drops) {
+                throw this.droppedError(attempt);
+            }
+        }
+        return link;
+    }
+
+    // The service and characteristics, and for a V3 its setup command written
+    async fetchLink(attempt, server, config) {
+        const link = { server, service: null, charIntensity: null, charWaveA: null, charWaveB: null, charWrite: null };
+        const service = link.service = await this.connectStep(attempt, 'finding the Coyote service',
+            () => server.getPrimaryService(config.SERVICE_UUID));
+
+        if (config === COYOTE_V2) {
+            await this.connectStep(attempt, 'finding its characteristics', async () => {
+                link.charIntensity = await service.getCharacteristic(config.CHAR_INTENSITY);
+                link.charWaveA = await service.getCharacteristic(config.CHAR_WAVE_A);
+                link.charWaveB = await service.getCharacteristic(config.CHAR_WAVE_B);
+            });
+        } else {
+            const charWrite = link.charWrite = await this.connectStep(attempt, 'finding its characteristics',
+                () => service.getCharacteristic(config.CHAR_WRITE));
+
+            // Send BF initialization command with maximum device soft limits.
+            // Intensity control is handled in software via mapAmplitudeToIntensity().
+            // BF soft limits persist across power cycles on the device, so we always
+            // reset to maximum on connect to avoid leaving a restrictive limit behind.
+            const bfCmd = this.v3Protocol.encodeBFCommand(
+                200, 200,  // Always max - software controls actual intensity
+                160, 160,  // Frequency balance
+                0, 0       // Intensity balance
+            );
+            await this.connectStep(attempt, 'writing the setup command', () => charWrite.writeValue(bfCmd));
+        }
+        return link;
+    }
+
+    // One step of a connect, which ends there if the attempt is no longer current
+    async connectStep(attempt, step, operation) {
+        if (this.current !== attempt) {
+            throw new Error(CoyoteDevice.cancelled);
+        }
+        attempt.step = step;
+        this.trace(attempt, step);
+        const result = await operation();
+        if (this.current !== attempt) {
+            throw new Error(CoyoteDevice.cancelled);
+        }
+        return result;
+    }
+
+    // The failure of a connect the Coyote dropped, with the error that ended it if any
+    droppedError(attempt, cause) {
+        let message = 'The Coyote dropped the connection';
+        if (attempt.drop) {
+            message += ' ' + (attempt.drop.at / 1000).toFixed(1) + ' s into connecting, while ' + attempt.drop.step;
+        } else {
+            message += ' ' + (this.attemptTime(attempt) / 1000).toFixed(1) + ' s into connecting';
+        }
+        if (cause && cause.message) message += ' (' + cause.message + ')';
+        const error = new Error(message);
+        error.dropped = true;
+        return error;
+    }
+
+    attemptTime(attempt) {
+        return performance.now() - attempt.startedAt;
+    }
+
+    trace(attempt, what) {
+        console.info('Coyote connect: ' + what + ' at ' + Math.round(this.attemptTime(attempt)) + ' ms');
+    }
+
+    // The one gattserverdisconnected listener of a device object. It goes by what is
+    // current now, not by the attempt that added it.
+    handleGattDisconnected(device) {
+        const attempt = this.current;
+        if (!attempt || attempt.device !== device || attempt.closing) return;
+
+        if (attempt.connecting) {
+            // The connect carries on: the link may have survived, as it can while the
+            // system pairs. It finds out at its next step, or before it reports connected.
+            attempt.drop = { at: this.attemptTime(attempt), step: attempt.step };
+            attempt.drops++;
+            console.warn('Coyote connect: disconnect event at ' + Math.round(attempt.drop.at) + ' ms, while ' + attempt.step);
+            return;
+        }
+        this.checkLinkLost();
+    }
+
+    // Once connected, a link that has gone, not by this page's own close, resets the
+    // device and tells the user, once
+    checkLinkLost() {
+        const attempt = this.current;
+        if (!attempt || attempt.closing || attempt.connecting) return;
+        if (this.connected !== true || attempt.connectedAt === null) return;
+        if (attempt.device.gatt.connected !== false) return;
+
+        const seconds = ((performance.now() - attempt.connectedAt) / 1000).toFixed(1);
+        const message = 'The Coyote dropped the connection after ' + seconds + ' s connected';
+        console.warn(message);
+        this.handleDisconnect();
+        if (this.onConnectionLost) this.onConnectionLost(message);
+    }
+
+    // A scan or connect under way, as well as a link, can be stopped
+    get stoppable() {
+        return this.connected || this.scanning !== null ||
+            (this.current !== null && this.current.connecting);
     }
 
     // Disconnect from device
     async disconnect() {
         // Stop sampling first, so the zero below is the last packet sent
         this.stopClock();
+
+        // Ends a scan or connect under way. The close below is this page's own, so its
+        // event is no drop.
+        this.scanning = null;
+        if (this.current) this.current.closing = true;
+        this.current = null;
 
         if (this.connected) {
             this.writer.clear();
@@ -222,6 +405,7 @@ class CoyoteDevice extends DeviceOutput {
     // Handle disconnection
     handleDisconnect() {
         this.writer.clear();
+        this.current = null;
         this.device = null;
         this.server = null;
         this.service = null;
@@ -242,6 +426,10 @@ class CoyoteDevice extends DeviceOutput {
         this.v3Slots = [];
         this.currentIntensityA = 0;
         this.currentIntensityB = 0;
+
+        // A scan or connect under way starts its link stopped
+        if (this.scanning) this.scanning.eStopped = true;
+        if (this.current && this.current.connecting) this.current.eStopped = true;
 
         if (this.connected) {
             // The zero goes next, ahead of any packet still waiting

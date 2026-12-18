@@ -27,6 +27,7 @@
 
         window.coyoteDevice.onStatusChange = updateStatusUI;
         window.coyoteDevice.onError = handleError;
+        window.coyoteDevice.onConnectionLost = message => panel.showError(message);
 
         // Start live value update loop
         setInterval(updateLiveValues, 200);
@@ -130,9 +131,11 @@
                 await window.coyoteDevice.scanV3();
             }
         } catch (e) {
+            // What cancelled it has set the status, and a newer attempt may be connected
+            if (e.message === CoyoteDevice.cancelled) return;
             console.error('Scan failed:', e);
             updateStatusUI('disconnected', null);
-            if (e.message !== 'No device selected' && e.message !== CoyoteDevice.cancelled) {
+            if (e.message !== 'No device selected') {
                 panel.showError('Connection failed: ' + e.message);
             }
         }

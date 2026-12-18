@@ -2,6 +2,9 @@
   "name": "electron",
   "version": "2.0.0",
   "description": "Web-based collaborative audio generation software",
+  "scripts": {
+    "test": "node --test --test-timeout=10000 test/"
+  },
   "dependencies": {
     "better-sqlite3": "^13.0",
     "ejs": "^3.1",

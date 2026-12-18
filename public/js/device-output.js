@@ -94,7 +94,7 @@ class DeviceOutput {
         // to drop. Best effort: the browser may close the link first.
         if (typeof window !== 'undefined') {
             window.addEventListener('pagehide', () => {
-                if (this.connected) this.disconnect();
+                if (this.stoppable) this.disconnect();
             });
         }
     }
@@ -248,10 +248,17 @@ class DeviceOutput {
         }
     }
 
-    // E-STOP on every connected device
+    // Whether an E-STOP, or leaving the page, has a link to stop. A device that can be
+    // stopped while it connects says so here.
+    get stoppable() {
+        return this.connected;
+    }
+
+    // E-STOP on every stoppable device: one that is connected, or one that can be
+    // stopped while it connects
     static stopAll() {
         DeviceOutput.devices
-            .filter(device => device.connected)
+            .filter(device => device.stoppable)
             .forEach(device => device.emergencyStop());
     }
 }
