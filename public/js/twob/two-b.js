@@ -6,7 +6,8 @@
  * gate, the stall watchdog, the heartbeat and when to stop. Five hooks are Electron's:
  * the constructor takes an optional `toCommand`, so Electron can map its own intensity
  * and frequency settings;
- * `stopOutput()` runs the stop sequence with the link kept open, for the panel's E-STOP;
+ * `stopOutput()` runs the stop sequence with the link kept open, for the panel's E-STOP,
+ * and resolves what it did (`TWO_B_STOPS`);
  * `isPlaying` reports the gate, which a stall stop can close without the panel asking;
  * `beatIfDue()` lets the audio-clocked send loop drive the heartbeat too, which a hidden
  * tab's throttled timer would starve;
@@ -77,6 +78,20 @@ export const TWO_B_ERRORS = Object.freeze({
     newerFirmware: "newer-firmware",
     olderFirmware: "older-firmware",
     connectionLost: "connection-lost",
+});
+
+// What the user's stop did, as stopOutput resolves it, so the panel says E-STOPPED only
+// for a box that was stopped
+export const TWO_B_STOPS = Object.freeze({
+    // An ESTOP was acknowledged
+    stopped: "stopped",
+    // SET_POWER 0 0 and every ESTOP went out to a box in Bridge, and none was acknowledged
+    unconfirmed: "unconfirmed",
+    // The box was not in Bridge, by a fresh STATE or the last one: in its own modes it is
+    // the operator's, so it got no ESTOP, and SET_POWER 0 0, which it ignores there
+    notInBridge: "not-in-bridge",
+    // No link to send on
+    noLink: "no-link",
 });
 
 // What was lost, when a session ends with connectionLost: onEnded's second argument,
@@ -378,8 +393,7 @@ export class TwoB {
 
     // The user's stop: SET_POWER 0 0, then for a box in Bridge ESTOP until acknowledged.
     // The box leaves Bridge for its menu showing `Host stopped`; the link stays open and
-    // only a play reopens the gate. Resolves false when every ESTOP went unacknowledged,
-    // so the panel can say the box did not confirm it.
+    // only a play reopens the gate. Resolves what it did, one of TWO_B_STOPS.
     stopOutput() {
         return this.#inTurn(() => this.#quiesce());
     }
@@ -471,7 +485,7 @@ export class TwoB {
         // The gate first, so a frame arriving mid-sequence is refused.
         this.#gate.close();
         if (this.#link !== "open" && this.#link !== "closing") {
-            return true;
+            return TWO_B_STOPS.noLink;
         }
 
         // Power zero at once; the box ignores it outside Bridge.
@@ -479,25 +493,24 @@ export class TwoB {
 
         // ESTOP ends whatever the box is doing, so only a Bridge session gets one: a
         // fresh STATE decides, as the heartbeat's can be 750 ms old, or the last one.
-        // False only for an ESTOP sent and never acknowledged.
         await this.#request(OPCODES.getState, RESPONSES.state, STOP_STATE_TIMEOUT_MILLISECONDS).catch(() => {});
         if (this.#isInBridge) {
             return this.#estop();
         }
-        return true;
+        return TWO_B_STOPS.notInBridge;
     }
 
     async #estop() {
         for (let attempt = 0; attempt < ESTOP_ATTEMPTS; attempt++) {
             try {
                 await this.#request(OPCODES.estop, RESPONSES.ack, ESTOP_TIMEOUT_MILLISECONDS);
-                return true;
+                return TWO_B_STOPS.stopped;
             }
             catch {
                 // Unacknowledged: the SET_POWER 0 0 before it still stands.
             }
         }
-        return false;
+        return TWO_B_STOPS.unconfirmed;
     }
 
     #watch(now) {

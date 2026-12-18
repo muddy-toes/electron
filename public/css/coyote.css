@@ -130,6 +130,17 @@
     color: #ffc107;
 }
 
+/* Connected but silent: an E-STOP, or the page's audio paused, which a click resumes */
+.coyote-panel .coyote-status-text.estopped {
+    color: #dc3545;
+}
+
+.coyote-panel .coyote-status-text.paused {
+    color: #e0a800;
+    cursor: pointer;
+    text-decoration: underline;
+}
+
 .coyote-panel .coyote-scan-buttons {
     display: flex;
     flex-wrap: wrap;

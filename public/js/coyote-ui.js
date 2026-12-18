@@ -29,6 +29,9 @@
         window.coyoteDevice.onError = error => panel.reportError(error);
         window.coyoteDevice.onConnectionLost = message => panel.showError(message);
 
+        // While the page's audio is paused, the status line resumes it
+        document.getElementById('coyote-status-text').addEventListener('click', resumeAudioIfPaused);
+
         // Start live value update loop
         setInterval(updateLiveValues, 200);
     }
@@ -50,6 +53,47 @@
         panel.show();
     };
 
+    // The last status the device reported, which the status line shows when nothing
+    // overrides it
+    let lastStatus = 'disconnected';
+    let lastDeviceName = null;
+
+    // The status line: the device's status, or while connected what keeps it silent, an
+    // E-STOP or the page's audio paused while a channel plays. Run on every status change
+    // and with the live values, as Escape can E-STOP, and the browser pause the audio,
+    // without a click here.
+    function renderStatusText() {
+        const statusText = document.getElementById('coyote-status-text');
+        if (!statusText) return;
+
+        const device = window.coyoteDevice;
+        let cls = lastStatus;
+        let text;
+        if (lastStatus === 'connected' && device.eStopped) {
+            cls = 'estopped';
+            text = 'Status: E-STOPPED: press Resume to play again (connected to ' + (lastDeviceName || 'device') + ')';
+        } else if (lastStatus === 'connected' && isPausedWhilePlaying()) {
+            cls = 'paused';
+            text = "Status: Silent: the page's audio is paused. Click here to resume it";
+        } else {
+            text = {
+                disconnected: 'Status: Disconnected',
+                scanning: 'Status: Scanning...',
+                connecting: 'Status: Connecting...',
+                connected: 'Status: Connected to ' + (lastDeviceName || 'device')
+            }[lastStatus];
+        }
+
+        statusText.classList.remove('connected', 'disconnected', 'scanning', 'connecting', 'estopped', 'paused');
+        statusText.classList.add(cls);
+        if (statusText.textContent !== text) statusText.textContent = text;
+    }
+
+    function resumeAudioIfPaused() {
+        if (!window.coyoteDevice.connected || isAudioRunning()) return;
+        getAudioContext().resume().then(updateLiveValues, e => panel.reportError(e));
+    }
+
     function updateStatusUI(status, deviceName) {
         const statusText = document.getElementById('coyote-status-text');
         const scanButtons = document.getElementById('coyote-scan-buttons');
@@ -57,13 +101,12 @@
 
         if (!statusText) return;
 
-        // Remove old status classes
-        statusText.classList.remove('connected', 'disconnected', 'scanning', 'connecting');
-        statusText.classList.add(status);
+        lastStatus = status;
+        lastDeviceName = deviceName;
+        renderStatusText();
 
         switch (status) {
             case 'disconnected':
-                statusText.textContent = 'Status: Disconnected';
                 scanButtons.style.display = 'flex';
                 disconnectButtons.style.display = 'none';
                 enableScanButtons(true);
@@ -71,14 +114,9 @@
                 panel.resetMax();
                 break;
             case 'scanning':
-                statusText.textContent = 'Status: Scanning...';
                 enableScanButtons(false);
                 break;
-            case 'connecting':
-                statusText.textContent = 'Status: Connecting...';
-                break;
             case 'connected':
-                statusText.textContent = 'Status: Connected to ' + (deviceName || 'device');
                 scanButtons.style.display = 'none';
                 disconnectButtons.style.display = 'flex';
                 // Now the version is known, the strengths follow it
@@ -97,8 +135,10 @@
             return;
         }
 
+        // What keeps it silent goes first, so a closed panel shows it too
         const state = window.coyoteDevice.getState();
-        summary.textContent = '· A ' + state.intensityA + '/' + state.maxA + ' · B ' + state.intensityB + '/' + state.maxA;
+        const silent = window.coyoteDevice.eStopped ? '· E-STOPPED ' : isPausedWhilePlaying() ? '· audio paused ' : '';
+        summary.textContent = silent + '· A ' + state.intensityA + '/' + state.maxA + ' · B ' + state.intensityB + '/' + state.maxA;
         // Escape can E-STOP without a click here
         updateResumeButton();
     }
@@ -148,7 +188,7 @@
     window.coyoteEmergencyStop = async function() {
         try {
             await window.coyoteDevice.emergencyStop();
-            updateResumeButton();
+            updateLiveValues();
         } catch (e) {
             console.error('Emergency stop failed:', e);
         }
@@ -156,10 +196,12 @@
 
     window.coyoteResume = function() {
         window.coyoteDevice.clearEmergencyStop();
-        updateResumeButton();
+        updateLiveValues();
     };
 
+    // The Resume button, and the status line that says why it is there
     function updateResumeButton() {
+        renderStatusText();
         const resumeBtn = document.getElementById('coyote-resume-btn');
         if (!resumeBtn) return;
 
