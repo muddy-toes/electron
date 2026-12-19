@@ -8,6 +8,29 @@ function getModulationOscillator() {
     return newOscillator;
 }
 
+// Ramps a channel's volume from where it is now to `volume` over `seconds`.
+// p5.sound's amp(volume, seconds) ramps from the last value it scheduled, at the time it
+// scheduled it: after a pause that was long ago, so a 0.5 s fade-in played as a jump.
+// The on/off cycle still uses amp(), whose ramps rely on that timing.
+function rampVolume(osc, volume, seconds) {
+    const gain = osc.output.gain;
+    const now = getAudioContext().currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(gain.value, now);
+    gain.linearRampToValueAtTime(volume, now + seconds);
+}
+
+// How long a channel takes to fall silent when stopped: long enough not to click.
+const STOP_FADE_SECS = 0.05;
+
+// Stops a channel's oscillator after fading it out. The oscillator counts as stopped at
+// once, so a device reading it goes to zero without waiting for the fade.
+function fadeOutAndStop(osc) {
+    if (!osc.started) return;
+    rampVolume(osc, 0, STOP_FADE_SECS);
+    osc.stop(STOP_FADE_SECS);
+}
+
 // Initialize sine wave oscillators
 const leftOsc = new p5.Oscillator('sine');
 
