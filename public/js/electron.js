@@ -120,11 +120,11 @@ $(document).ready(function () {
             // This restart allows the driver to reset the phase by clicking Apply, even if no changes were made.
             // If Apply button is eventually removed, it would still be nice to have phase reset button(s) for amplitude and frequency modulators.
             ampModulator.start();
-            osc.amp(volume, 0.5);
+            rampVolume(osc, volume, 0.5);
             osc.amp(ampModulator);
         } else {
             // A.M. is off
-            osc.amp(volume, 0.5);
+            rampVolume(osc, volume, 0.5);
             ampModulator.amp(0);
         }
 
@@ -139,11 +139,11 @@ $(document).ready(function () {
             // This restart allows the driver to reset the phase by clicking Apply, even if no changes were made.
             // If Apply button is eventually removed, it would still be nice to have phase reset button(s) for amplitude and frequency modulators.
             ampModulator2.start();
-            osc.amp(volume, 0.5);
+            rampVolume(osc, volume, 0.5);
             osc.amp(ampModulator2);
         } else {
             // A.M. is off
-            osc.amp(volume, 0.5);
+            rampVolume(osc, volume, 0.5);
             ampModulator2.amp(0);
         }
 
@@ -405,12 +405,12 @@ $(document).ready(function () {
     window.stopChannel = function (channelName) {
         cancelPain(channelName);
         if (channelName == 'left') {
-            leftOsc.stop();
+            fadeOutAndStop(leftOsc);
             clearTimeout(onOffTimeouts['left']);
             rampInfo.left.rate = 0;
             freqRampInfo.left.rate = 0;
         } else if (channelName == 'right') {
-            rightOsc.stop();
+            fadeOutAndStop(rightOsc);
             clearTimeout(onOffTimeouts['right']);
             rampInfo.right.rate = 0;
             freqRampInfo.right.rate = 0;
@@ -479,7 +479,7 @@ $(document).ready(function () {
                             onOffTimeouts[channelName] = null;
                         }
                     } else {
-                        osc.stop();
+                        fadeOutAndStop(osc);
                     }
                 }, timer));
             } else {
