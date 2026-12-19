@@ -274,7 +274,9 @@ class AutomatedDriver {
     run(electronState) {
         this.verbose = electronState.getVerbose();
         this.setNextBottle();
-        this.intervalId = setInterval(() => {
+        // An error thrown in a timer ends the process, and with it every session: log it
+        // and carry on with the next update instead.
+        this.intervalId = setInterval(() => this.guarded('update', () => {
             const elapsedMinutes = (new Date() - this.startTime) / 60000;
             if (Math.random() >= this.noChangesProbability) {
                 // there is a chance of not making any changes at all
@@ -295,17 +297,28 @@ class AutomatedDriver {
                 this.stop(electronState);
             }
 
-        }, this.msBetweenUpdates);
+        }), this.msBetweenUpdates);
 
-        // stop session after the duration has elapsed
+        // stop session after the duration has elapsed; the end messages are best effort,
+        // the stop is not
         this.stopTimeoutId = setTimeout(() => {
-            this.emitEndOfSession(this.leftChannel, 'left', electronState);
-            this.emitEndOfSession(this.rightChannel, 'right', electronState);
-            this.stop(electronState);
+            this.guarded('end', () => {
+                this.emitEndOfSession(this.leftChannel, 'left', electronState);
+                this.emitEndOfSession(this.rightChannel, 'right', electronState);
+            });
+            this.guarded('stop', () => this.stop(electronState));
         }, 60 * this.sessionDuration * 1000);
 
         logger('[%s] Automated driver has been initialized', this.sessId);
         this.runActionsOnChannels(0, electronState);
+    }
+
+    guarded(what, fn) {
+        try {
+            fn();
+        } catch (err) {
+            logger('[%s] Automated driver error in %s: %s', this.sessId, what, err?.stack || err);
+        }
     }
 
     stop(electronState) {

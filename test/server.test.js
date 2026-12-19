@@ -58,3 +58,12 @@ test('a rider of a driven session is approved and can set a traffic light', (t) 
     assert.deepEqual(rider.sentNamed('riderRejected'), []);
     assert.equal(driver.sentNamed('riderCount').at(-1).G, 1);
 });
+
+test('an error thrown while handling an event is logged, not passed to socket.io', (t) => {
+    const server = startServer(t);
+    const { driver, token } = drive(server, 'abcdefghij');
+    server.state.storeLastMessage = () => { throw new Error('disk full'); };
+    t.mock.method(console, 'log', () => {});
+    assert.doesNotThrow(() => driver.receive('left', { sessId: 'abcdefghij', driverToken: token, volume: 50 }));
+    assert.ok(console.log.mock.calls.some((call) => String(call.arguments.at(-1)).includes('disk full')));
+});

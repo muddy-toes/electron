@@ -569,7 +569,7 @@ class ElectronState {
                     delete this.driverSockets[sessId];
 
                     // Give the driver time to reconnect before opening it up
-                    setTimeout(() => {
+                    setTimeout(() => this.guarded(sessId, 'driver timeout', () => {
                         if (this.driverSockets[sessId]) return;
 
                         this.db.prepare('UPDATE sessions SET driver_token = NULL WHERE sess_id = ?').run(sessId);
@@ -586,9 +586,19 @@ class ElectronState {
                             logger('[%s] Driver left, no riders present, ending session', sessId);
                             this.cleanupSessionData(sessId);
                         }
-                    }, 5000);
+                    }), 5000);
                 }
             }
+        }
+    }
+
+    // Runs fn, logging what it throws: an error thrown in a timer ends the process, and
+    // with it every session.
+    guarded(sessId, what, fn) {
+        try {
+            fn();
+        } catch (err) {
+            logger('[%s] Error in %s: %s', sessId, what, err?.stack || err);
         }
     }
 

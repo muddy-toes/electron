@@ -8,6 +8,19 @@ module.exports = function (electronState) {
             return socket.handshake.headers['x-forwarded-for'] || socket.handshake.address;
         }
 
+        // socket.io does not catch what a handler throws, and an uncaught error ends the
+        // process: one bad event, or a database error such as a full disk, would end every
+        // session.  Log it and keep serving.
+        function on(eventName, handler) {
+            socket.on(eventName, function (...args) {
+                try {
+                    handler(...args);
+                } catch (err) {
+                    logger('[%s] Error handling %s from %s: %s', args[0]?.sessId || '', eventName, remote_ip(), err?.stack || err);
+                }
+            });
+        }
+
         function updateRidersFlags(sessId) {
             const flags = electronState.getSessionFlags(sessId)
             if (electronState.getVerbose()) logger("[%s] updateRidersFlags, flags=%o", sessId, flags);
@@ -59,7 +72,7 @@ module.exports = function (electronState) {
         // ====== registerRider ======
         // a rider trying to join a session driven by someone else
         // (or an automated session)
-        socket.on('registerRider', function (msg) {
+        on('registerRider', function (msg) {
             const sessId = msg.sessId;
             if (!electronState.sessionActive(sessId)) {
                 // this session doesn't exist, apparently
@@ -76,7 +89,7 @@ module.exports = function (electronState) {
         // ====== requestLast ======
         // send the last status for the left & right channels so this new rider
         // is synchronized with the current status
-        socket.on('requestLast', function (msg) {
+        on('requestLast', function (msg) {
             if (!msg.sessId || (!electronState.validateRider(msg.sessId, socket) && electronState.getDriverSocket(msg.sessId) !== socket)) {
                 return;
             }
@@ -86,7 +99,7 @@ module.exports = function (electronState) {
         // ====== registerDriver ======
         // new driver, let's generate a new authentication token... unless someone
         // else is already driving this session!
-        socket.on('registerDriver', function (msg) {
+        on('registerDriver', function (msg) {
             const sessId = msg.sessId;
             logger('[%s] User request to drive', sessId);
 
@@ -124,7 +137,7 @@ module.exports = function (electronState) {
         });
 
         // ====== getSessionMessages ======
-        socket.on('getSessionMessages', function(msg) {
+        on('getSessionMessages', function(msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
@@ -134,7 +147,7 @@ module.exports = function (electronState) {
         });
 
         // ====== clearSessionMessages ======
-        socket.on('clearSessionMessages', function(msg) {
+        on('clearSessionMessages', function(msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
@@ -144,7 +157,7 @@ module.exports = function (electronState) {
         });
 
         // ====== setPublicSession ======
-        socket.on('setPublicSession', function(msg) {
+        on('setPublicSession', function(msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
@@ -153,7 +166,7 @@ module.exports = function (electronState) {
         });
 
         // ====== setBlindfoldRiders ======
-        socket.on('setBlindfoldRiders', function(msg) {
+        on('setBlindfoldRiders', function(msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
@@ -164,7 +177,7 @@ module.exports = function (electronState) {
         });
 
         // ====== setPromode ======
-        socket.on('setPromode', function(msg) {
+        on('setPromode', function(msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
@@ -174,7 +187,7 @@ module.exports = function (electronState) {
         });
 
         // ====== setSettings ======
-        socket.on('setSettings', function(msg) {
+        on('setSettings', function(msg) {
             if (!msg || typeof msg.sessId !== 'string' || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
@@ -225,7 +238,7 @@ module.exports = function (electronState) {
         });
 
         // ====== setFilePlaying ======
-        socket.on('setFilePlaying', function(msg) {
+        on('setFilePlaying', function(msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
@@ -259,7 +272,7 @@ module.exports = function (electronState) {
 
         // ====== left ======
         // left channel updates... send them over to all riders
-        socket.on('left', function (msg) {
+        on('left', function (msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
@@ -277,7 +290,7 @@ module.exports = function (electronState) {
 
         // ====== right ======
         // right channel updates... send them over to all riders
-        socket.on('right', function (msg) {
+        on('right', function (msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
@@ -295,7 +308,7 @@ module.exports = function (electronState) {
 
         // ====== pain-left ======
         // left pain tool updates... send them over to all riders
-        socket.on('pain-left', function (msg) {
+        on('pain-left', function (msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
@@ -310,7 +323,7 @@ module.exports = function (electronState) {
 
         // ====== pain-right ======
         // right pain tool updates... send them over to all riders
-        socket.on('pain-right', function (msg) {
+        on('pain-right', function (msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
@@ -324,7 +337,7 @@ module.exports = function (electronState) {
         });
 
         // ====== triggerBottle ======
-        socket.on('triggerBottle', function (msg) {
+        on('triggerBottle', function (msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
@@ -347,7 +360,7 @@ module.exports = function (electronState) {
         // returns how many riders are currently connected to this session
         // and how many are there in each possible traffic light status
         // (green, yellow, red)
-        socket.on('getRiderCount', function (msg) {
+        on('getRiderCount', function (msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
@@ -362,7 +375,7 @@ module.exports = function (electronState) {
         // ====== trafficLight ======
         // handles the red / yellow / green traffic light system that riders
         // use to inform drivers about how they are doing
-        socket.on('trafficLight', function (msg) {
+        on('trafficLight', function (msg) {
             if (!msg.sessId || !electronState.validateRider(msg.sessId, socket)) {
                 return;
             }
@@ -380,7 +393,7 @@ module.exports = function (electronState) {
 
         // ====== emojiResponse ======
         // handles emoji reactions from riders displayed on the driver's screen
-        socket.on('emojiResponse', function (msg) {
+        on('emojiResponse', function (msg) {
             if (!msg.sessId || !electronState.validateRider(msg.sessId, socket)) {
                 return;
             }
@@ -398,7 +411,7 @@ module.exports = function (electronState) {
         });
 
         // ====== disconnect ======
-        socket.on('disconnect', function () {
+        on('disconnect', function () {
             if (electronState.getVerbose()) logger('[] Socket disconnected from %s', remote_ip());
             electronState.onDisconnect(socket);
         });
