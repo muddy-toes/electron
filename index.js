@@ -65,7 +65,9 @@ if (config.security && config.security.trustProxy) {
 const server = http.createServer(app);
 
 // Configure Socket.IO with CORS based on config
-const socketIoOptions = {};
+// Every client event is a few hundred bytes; socket.io's default limit is 1 MB, which
+// a client could send over and over to be stored and relayed.
+const socketIoOptions = { maxHttpBufferSize: 16 * 1024 };
 const securityConfig = config.security || {};
 if (securityConfig.allowedOrigins) {
     if (securityConfig.allowedOrigins === '*') {

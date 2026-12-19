@@ -1,12 +1,90 @@
 const { logger, generateToken, validSessId } = require('./utils');
 const { cleanChannelMessage, cleanPainMessage, cleanBottleSeconds } = require('./messageLimits');
 
+// Events a socket may send: a burst of EVENT_BURST, refilled at EVENT_RATE a second. A
+// driver applying changes, a script playing or a rider tapping emoji stays far below
+// it; a client flooding the server, each event a database write and a send to every
+// rider, is cut to that rate.
+const EVENT_BURST = 100;
+const EVENT_RATE = 20;
+
+// Joining a session, and asking for its state, have an allowance of their own. A page
+// that reconnects sends what it queued while offline first, and only then registers:
+// sharing the allowance, a long enough queue used it up and the registration that
+// followed was dropped, leaving the driver without its session.
+const JOIN_EVENTS = new Set(['registerDriver', 'registerRider', 'requestLast']);
+const JOIN_BURST = 10;
+const JOIN_RATE = 1;
+
+// New sessions one address may start in NEW_SESSION_WINDOW_MS. A driver's page drives
+// one; a client starting many would fill the database and, made public, the home
+// page's list. Counted by address, not by socket, which a client can open anew. Behind
+// a proxy, security.trustProxy has to say so, or every client has the proxy's address.
+const MAX_NEW_SESSIONS_PER_ADDRESS = 10;
+const NEW_SESSION_WINDOW_MS = 60 * 60 * 1000;
+
+// An allowance of burst events, refilled at rate a second. take() spends one if there
+// is one left and says whether there was.
+function allowance(burst, rate) {
+    let left = burst;
+    let checkedAt = Date.now();
+    return {
+        take() {
+            const now = Date.now();
+            left = Math.min(burst, left + (now - checkedAt) / 1000 * rate);
+            checkedAt = now;
+            if (left < 1) return false;
+            left -= 1;
+            return true;
+        },
+    };
+}
+
 module.exports = function (electronState) {
+    // When each address started its recent sessions, oldest first
+    const sessionStarts = new Map();
+
+    // Whether address may start a session now, counting it if so
+    function mayStartSession(address) {
+        const now = Date.now();
+        const recent = (sessionStarts.get(address) || []).filter((at) => now - at < NEW_SESSION_WINDOW_MS);
+        if (recent.length >= MAX_NEW_SESSIONS_PER_ADDRESS) {
+            sessionStarts.set(address, recent);
+            return false;
+        }
+        recent.push(now);
+        sessionStarts.set(address, recent);
+        // Addresses whose starts have all aged out are forgotten
+        for (const [other, starts] of sessionStarts) {
+            if (now - starts[starts.length - 1] >= NEW_SESSION_WINDOW_MS) sessionStarts.delete(other);
+        }
+        return true;
+    }
+
     return function (socket) {
         if (electronState.getVerbose()) logger('[] Socket connected from %s', remote_ip());
 
+        const events = allowance(EVENT_BURST, EVENT_RATE);
+        const joins = allowance(JOIN_BURST, JOIN_RATE);
+        let eventsDropped = 0;
+
         function remote_ip() {
             return socket.handshake.headers['x-forwarded-for'] || socket.handshake.address;
+        }
+
+        // The client's address, for counting what it does. A client writes what it likes
+        // into x-forwarded-for, and each proxy appends the address it was reached from:
+        // only as many entries from the right as there are trusted proxies are the
+        // proxies' own. As Express's trust proxy: no proxy trusted, the connection's own
+        // address; a number of hops, that many from the right; true, the leftmost.
+        function remote_address() {
+            const trusted = electronState.config?.security?.trustProxy;
+            const header = socket.handshake.headers['x-forwarded-for'];
+            if (!trusted || typeof header !== 'string') return socket.handshake.address;
+            const hops = [...header.split(',').map((a) => a.trim()).filter(Boolean), socket.handshake.address];
+            if (trusted === true) return hops[0];
+            const count = Number.isInteger(trusted) && trusted > 0 ? trusted : 1;
+            return hops[Math.max(0, hops.length - 1 - count)];
         }
 
         // socket.io does not catch what a handler throws, and an uncaught error ends the
@@ -60,6 +138,11 @@ module.exports = function (electronState) {
         socket.use(function ([eventName, msg], next) {
             if (!msg || typeof msg !== 'object' || typeof msg.sessId !== 'string' || !validSessId(msg.sessId) || nestedTooDeep(msg)) {
                 if (electronState.getVerbose()) logger('[] Dropped malformed %s event from %s', eventName, remote_ip());
+                return;
+            }
+            if (!(JOIN_EVENTS.has(eventName) ? joins : events).take()) {
+                // logged on the first drop and every hundredth after, not on each
+                if (eventsDropped++ % 100 === 0) logger('[%s] Dropped %s from %s: over %d events a second (%d dropped)', msg.sessId, eventName, remote_ip(), EVENT_RATE, eventsDropped);
                 return;
             }
             next();
@@ -119,6 +202,10 @@ module.exports = function (electronState) {
                 electronState.getRiderSockets(msg.sessId).forEach(function (s) {
                     s.emit('driverReturned');
                 });
+
+            } else if (!electronState.driverTokenExists(sessId) && !electronState.sessionActive(sessId) && !mayStartSession(remote_address())) {
+                socket.emit('driverRejected');
+                logger('[%s] User REJECTED as driver from %s.  Already started %d sessions this hour.', sessId, remote_ip(), MAX_NEW_SESSIONS_PER_ADDRESS);
 
             } else if (!electronState.driverTokenExists(sessId)) {
                 const token = generateToken();

@@ -222,3 +222,84 @@ test('a bottle prompt lasts whole seconds from 1 to 60, or 5 when it makes no se
     }
     assert.deepEqual(rider.sentNamed('bottle').map((b) => b.bottleDuration), [7, 8, 60, 5, 5, 5]);
 });
+
+test('a socket flooding the server is cut to its event rate, and recovers', (t) => {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+    t.mock.method(console, 'log', () => {});
+    const server = startServer(t);
+    const { driver, token } = drive(server, 'flooding01');
+    const [rider] = ride(server, 'flooding01');
+    const bottle = { sessId: 'flooding01', driverToken: token, bottleDuration: 5 };
+    for (let i = 0; i < 1000; i++) driver.receive('triggerBottle', bottle);
+    const relayed = rider.sentNamed('bottle').length;
+    assert.ok(relayed >= 90 && relayed <= 100, `relayed ${relayed}`);
+
+    t.mock.timers.tick(1000);
+    for (let i = 0; i < 1000; i++) driver.receive('triggerBottle', bottle);
+    assert.equal(rider.sentNamed('bottle').length - relayed, 20);
+});
+
+test('a reconnecting driver whose queued events use up its allowance still gets its session back', (t) => {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+    t.mock.method(console, 'log', () => {});
+    const server = startServer(t);
+    const { driver, token } = drive(server, 'backlog001');
+    driver.disconnect();
+
+    // socket.io sends what the page queued while offline before the page registers again
+    const again = server.connect();
+    const left = { sessId: 'backlog001', driverToken: token, active: true, volume: 50 };
+    for (let i = 0; i < 200; i++) again.receive('left', left);
+    again.receive('registerDriver', { sessId: 'backlog001', driverToken: token });
+    assert.deepEqual(again.sentNamed('driverToken'), [token]);
+
+    t.mock.timers.tick(10000);
+    assert.ok(server.state.validateDriverToken('backlog001', token));
+});
+
+test('an address may start a few sessions an hour, not any number, however many sockets it opens', (t) => {
+    t.mock.timers.enable({ apis: ['Date'] });
+    t.mock.method(console, 'log', () => {});
+    const server = startServer(t);
+    const register = (sessId) => {
+        const socket = server.connect();
+        socket.receive('registerDriver', { sessId });
+        return socket.sentNamed('driverToken').length === 1;
+    };
+    const started = Array.from({ length: 12 }, (_, i) => register(`session${String(i).padStart(3, '0')}`));
+    assert.deepEqual(started, [...Array(10).fill(true), false, false]);
+    assert.equal(server.state.sessionActive('session010'), false);
+
+    t.mock.timers.tick(60 * 60 * 1000);
+    assert.ok(register('session012'));
+});
+
+// Registers sessId as a new session from a socket with this address and x-forwarded-for,
+// and says whether it was started.
+function startFrom(server, sessId, address, forwardedFor) {
+    const socket = server.connect();
+    socket.handshake.address = address;
+    if (forwardedFor !== undefined) socket.handshake.headers['x-forwarded-for'] = forwardedFor;
+    socket.receive('registerDriver', { sessId });
+    return socket.sentNamed('driverToken').length === 1;
+}
+
+test('without a trusted proxy, x-forwarded-for neither lifts the session cap nor fills someone else\'s', (t) => {
+    t.mock.method(console, 'log', () => {});
+    const server = startServer(t);
+    const spoofed = Array.from({ length: 12 }, (_, i) => startFrom(server, `spoof${String(i).padStart(5, '0')}`, '10.0.0.66', `192.0.2.${i}`));
+    assert.equal(spoofed.filter(Boolean).length, 10);
+    // A victim's own address is untouched by sessions started in its name
+    for (let i = 0; i < 10; i++) startFrom(server, `frame${String(i).padStart(5, '0')}`, '10.0.0.67', '10.0.0.99');
+    assert.ok(startFrom(server, 'victim0001', '10.0.0.99'));
+});
+
+test('behind a trusted proxy, sessions are counted by the address the proxy saw, not what the client wrote', (t) => {
+    t.mock.method(console, 'log', () => {});
+    const server = startServer(t, { security: { trustProxy: 1 } });
+    // The proxy at 10.0.0.1 appends the client's address after whatever the client sent
+    const started = Array.from({ length: 12 }, (_, i) => startFrom(server, `proxied${String(i).padStart(3, '0')}`, '10.0.0.1', `192.0.2.${i}, 203.0.113.7`));
+    assert.equal(started.filter(Boolean).length, 10);
+    assert.ok(startFrom(server, 'another001', '10.0.0.1', '203.0.113.8'));
+});
+
