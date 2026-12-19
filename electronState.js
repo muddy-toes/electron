@@ -538,13 +538,11 @@ class ElectronState {
     }
 
     onDisconnect(socket) {
-        let found_rider = false;
         const remote_ip = socket.handshake.headers['x-forwarded-for'] || socket.handshake.address;
 
         for (const sessId in this.riders) {
             const index = this.riders[sessId].indexOf(socket);
             if (index > -1) {
-                found_rider = true;
                 this.riders[sessId].splice(index, 1);
                 delete this.trafficLights[socket.id];
                 delete this.emojiResponses[socket.id];
@@ -561,33 +559,32 @@ class ElectronState {
             }
         }
 
-        if (! found_rider) {
-            for (const sessId in this.driverSockets) {
-                if (this.driverSockets[sessId] === socket) {
-                    logger('[%s] Driver disconnected from %s (session riders: %d)', sessId, remote_ip, this.riders[sessId]?.length || 0);
-                    
-                    delete this.driverSockets[sessId];
+        // A socket can ride one session and drive another, so this runs for riders too
+        for (const sessId in this.driverSockets) {
+            if (this.driverSockets[sessId] === socket) {
+                logger('[%s] Driver disconnected from %s (session riders: %d)', sessId, remote_ip, this.riders[sessId]?.length || 0);
+                
+                delete this.driverSockets[sessId];
 
-                    // Give the driver time to reconnect before opening it up
-                    setTimeout(() => this.guarded(sessId, 'driver timeout', () => {
-                        if (this.driverSockets[sessId]) return;
+                // Give the driver time to reconnect before opening it up
+                setTimeout(() => this.guarded(sessId, 'driver timeout', () => {
+                    if (this.driverSockets[sessId]) return;
 
-                        this.db.prepare('UPDATE sessions SET driver_token = NULL WHERE sess_id = ?').run(sessId);
-                        if (this.riders[sessId] && this.riders[sessId].length > 0) {
-                            this.riders[sessId].forEach(function(s) {
-                                const rider_ip = s.handshake.headers['x-forwarded-for'] || s.handshake.address;
-                                logger('[%s] Send driverLost to rider at %s', sessId, rider_ip);
-                                s.emit('driverLost');
-                            });
+                    this.db.prepare('UPDATE sessions SET driver_token = NULL WHERE sess_id = ?').run(sessId);
+                    if (this.riders[sessId] && this.riders[sessId].length > 0) {
+                        this.riders[sessId].forEach(function(s) {
+                            const rider_ip = s.handshake.headers['x-forwarded-for'] || s.handshake.address;
+                            logger('[%s] Send driverLost to rider at %s', sessId, rider_ip);
+                            s.emit('driverLost');
+                        });
 
-                            if (this.config.memoryMonitor) logger("[%s] memoryMonitor: onDisconnect-driver-lost %o", sessId, process.memoryUsage());
+                        if (this.config.memoryMonitor) logger("[%s] memoryMonitor: onDisconnect-driver-lost %o", sessId, process.memoryUsage());
 
-                        } else {
-                            logger('[%s] Driver left, no riders present, ending session', sessId);
-                            this.cleanupSessionData(sessId);
-                        }
-                    }), 5000);
-                }
+                    } else {
+                        logger('[%s] Driver left, no riders present, ending session', sessId);
+                        this.cleanupSessionData(sessId);
+                    }
+                }), 5000);
             }
         }
     }

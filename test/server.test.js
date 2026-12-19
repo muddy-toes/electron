@@ -67,3 +67,15 @@ test('an error thrown while handling an event is logged, not passed to socket.io
     assert.doesNotThrow(() => driver.receive('left', { sessId: 'abcdefghij', driverToken: token, volume: 50 }));
     assert.ok(console.log.mock.calls.some((call) => String(call.arguments.at(-1)).includes('disk full')));
 });
+
+test('a socket that rides one session and drives another is let go as driver when it disconnects', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const server = startServer(t);
+    drive(server, 'ridden0001');
+    const socket = server.connect();
+    socket.receive('registerRider', { sessId: 'ridden0001' });
+    socket.receive('registerDriver', { sessId: 'driven0001' });
+    assert.equal(server.state.getDriverSocket('driven0001'), socket);
+    socket.disconnect();
+    assert.equal(server.state.getDriverSocket('driven0001'), undefined);
+});
