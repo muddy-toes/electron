@@ -6,8 +6,10 @@ $(function () {
         return Math.max(b, Math.min(c, a));
     }
 
-    const PAUSE_RAMP_SECS = 5;
-    const RESUME_RAMP_SECS = 5;
+    // A pause fades from full volume to silence in this long; a resume fades back up at
+    // the same rate. Its rate, 100 / PAUSE_RAMP_SECS, has to be within the ramp rate's
+    // range, 0-10, or it is clamped to 10 on every page: 5 s here took 10 s.
+    const PAUSE_RAMP_SECS = 10;
 
     const path = window.location.pathname;
     const pathParts = path.split('/');
@@ -190,23 +192,32 @@ $(function () {
         if (window.script_player_interval === undefined) {
             $('#playPauseButton').attr('title', 'Pause');
             $('#rider-bottle-countdown-container').show();
-            resumeScriptVolume();
+            // The script's steps wait for the fade back up: applied before it ends, the
+            // step's volume cut it short with a jump
+            const rampSecs = resumeScriptVolume();
             if (ramp_up) applysteps = false;
-            setTimeout(function() { applysteps = true }, RESUME_RAMP_SECS * 1000);
+            // (and a tick of the 100 ms ramp more, so the fade has surely ended)
+            setTimeout(function() { applysteps = true }, rampSecs * 1000 + 200);
             window.script_player_interval = setInterval(script_increment_and_run, scriptInterval);
         }
     }
 
+    // Fades each channel from where it is to its step's volume, and returns how many
+    // seconds the longer fade takes.
     function resumeScriptVolume() {
+        const rate = 100 / PAUSE_RAMP_SECS;
+        let secs = 0;
         ['left', 'right'].forEach(function(ch) {
             let message = { ...script[ch][channel_pos[ch]]['message'] };
             const current_vol = $(`#${ch}-channel-column input[name=volume]`).val();
             if (message['volume'] == current_vol) return;
+            secs = Math.max(secs, Math.abs(parseFloat(message['volume']) - parseFloat(current_vol)) / rate || 0);
             message['rampTarget'] = message['volume'];
-            message['rampRate'] = 100 / PAUSE_RAMP_SECS;
+            message['rampRate'] = rate;
             message['volume'] = current_vol;
             applyStep(ch, message);
         });
+        return secs;
     }
 
     function stopScriptPlaying(ramp_down=true) {
@@ -216,10 +227,17 @@ $(function () {
             $('#playPauseButton').attr('title', 'Play');
             $('#rider-bottle-countdown-container').hide();
 
+            // Fades out the channels that are playing. Applying a stopped one would start
+            // it, at its old volume, to fade it out from there.
             if (ramp_down) {
-                $("input[name=ramp-target]").val(0);
-                $("input[name=ramp-rate]").val(100 / PAUSE_RAMP_SECS);
-                $(".apply-btn").click();
+                ['left', 'right'].forEach(function (ch) {
+                    const osc = ch == 'left' ? leftOsc : rightOsc;
+                    if (!osc.started) return;
+                    const $channelCol = $(`#${ch}-channel-column`);
+                    $channelCol.find('input[name=ramp-target]').val(0);
+                    $channelCol.find('input[name=ramp-rate]').val(100 / PAUSE_RAMP_SECS);
+                    $channelCol.find('.apply-btn').click();
+                });
             }
         }
     }
