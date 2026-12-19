@@ -9,15 +9,21 @@ const ElectronState = require('../electronState.js');
 const socketHandler = require('../socketHandler.js');
 const { FakeSocket } = require('./fake-socket.js');
 
-// A server with its own database in a fresh temp directory, closed when the test ends.
-function startServer(t, config = {}) {
+// A database path in a fresh temp directory, removed when the test ends.
+function tempDbPath(t) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'electron-test-'));
-    const state = new ElectronState({ dbPath: path.join(dir, 'state.sqlite3'), ...config });
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    return path.join(dir, 'state.sqlite3');
+}
+
+// A server with its own database, closed when the test ends. Pass a dbPath to start
+// it on the database of an earlier one, as after a restart.
+function startServer(t, config = {}) {
+    const state = new ElectronState({ dbPath: tempDbPath(t), ...config });
     const connect = socketHandler(state);
     let sockets = 0;
     t.after(() => {
-        state.close();
-        fs.rmSync(dir, { recursive: true, force: true });
+        if (state.db.open) state.close();
     });
     return {
         state,
@@ -155,4 +161,29 @@ test('a driver who drops twice in a row gets the full grace after the second dro
     t.mock.timers.tick(4000);
     assert.equal(server.state.sessionActive('flaky00001'), true);
     assert.ok(server.state.validateDriverToken('flaky00001', token));
+});
+
+test('after a restart, a returning driver keeps the session and the rest are ended or opened up', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const dbPath = tempDbPath(t);
+    const before = startServer(t, { dbPath });
+    const { token } = drive(before, 'returning1');
+    drive(before, 'riddenonly');
+    ride(before, 'riddenonly');
+    drive(before, 'deserted01');
+    before.state.close();
+
+    const after = startServer(t, { dbPath });
+    const driver = after.connect();
+    driver.receive('registerDriver', { sessId: 'returning1', driverToken: token });
+    assert.deepEqual(driver.sentNamed('driverToken'), [token]);
+    const [rider] = ride(after, 'riddenonly');
+
+    t.mock.timers.tick(59999);
+    assert.equal(after.state.sessionActive('deserted01'), true);
+    t.mock.timers.tick(1);
+    assert.equal(after.state.sessionActive('deserted01'), false);
+    assert.equal(after.state.sessionActive('returning1'), true);
+    assert.equal(rider.sentNamed('driverLost').length, 1);
+    assert.ok(!after.state.driverTokenExists('riddenonly'));
 });

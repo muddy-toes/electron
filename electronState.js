@@ -13,6 +13,10 @@ const channels = ['left', 'right', 'pain-left', 'pain-right', 'bottle'];
 // network drop, before riders are told the driver is gone and anyone can take over.
 const DRIVER_GRACE_MS = 5000;
 
+// The same, for the sessions found in the database at startup: their drivers and riders
+// reconnect on their own after a restart, which can take a while if it was a slow deploy.
+const STARTUP_GRACE_MS = 60000;
+
 class ElectronState {
     constructor(config={}) {
         this.config = config;
@@ -39,7 +43,19 @@ class ElectronState {
         if (this.config.verbose) logger('[] verbose logging enabled');
         if (this.config.memoryMonitor) logger('[] memoryMonitor logging enabled');
         
+        this.awaitReturningDrivers();
         this.logActiveSessionCount();
+    }
+
+    // Sessions in the database are from before a restart, and none of their sockets is
+    // connected any more. Each gets the grace of a dropped driver: one whose driver
+    // returns carries on, the rest are opened to a new driver or, with no riders, ended.
+    // Without this a session left by a crash stayed listed, and kept its driver's token,
+    // until something else happened to sweep it.
+    awaitReturningDrivers() {
+        for (const { sess_id } of this.db.prepare('SELECT sess_id FROM sessions').all()) {
+            this.startDriverGrace(sess_id, STARTUP_GRACE_MS);
+        }
     }
 
     initDatabase() {
@@ -602,7 +618,7 @@ class ElectronState {
         clearTimeout(this.driverGrace[sessId]);
         this.driverGrace[sessId] = setTimeout(() => this.guarded(sessId, 'driver timeout', () => {
             delete this.driverGrace[sessId];
-            if (this.driverSockets[sessId]) return;
+            if (this.driverSockets[sessId] || this.automatedDrivers[sessId]) return;
 
             this.db.prepare('UPDATE sessions SET driver_token = NULL WHERE sess_id = ?').run(sessId);
             if (this.riders[sessId] && this.riders[sessId].length > 0) {
