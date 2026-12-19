@@ -957,9 +957,16 @@ $(function () {
     } else {
         // ---DRIVER---
         $('#status-message').html('<p>Attempting to register as driver of Session ID ' + sessId + '.</p>');
-        if (window.console) console.log('Attempting to register as driver.  stored sessid %s  current sessid %s', localStorage.sessId, sessId);
-        if (localStorage.sessId != sessId ) delete localStorage.storedToken;
-        socket.emit('registerDriver', { sessId: sessId, driverToken: localStorage.storedToken });
+        // Each session's driver token is kept under its own key, for a driver who reloads
+        // the page to get the session back. There was one slot for all sessions, so a
+        // second driver tab overwrote the first's: opening it lost the first's token.
+        // A token in the old slot for this session is carried over.
+        const tokenKey = 'driverToken:' + sessId;
+        if (localStorage.sessId === sessId && localStorage.storedToken && !localStorage.getItem(tokenKey)) {
+            localStorage.setItem(tokenKey, localStorage.storedToken);
+        }
+        if (window.console) console.log('Attempting to register as driver of %s, with a stored token: %s', sessId, !!localStorage.getItem(tokenKey));
+        socket.emit('registerDriver', { sessId: sessId, driverToken: localStorage.getItem(tokenKey) || undefined });
 
         // The server sends a driverToken on every registration, the first and each one after
         // a reconnect. The listeners and the timer below are set up on the first only:
@@ -968,8 +975,7 @@ $(function () {
 
         socket.on('driverToken', function (msg) {
             driverToken = msg;
-            localStorage.sessId = sessId;
-            localStorage.storedToken = driverToken;
+            localStorage.setItem(tokenKey, driverToken);
             const link = ('' + window.location).replace('/drive/', '/play/');
             const line1 = 'Registered successfully on the network! Driving session with Session ID ' + sessId + '.';
             const line2 = 'Send the following link to the people you want to drive:<br>' + '<strong>' + link + '</strong>';
@@ -1045,18 +1051,17 @@ $(function () {
 
             $('#rider-bottle-countdown-container').hide();
 
-            socket.on('disconnect', function () {
-                if (window.console) console.log('Disconnected, reconnecting...');
-                socket.emit('registerDriver', { sessId: localStorage.sessId, driverToken: localStorage.storedToken });
+            socket.on('disconnect', function (reason) {
+                if (window.console) console.log('Disconnected (%s), reconnecting...', reason);
             });
-            socket.on('reconnect_attempt', function (attemptNumber) {
-                if (window.console) console.log("Attempting reconnect (%d)", attemptNumber);
-            });
-            socket.on('reconnect', function () {
-                socket.emit('registerDriver', { sessId: localStorage.sessId, driverToken: localStorage.storedToken });
-            });
-            socket.on('reconnect_failed', function () {
-                if (window.console) console.log('Reconnect failed');
+
+            // socket.io 4 fires connect on every reconnect. Register again as the driver of
+            // this tab's session with this tab's token. It used the session and token in
+            // localStorage, which are whichever driver tab registered last: a blip in one
+            // tab took over another tab's session, and its own changes went nowhere.
+            socket.on('connect', function () {
+                if (window.console) console.log('Reconnected, registering again as driver');
+                socket.emit('registerDriver', { sessId: sessId, driverToken: driverToken });
             });
 
             // This is the driver updateFlags, there is another for riders
