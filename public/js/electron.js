@@ -50,13 +50,25 @@ $(document).ready(function () {
             // send event to communication module can capture it
             $(window).trigger('applied-' + channelName);
         });
+    }
 
-        $('body').on('keyup', function(e) {
-            if (e.keyCode === 27)
-                $channelCol.find(' .stop-btn').click();
-            else if (e.keyCode === 13)
-                $channelCol.find(' .apply-btn').click();
-        });
+    // Escape stops both channels, wherever focus is. Enter applies both, from the channel
+    // controls or with nothing focused: in the session settings, a dialog or a device
+    // panel, and on any button, Enter is that element's own, and it used to send both
+    // channels, as the form stood, to every rider.
+    $('body').on('keyup', function (e) {
+        if (e.key === 'Escape') {
+            $('.channel-column .stop-btn').click();
+        } else if (e.key === 'Enter' && enterApplies(e.target)) {
+            $('.channel-column .apply-btn').click();
+        }
+    });
+
+    function enterApplies(target) {
+        const $target = $(target);
+        if ($target.closest('.ui-dialog').length > 0) return false;
+        if ($target.is('button, a, select, textarea, [role=button], [role=combobox]')) return false;
+        return !$target.is('input') || $target.closest('.channel-column').length > 0;
     }
 
     function applyChanges(channelName, osc, ampModulator, freqModulator, ampModulator2) {
