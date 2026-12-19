@@ -750,7 +750,29 @@ $(function () {
             authorizedPlaying = true;
             socket.emit('requestLast', { sessId: sessId });
             $('#initialize-audio').hide();
+            $('#rider-stop').show();
             $('#status-message').html('<p>Have a good ride!</p>');
+            return false;
+        });
+
+        // A rider's own stop, by button or Escape: both channels fall silent, and so does
+        // any device following them, and the driver's changes are ignored until the rider
+        // starts again, from wherever the driver is then. Riders have no channel STOP
+        // buttons, since those send to the whole session, so Escape stopped only devices.
+        function stopRiding() {
+            if (!authorizedPlaying) return;
+            authorizedPlaying = false;
+            stopChannel('left');
+            stopChannel('right');
+            $('#rider-stop').hide();
+            $('#initialize-audio a').text('Audio stopped. Click here to ride again');
+            $('#initialize-audio').show();
+            $('#status-message').html('<p>You stopped the audio. The driver\'s changes are ignored until you start again.</p>');
+        }
+
+        $('#rider-stop button').on('click', stopRiding);
+        document.addEventListener('keyup', function (e) {
+            if (e.key === 'Escape') stopRiding();
         });
 
         $('#ride-info').show();
