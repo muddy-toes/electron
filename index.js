@@ -67,7 +67,11 @@ const server = http.createServer(app);
 // Configure Socket.IO with CORS based on config
 // Every client event is a few hundred bytes; socket.io's default limit is 1 MB, which
 // a client could send over and over to be stored and relayed.
-const socketIoOptions = { maxHttpBufferSize: 16 * 1024 };
+// A connection that goes silent, with no word from the network that it went, is noticed
+// only when a ping goes unanswered: within pingInterval + pingTimeout, which is when a
+// rider's page counts the link as lost and starts its 10 s to stopping. socket.io's
+// defaults, 25 s + 20 s, kept a rider playing for nearly a minute.
+const socketIoOptions = { maxHttpBufferSize: 16 * 1024, pingInterval: 10000, pingTimeout: 10000 };
 const securityConfig = config.security || {};
 if (securityConfig.allowedOrigins) {
     if (securityConfig.allowedOrigins === '*') {

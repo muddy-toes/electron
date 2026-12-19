@@ -719,21 +719,50 @@ $(function () {
             return;
         }
 
-        socket.on('disconnect', function () {
-            if (window.console) console.log('Disconnected, reconnecting...');
-            socket.emit('registerRider', { sessId: sessId });
-            $(window).trigger('traffic-light');
+        // How long a rider plays on without the server, through a network blip, before
+        // both channels are stopped: the driver can no longer change or stop them.
+        const LINK_LOST_STOP_MS = 10000;
+        let linkLostTimer = null;
+        let stoppedForLostLink = false;
+        let connectedBefore = false;
+        let currentEmoji = null;
+
+        socket.on('disconnect', function (reason) {
+            if (window.console) console.log('Disconnected (%s), reconnecting...', reason);
+            clearTimeout(linkLostTimer);
+            // The idle timeout disconnects on purpose, and nothing reconnects until the
+            // rider returns: stop at once
+            const wait = reason === 'io client disconnect' ? 0 : LINK_LOST_STOP_MS;
+            linkLostTimer = setTimeout(stopForLostLink, wait);
         });
-        socket.on('reconnect_attempt', function (attemptNumber) {
-            if (window.console) console.log("Attempting reconnect (%d)", attemptNumber);
-        });
-        socket.on('reconnect', function () {
-            if (window.console) console.log('Reconnected, re-registering with session... ');
-            socket.emit('registerRider', { sessId: sessId });
-            $(window).trigger('traffic-light');
-        });
-        socket.on('reconnect_failed', function () {
-            if (window.console) console.log('Reconnect failed');
+
+        function stopForLostLink() {
+            linkLostTimer = null;
+            if (!authorizedPlaying) return;
+            stopChannel('left');
+            stopChannel('right');
+            stoppedForLostLink = true;
+            $('#status-message').html('<p>Lost the connection to the session, so the audio is stopped. It follows the driver again once reconnected.</p>');
+        }
+
+        // socket.io 4 fires connect on every reconnect; it has no reconnect event on the
+        // socket. Join again, and catch up with the driver: a change or a STOP sent while
+        // this page was offline never reached it.
+        socket.on('connect', function () {
+            clearTimeout(linkLostTimer);
+            linkLostTimer = null;
+            if (connectedBefore) {
+                if (window.console) console.log('Reconnected, re-registering with session...');
+                socket.emit('registerRider', { sessId: sessId });
+                if (authorizedPlaying) socket.emit('requestLast', { sessId: sessId });
+                $(window).trigger('traffic-light');
+                if (currentEmoji) socket.emit('emojiResponse', { sessId: sessId, emoji: currentEmoji });
+                if (stoppedForLostLink && authorizedPlaying) {
+                    $('#status-message').html('<p>Reconnected: following the driver again.</p>');
+                }
+            }
+            stoppedForLostLink = false;
+            connectedBefore = true;
         });
 
         // let the server know we want to join this session and display an error
@@ -795,6 +824,7 @@ $(function () {
 
         // emoji response system
         $(window).on('emoji-response', function (e, emoji) {
+            currentEmoji = emoji || null;
             socket.emit('emojiResponse', { sessId: sessId, emoji: emoji });
         });
 
