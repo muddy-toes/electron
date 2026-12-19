@@ -9,6 +9,10 @@ const { logger, validSessId } = require('./utils.js');
 
 const channels = ['left', 'right', 'pain-left', 'pain-right', 'bottle'];
 
+// How long a driver who disconnects keeps the session, to reload the page or ride out a
+// network drop, before riders are told the driver is gone and anyone can take over.
+const DRIVER_GRACE_MS = 5000;
+
 class ElectronState {
     constructor(config={}) {
         this.config = config;
@@ -29,6 +33,7 @@ class ElectronState {
         this.automatedDrivers = Object.create(null);  // stores automated drivers by their session ids
         this.trafficLights = Object.create(null);     // dictionary binding sockets to red / yellow / green traffic lights
         this.emojiResponses = Object.create(null);    // dictionary binding sockets to emoji responses
+        this.driverGrace = Object.create(null);       // timers of sessions whose driver may still reconnect
         
         logger('[] startup');
         if (this.config.verbose) logger('[] verbose logging enabled');
@@ -144,6 +149,33 @@ class ElectronState {
           return;
         }
 
+        this.endSession(sessId);
+        this.sweepStaleSessions();
+
+        this.logActiveSessionCount();
+        if (this.config.memoryMonitor) logger("[%s] memoryMonitor: cleanupSessionData %o", sessId, process.memoryUsage());
+    }
+
+    // A session nobody is in: no driver, none who may still reconnect, no automated
+    // driver and no riders.
+    isStale(sessId) {
+        return ! this.driverSockets[sessId] && ! this.driverGrace[sessId] && ! this.automatedDrivers[sessId] &&
+            ! this.riders[sessId]?.length;
+    }
+
+    // Ends every stale session: those left behind when, say, their riders' sockets
+    // went away without the last one ending the session.
+    sweepStaleSessions() {
+        logger("[] Stale session cleanup...");
+        const stale = this.db.prepare('SELECT sess_id from sessions').all()
+            .map((session) => session.sess_id)
+            .filter((sessId) => this.isStale(sessId));
+        for (const sessId of stale) {
+            this.endSession(sessId);
+        }
+    }
+
+    endSession(sessId) {
         // Save session script file if enabled
         if (this.config.savedSessionsPath && ! this.automatedDrivers[sessId]) {
             try {
@@ -199,21 +231,10 @@ class ElectronState {
             }
         }
         delete this.riders[sessId];
-        
+        clearTimeout(this.driverGrace[sessId]);
+        delete this.driverGrace[sessId];
+
         logger("[%s] End session", sessId);
-
-        logger("[] Stale session cleanup...");
-        const sessions = this.db.prepare('SELECT sess_id from sessions').all();
-        for (const session of sessions) {
-          if (session.sess_id === sessId) continue;
-          if (!this.driverSockets[session.sess_id] && !this.automatedDrivers[session.sess_id] && 
-                 (!this.riders[session.sess_id] || (Array.isArray(this.riders[session.sess_id]) && !this.riders[session.sess_id].length))) {
-              this.cleanupSessionData(session.sess_id);
-          }
-        }
-
-        this.logActiveSessionCount();
-        if (this.config.memoryMonitor) logger("[%s] memoryMonitor: cleanupSessionData %o", sessId, process.memoryUsage());
     }
 
     logActiveSessionCount() {
@@ -274,6 +295,8 @@ class ElectronState {
 
     setDriverSocket(sessId, socket) {
         this.driverSockets[sessId] = socket;
+        clearTimeout(this.driverGrace[sessId]);
+        delete this.driverGrace[sessId];
     }
 
     addDriverToken(sessId, token, socket) {
@@ -550,7 +573,8 @@ class ElectronState {
                 const ridersLeft = this.riders[sessId].length;
                 logger('[%s] Rider left from %s (session riders: %d)', sessId, remote_ip, ridersLeft);
 
-                if (ridersLeft == 0 && ! this.driverSockets[sessId] && ! this.automatedDrivers[sessId]) {
+                // A driver who may still reconnect keeps the session: their timeout ends it
+                if (ridersLeft == 0 && this.isStale(sessId)) {
                     logger('[%s] Last rider left, no driver present, ending session', sessId);
                     this.cleanupSessionData(sessId);
                 }
@@ -567,26 +591,34 @@ class ElectronState {
                 delete this.driverSockets[sessId];
 
                 // Give the driver time to reconnect before opening it up
-                setTimeout(() => this.guarded(sessId, 'driver timeout', () => {
-                    if (this.driverSockets[sessId]) return;
-
-                    this.db.prepare('UPDATE sessions SET driver_token = NULL WHERE sess_id = ?').run(sessId);
-                    if (this.riders[sessId] && this.riders[sessId].length > 0) {
-                        this.riders[sessId].forEach(function(s) {
-                            const rider_ip = s.handshake.headers['x-forwarded-for'] || s.handshake.address;
-                            logger('[%s] Send driverLost to rider at %s', sessId, rider_ip);
-                            s.emit('driverLost');
-                        });
-
-                        if (this.config.memoryMonitor) logger("[%s] memoryMonitor: onDisconnect-driver-lost %o", sessId, process.memoryUsage());
-
-                    } else {
-                        logger('[%s] Driver left, no riders present, ending session', sessId);
-                        this.cleanupSessionData(sessId);
-                    }
-                }), 5000);
+                this.startDriverGrace(sessId, DRIVER_GRACE_MS);
             }
         }
+    }
+
+    // Holds the session for a driver who has gone, for ms: if they have not come back by
+    // then, riders are told and anyone may take over; with no riders the session ends.
+    startDriverGrace(sessId, ms) {
+        clearTimeout(this.driverGrace[sessId]);
+        this.driverGrace[sessId] = setTimeout(() => this.guarded(sessId, 'driver timeout', () => {
+            delete this.driverGrace[sessId];
+            if (this.driverSockets[sessId]) return;
+
+            this.db.prepare('UPDATE sessions SET driver_token = NULL WHERE sess_id = ?').run(sessId);
+            if (this.riders[sessId] && this.riders[sessId].length > 0) {
+                this.riders[sessId].forEach(function(s) {
+                    const rider_ip = s.handshake.headers['x-forwarded-for'] || s.handshake.address;
+                    logger('[%s] Send driverLost to rider at %s', sessId, rider_ip);
+                    s.emit('driverLost');
+                });
+
+                if (this.config.memoryMonitor) logger("[%s] memoryMonitor: onDisconnect-driver-lost %o", sessId, process.memoryUsage());
+
+            } else {
+                logger('[%s] Driver left, no riders present, ending session', sessId);
+                this.cleanupSessionData(sessId);
+            }
+        }), ms);
     }
 
     // Runs fn, logging what it throws: an error thrown in a timer ends the process, and

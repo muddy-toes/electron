@@ -79,3 +79,80 @@ test('a socket that rides one session and drives another is let go as driver whe
     socket.disconnect();
     assert.equal(server.state.getDriverSocket('driven0001'), undefined);
 });
+
+// The rider sockets of sessId, joined after its driver.
+function ride(server, sessId, count = 1) {
+    return Array.from({ length: count }, () => {
+        const rider = server.connect();
+        rider.receive('registerRider', { sessId });
+        return rider;
+    });
+}
+
+test('a driver who reconnects within the grace keeps the session, even if another session ends meanwhile', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const server = startServer(t);
+    const { driver, token } = drive(server, 'reloading1');
+    drive(server, 'endingsoon').driver.disconnect();
+    t.mock.timers.tick(4000);
+    driver.disconnect();
+    t.mock.timers.tick(1000);
+    assert.equal(server.state.sessionActive('endingsoon'), false);
+
+    const again = server.connect();
+    again.receive('registerDriver', { sessId: 'reloading1', driverToken: token });
+    assert.deepEqual(again.sentNamed('driverToken'), [token]);
+});
+
+test('a session whose last rider leaves while its driver may reconnect is kept for the driver', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const server = startServer(t);
+    const { driver, token } = drive(server, 'reloading1');
+    const [rider] = ride(server, 'reloading1');
+    driver.disconnect();
+    rider.disconnect();
+    assert.equal(server.state.sessionActive('reloading1'), true);
+
+    const again = server.connect();
+    again.receive('registerDriver', { sessId: 'reloading1', driverToken: token });
+    assert.deepEqual(again.sentNamed('driverToken'), [token]);
+});
+
+test('a driver gone past the grace: riders are told, and the session is open to a new driver', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const server = startServer(t);
+    const { driver, token } = drive(server, 'abandoned1');
+    const [rider] = ride(server, 'abandoned1');
+    driver.disconnect();
+    t.mock.timers.tick(5000);
+    assert.equal(rider.sentNamed('driverLost').length, 1);
+
+    const stranger = server.connect();
+    stranger.receive('registerDriver', { sessId: 'abandoned1', driverToken: 'guess' });
+    const [newToken] = stranger.sentNamed('driverToken');
+    assert.ok(newToken && newToken !== token);
+});
+
+test('a driver gone past the grace with no riders ends the session', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const server = startServer(t);
+    drive(server, 'abandoned1').driver.disconnect();
+    t.mock.timers.tick(4999);
+    assert.equal(server.state.sessionActive('abandoned1'), true);
+    t.mock.timers.tick(1);
+    assert.equal(server.state.sessionActive('abandoned1'), false);
+});
+
+test('a driver who drops twice in a row gets the full grace after the second drop', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const server = startServer(t);
+    const { driver, token } = drive(server, 'flaky00001');
+    driver.disconnect();
+    t.mock.timers.tick(4000);
+    const again = server.connect();
+    again.receive('registerDriver', { sessId: 'flaky00001', driverToken: token });
+    again.disconnect();
+    t.mock.timers.tick(4000);
+    assert.equal(server.state.sessionActive('flaky00001'), true);
+    assert.ok(server.state.validateDriverToken('flaky00001', token));
+});
