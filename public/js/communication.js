@@ -24,6 +24,30 @@ $(function () {
     });
     const channels = ['left', 'right', 'pain-left', 'pain-right', 'bottle'];
     const scriptInterval = 250; // ms
+
+    // Sends a driver's event to riders, or nothing while offline. socket.io queues what is
+    // emitted while offline and sends it all on reconnect: shocks or a bottle prompt
+    // clicked during an outage reached every rider minutes later, at once. Not volatile:
+    // socket.io drops a volatile event whenever another went out in the same tick, as a
+    // script step's channel update and shock do, even while connected.
+    // A channel update not sent is not lost: the driver's settings as they are then are
+    // sent once reconnected. A shock or bottle prompt is, and the driver is told.
+    function emitNow(event, data, notSent = 'that was not sent to riders') {
+        if (socket.connected) {
+            socket.emit(event, data);
+            return;
+        }
+        $('#status-message .not-sent').remove();
+        $('#status-message').append('<p class="not-sent"><b>Not connected to the server: ' + notSent + '.</b></p>');
+    }
+    // Whether each channel is playing as the session has it: started by Apply or a
+    // channel update, stopped by STOP or one. Not the oscillator's own state: a pain
+    // sequence plays on a stopped channel's oscillator, and the channel stays stopped.
+    const channelPlaying = { left: false, right: false };
+    $(window).on('applied-left applied-right stopped-left stopped-right', function (e) {
+        const [kind, channel] = e.type.split('-');
+        channelPlaying[channel] = kind === 'applied';
+    });
     const spinnersteps = ['\\', '|', '/', '&mdash;']
 
     let driverToken = '';
@@ -319,10 +343,10 @@ $(function () {
             executePain(chmatch[1], step);
             step['sessId'] = sessId;
             step['driverToken'] = driverToken;
-            socket.emit(channel, step);
+            emitNow(channel, step);
         } else if (channel == 'bottle' && step['bottleDuration']) {
           const secs = parseInt(step['bottleDuration']) || 0;
-          socket.emit('triggerBottle', { sessId: sessId, driverToken: driverToken, bottleDuration: secs });
+          emitNow('triggerBottle', { sessId: sessId, driverToken: driverToken, bottleDuration: secs });
           bottleCountdown(secs);
         } else {
             // These fields may not be in all json files.  If they're not there, set them to their inactive defaults:
@@ -427,7 +451,7 @@ $(function () {
 
         autoBottleTimerId = setTimeout(function() {
             const secs = parseInt($('#bottle-duration').val()) || 5;
-            socket.emit('triggerBottle', { sessId: sessId, driverToken: driverToken, bottleDuration: secs });
+            emitNow('triggerBottle', { sessId: sessId, driverToken: driverToken, bottleDuration: secs });
             bottleCountdown(secs);
             highlightDriveInfo(secs);
 
@@ -722,6 +746,7 @@ $(function () {
             const ton_current = parseFloat($channelCol.find('input[name="ton"]').val());
             $channelCol.find('input[name="toff"]').val(clamp(msg.tOff, 0, 60));
             $channelCol.find('input[name="tatt"]').val(clamp(msg.tAtt, 0, ton_current));
+            channelPlaying[channel] = !!msg.active;
             if (msg.active) {
                 applyChanges(channel);
             } else {
@@ -984,9 +1009,17 @@ $(function () {
             // initialize box that displays how many riders are connected
             $('#drive-info').show();
             socket.emit('getRiderCount', { sessId: sessId, driverToken: driverToken });
-            socket.emit('requestLast', { sessId: sessId });
 
-            if (driverSetUp) return;
+            // Registered again after a reconnect: what this page shows is the driver's
+            // latest, changes made while offline included, so riders are sent that. On the
+            // first registration the page takes the session's last settings instead, for a
+            // driver who reloaded it.
+            if (driverSetUp) {
+                $(window).trigger('resend-left');
+                $(window).trigger('resend-right');
+                return;
+            }
+            socket.emit('requestLast', { sessId: sessId });
             driverSetUp = true;
 
             $('#public-session').on('change', function(e) {
@@ -1030,7 +1063,7 @@ $(function () {
 
             $('#trigger-bottle-prompt').on('click', function() {
               const secs = parseInt($('#bottle-duration').val()) || 0;
-              socket.emit('triggerBottle', { sessId: sessId, driverToken: driverToken, bottleDuration: secs });
+              emitNow('triggerBottle', { sessId: sessId, driverToken: driverToken, bottleDuration: secs });
               bottleCountdown(secs);
               highlightDriveInfo(secs);
               // Reset auto-bottle timer so we don't get back-to-back bottles
@@ -1059,9 +1092,11 @@ $(function () {
             // this tab's session with this tab's token. It used the session and token in
             // localStorage, which are whichever driver tab registered last: a blip in one
             // tab took over another tab's session, and its own changes went nowhere.
+            // resume: the server sends this page none of the session's last settings, which
+            // would undo what the driver changed while offline.
             socket.on('connect', function () {
                 if (window.console) console.log('Reconnected, registering again as driver');
-                socket.emit('registerDriver', { sessId: sessId, driverToken: driverToken });
+                socket.emit('registerDriver', { sessId: sessId, driverToken: driverToken, resume: true });
             });
 
             // This is the driver updateFlags, there is another for riders
@@ -1081,7 +1116,8 @@ $(function () {
 
             // update the rider count every 5 seconds
             setInterval(function () {
-                socket.emit('getRiderCount', { sessId: sessId, driverToken: driverToken });
+                // Not queued while offline, where these piled up and went out at once
+                if (socket.connected) socket.emit('getRiderCount', { sessId: sessId, driverToken: driverToken });
             }, 5000);
 
             socket.on('riderCount', function (msg) {
@@ -1197,23 +1233,32 @@ $(function () {
 
             // register event listeners for applying changes, stopping a channel and using
             // the pain tool (total 6 events, 3 per channel)
+            const channelNotSent = 'riders get these settings once it is back';
             $(window).on('applied-' + channel, function () {
                 const data = getDataToSend();
                 data.active = true;
-                socket.emit(channel, data);
+                emitNow(channel, data, channelNotSent);
                 return false;
             });
 
             $(window).on('stopped-' + channel, function () {
                 const data = getDataToSend();
                 data.active = false;
-                socket.emit(channel, data);
+                emitNow(channel, data, channelNotSent);
+                return false;
+            });
+
+            // The channel as this page plays it, after a reconnect
+            $(window).on('resend-' + channel, function () {
+                const data = getDataToSend();
+                data.active = channelPlaying[channel];
+                emitNow(channel, data, channelNotSent);
                 return false;
             });
 
             $(window).on('pain-' + channel, function () {
                 const data = getPainDataToSend();
-                socket.emit('pain-' + channel, data);
+                emitNow('pain-' + channel, data);
                 return false;
             });
         });

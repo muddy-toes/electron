@@ -234,6 +234,25 @@ test('an automated session ended by a restart is not saved as a recording', (t) 
     assert.deepEqual(fs.existsSync(saved) ? fs.readdirSync(saved) : [], []);
 });
 
+test('a driver page resuming after a dropped connection is not sent the session\'s last settings', (t) => {
+    const server = startServer(t);
+    const { driver, token } = drive(server, 'resuming01');
+    driver.receive('left', { sessId: 'resuming01', driverToken: token, active: true, volume: 50 });
+    driver.disconnect();
+
+    const resumed = server.connect();
+    resumed.receive('registerDriver', { sessId: 'resuming01', driverToken: token, resume: true });
+    assert.deepEqual(resumed.sentNamed('driverToken'), [token]);
+    assert.deepEqual(resumed.sentNamed('left'), []);
+    assert.equal(resumed.sentNamed('updateFlags').length, 1);
+
+    // A reloaded page has no settings of its own, and gets the last ones
+    resumed.disconnect();
+    const reloaded = server.connect();
+    reloaded.receive('registerDriver', { sessId: 'resuming01', driverToken: token });
+    assert.equal(reloaded.sentNamed('left').length, 1);
+});
+
 test('a channel update reaches riders with the fields the player reads, and no others', (t) => {
     const server = startServer(t);
     const { driver, token } = drive(server, 'channels01');

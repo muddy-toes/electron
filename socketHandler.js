@@ -135,9 +135,11 @@ module.exports = function (electronState) {
             });
         }
 
-        function sendLast(sessId, socket) {
-            const lastLeft = electronState.getLastMessage(sessId, 'left');
-            const lastRight = electronState.getLastMessage(sessId, 'right');
+        // A session's state for socket: the last left and right settings, unless
+        // withChannels is false, then its flags and whether it has a driver.
+        function sendLast(sessId, socket, withChannels = true) {
+            const lastLeft = withChannels ? electronState.getLastMessage(sessId, 'left') : null;
+            const lastRight = withChannels ? electronState.getLastMessage(sessId, 'right') : null;
 
             if (lastLeft !== undefined && lastLeft !== null) {
                 socket.emit('left', lastLeft.message);
@@ -225,7 +227,8 @@ module.exports = function (electronState) {
                 electronState.setDriverSocket(msg.sessId, socket);
                 socket.emit('driverToken', msg.driverToken);
                 logger('[%s] User RECONNECTED as driver from %s (session riders: %d)', sessId, remote_ip(), electronState.getRiderSockets(msg.sessId).length);
-                sendLast(msg.sessId, socket);
+                // A page resuming after a dropped connection keeps its own settings
+                sendLast(msg.sessId, socket, msg.resume !== true);
                 electronState.getRiderSockets(msg.sessId).forEach(function (s) {
                     s.emit('driverReturned');
                 });
@@ -238,7 +241,7 @@ module.exports = function (electronState) {
                 const token = generateToken();
                 electronState.addDriverToken(sessId, token, socket);
                 socket.emit('driverToken', token);
-                sendLast(msg.sessId, socket);
+                sendLast(msg.sessId, socket, msg.resume !== true);
                 logger('[%s] User APPROVED as driver from %s (session riders: %d)', sessId, remote_ip(), electronState.getRiderSockets(msg.sessId).length);
                 electronState.getRiderSockets(msg.sessId).forEach(function (s) {
                     s.emit('driverGained');
