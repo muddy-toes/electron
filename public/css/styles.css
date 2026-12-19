@@ -27,6 +27,7 @@ body {
 #main-container,
 #status-message,
 #initialize-audio,
+#rider-stop,
 #ride-info,
 #drive-info {
     border: 0;
@@ -59,7 +60,8 @@ body {
 }
 
 /* The start of a ride: a button under the status line */
-#initialize-audio {
+#initialize-audio,
+#rider-stop {
     padding: 0;
     text-align: center;
 }
@@ -256,7 +258,8 @@ button.pain-btn {
     background: #111;
 }
 
-button.stop-btn {
+button.stop-btn,
+button.rider-stop-btn {
     background: #d00;
     border: 0;
     border-radius: 20px;
