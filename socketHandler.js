@@ -1,4 +1,5 @@
 const { logger, generateToken, validSessId } = require('./utils');
+const { cleanChannelMessage, cleanPainMessage, cleanBottleSeconds } = require('./messageLimits');
 
 module.exports = function (electronState) {
     return function (socket) {
@@ -277,14 +278,14 @@ module.exports = function (electronState) {
                 return;
             }
 
-            delete msg.driverToken;
-            if (electronState.getVerbose()) logger("[%s] left, %o", msg.sessId, JSON.stringify(msg));
+            const update = cleanChannelMessage(msg);
+            if (electronState.getVerbose()) logger("[%s] left, %o", msg.sessId, JSON.stringify(update));
 
             // store the current status of the left channel for the future
-            electronState.storeLastMessage(msg.sessId, 'left', msg);
+            electronState.storeLastMessage(msg.sessId, 'left', update);
             // send real time updates to all riders
             electronState.getRiderSockets(msg.sessId).forEach(function (s) {
-                s.emit('left', msg);
+                s.emit('left', update);
             });
         });
 
@@ -295,14 +296,14 @@ module.exports = function (electronState) {
                 return;
             }
 
-            delete msg.driverToken;
-            if (electronState.getVerbose()) logger("[%s] right, %o", msg.sessId, JSON.stringify(msg));
+            const update = cleanChannelMessage(msg);
+            if (electronState.getVerbose()) logger("[%s] right, %o", msg.sessId, JSON.stringify(update));
 
             // store the current status of the right channel for the future
-            electronState.storeLastMessage(msg.sessId, 'right', msg);
+            electronState.storeLastMessage(msg.sessId, 'right', update);
             // send real time updates to all riders
             electronState.getRiderSockets(msg.sessId).forEach(function (s) {
-                s.emit('right', msg);
+                s.emit('right', update);
             });
         });
 
@@ -313,11 +314,12 @@ module.exports = function (electronState) {
                 return;
             }
 
-            delete msg.driverToken;
-            if (electronState.getVerbose()) logger("[%s] pain-left, %o", msg.sessId, JSON.stringify(msg));
-            electronState.storeLastMessage(msg.sessId, 'pain-left', msg);
+            const pain = cleanPainMessage(msg);
+            if (electronState.getVerbose()) logger("[%s] pain-left, %o", msg.sessId, JSON.stringify(pain));
+            if (!pain) return;
+            electronState.storeLastMessage(msg.sessId, 'pain-left', pain);
             electronState.getRiderSockets(msg.sessId).forEach(function (s) {
-                s.emit('pain-left', msg);
+                s.emit('pain-left', pain);
             });
         });
 
@@ -328,11 +330,12 @@ module.exports = function (electronState) {
                 return;
             }
 
-            delete msg.driverToken;
-            if (electronState.getVerbose()) logger("[%s] pain-right, %o", msg.sessId, JSON.stringify(msg));
-            electronState.storeLastMessage(msg.sessId, 'pain-right', msg);
+            const pain = cleanPainMessage(msg);
+            if (electronState.getVerbose()) logger("[%s] pain-right, %o", msg.sessId, JSON.stringify(pain));
+            if (!pain) return;
+            electronState.storeLastMessage(msg.sessId, 'pain-right', pain);
             electronState.getRiderSockets(msg.sessId).forEach(function (s) {
-                s.emit('pain-right', msg);
+                s.emit('pain-right', pain);
             });
         });
 
@@ -342,11 +345,7 @@ module.exports = function (electronState) {
                 return;
             }
 
-            delete msg.driverToken;
-
-            let secs = msg.bottleDuration;
-            if ((typeof secs !== 'number' && typeof secs !== 'string') || !secs || isNaN(parseInt(secs)))
-              secs = '5';
+            const secs = cleanBottleSeconds(msg.bottleDuration);
 
             if (electronState.getVerbose()) logger("[%s] triggerBottle, raw_duration=%o, processed_duration=%o", msg.sessId, msg.bottleDuration, secs);
             electronState.storeLastMessage(msg.sessId, 'bottle', { bottleDuration: secs });

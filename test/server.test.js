@@ -187,3 +187,38 @@ test('after a restart, a returning driver keeps the session and the rest are end
     assert.equal(rider.sentNamed('driverLost').length, 1);
     assert.ok(!after.state.driverTokenExists('riddenonly'));
 });
+
+test('a channel update reaches riders with the fields the player reads, and no others', (t) => {
+    const server = startServer(t);
+    const { driver, token } = drive(server, 'channels01');
+    const [rider] = ride(server, 'channels01');
+    driver.receive('left', {
+        sessId: 'channels01', driverToken: token, active: true, volume: 40, freq: '800', amType: 'sine',
+        amDepth: null, fmType: '<script>', tOn: 'soon', extra: 'x'.repeat(1000),
+    });
+    assert.deepEqual(rider.sentNamed('left'), [{
+        sessId: 'channels01', active: true, volume: 40, freq: 800, amType: 'sine', amDepth: null, fmType: 'none', tOn: null,
+    }]);
+});
+
+test('a pain update reaches riders in the pain tool\'s ranges, or not at all', (t) => {
+    const server = startServer(t);
+    const { driver, token } = drive(server, 'painpain01');
+    const [rider] = ride(server, 'painpain01');
+    const pain = { sessId: 'painpain01', driverToken: token, frequency: 1600, shockDuration: 0.05, timeBetweenShocks: 0.3 };
+    driver.receive('pain-left', { ...pain, volume: 5, numberOfShocks: 1e7 });
+    driver.receive('pain-right', { ...pain, volume: 0.6, numberOfShocks: 2.4 });
+    driver.receive('pain-right', { ...pain, volume: 'loud', numberOfShocks: 5 });
+    assert.deepEqual(rider.sentNamed('pain-left'), [{ sessId: 'painpain01', volume: 1, frequency: 1600, numberOfShocks: 100, shockDuration: 0.05, timeBetweenShocks: 0.3 }]);
+    assert.deepEqual(rider.sentNamed('pain-right'), [{ sessId: 'painpain01', volume: 0.6, frequency: 1600, numberOfShocks: 2, shockDuration: 0.05, timeBetweenShocks: 0.3 }]);
+});
+
+test('a bottle prompt lasts whole seconds from 1 to 60, or 5 when it makes no sense', (t) => {
+    const server = startServer(t);
+    const { driver, token } = drive(server, 'bottles001');
+    const [rider] = ride(server, 'bottles001');
+    for (const bottleDuration of [7, '8', 9999, 0, 'abc', null]) {
+        driver.receive('triggerBottle', { sessId: 'bottles001', driverToken: token, bottleDuration });
+    }
+    assert.deepEqual(rider.sentNamed('bottle').map((b) => b.bottleDuration), [7, 8, 60, 5, 5, 5]);
+});
