@@ -3,7 +3,9 @@
 $(document).ready(function () {
 
     let currentPainToolChannel;
-    let painInProgress;
+    // Whether a pain sequence is running, per channel: one channel's shocks do not hold
+    // up the other's
+    const painInProgress = { left: false, right: false };
     // The pending shock timeouts of a pain sequence, per channel, so a stop can cancel them
     const painTimeouts = { left: [], right: [] };
     const tAtt = { left: 0.1, right: 0.1 };
@@ -399,7 +401,31 @@ $(document).ready(function () {
 
         painTimeouts[channelName].forEach(clearTimeout);
         painTimeouts[channelName] = [];
-        painInProgress = false;
+        painInProgress[channelName] = false;
+    }
+
+    // The pain tool's ranges are its dialog's, and the server's: volume as a fraction,
+    // 0-100 shocks, durations in seconds.
+    const PAIN_LIMITS = {
+        volume: [0, 1],
+        frequency: [10, 3000],
+        numberOfShocks: [0, 100],
+        shockDuration: [0, 100],
+        timeBetweenShocks: [0, 100]
+    };
+
+    // A pain sequence's parameters in range, or null when one is missing or not a
+    // number. They come from the dialog, whose spinners take any number typed, from a
+    // script file, or from the driver through the server.
+    function painParametersOf(parameters) {
+        const out = {};
+        for (const [key, [min, max]] of Object.entries(PAIN_LIMITS)) {
+            const value = parameters ? parseFloat(parameters[key]) : NaN;
+            if (!Number.isFinite(value)) return null;
+            out[key] = Math.min(max, Math.max(min, value));
+        }
+        out.numberOfShocks = Math.round(out.numberOfShocks);
+        return out;
     }
 
     window.stopChannel = function (channelName) {
@@ -420,8 +446,13 @@ $(document).ready(function () {
 
     // quick and dirty function that handles the generation of the shocks for
     // the pain tool
-    window.executePain = function (channelName, parameters) {
-        if (painInProgress) {
+    window.executePain = function (channelName, requested) {
+        if (painInProgress[channelName] !== false) {
+            return;
+        }
+
+        const parameters = painParametersOf(requested);
+        if (!parameters) {
             return;
         }
 
@@ -454,7 +485,7 @@ $(document).ready(function () {
         osc.amp(0, 0);
         osc.freq(parameters.frequency);
         osc.start();
-        painInProgress = true;
+        painInProgress[channelName] = true;
 
         let timer = 0;
 
@@ -469,7 +500,7 @@ $(document).ready(function () {
                 // last shock, let's restore the previous parameters
                 painTimeouts[channelName].push(setTimeout(() => {
                     painTimeouts[channelName] = [];
-                    painInProgress = false;
+                    painInProgress[channelName] = false;
                     if (wasRunning) {
                         window.applyChanges(channelName);
 
