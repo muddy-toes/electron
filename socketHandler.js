@@ -37,12 +37,14 @@ module.exports = function (electronState) {
             }
         }
 
-        // Every client event takes an object payload with a string sessId.  Drop
-        // anything else before it reaches a handler and throws.
+        // Every client event takes an object payload with a valid sessId.  Drop
+        // anything else before it reaches a handler and throws: a sessId such as
+        // 'constructor' names a property every object has, which the handlers would
+        // read as a session.
         // Payloads are flat, so one nested deeply is dropped too: relaying it to riders
         // would overflow the stack in socket.io's encoder and take the server down.
         socket.use(function ([eventName, msg], next) {
-            if (!msg || typeof msg !== 'object' || typeof msg.sessId !== 'string' || nestedTooDeep(msg)) {
+            if (!msg || typeof msg !== 'object' || typeof msg.sessId !== 'string' || !validSessId(msg.sessId) || nestedTooDeep(msg)) {
                 if (electronState.getVerbose()) logger('[] Dropped malformed %s event from %s', eventName, remote_ip());
                 return;
             }

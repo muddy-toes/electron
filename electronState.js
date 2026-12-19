@@ -21,12 +21,14 @@ class ElectronState {
         // Create tables if they don't exist
         this.initDatabase();
         
-        // In-memory caches for performance (sockets can't be serialized)
-        this.driverSockets = {};        // stores sockets for people driving sessions
-        this.riders = {};               // stores all sockets for people riding each session
-        this.automatedDrivers = {};     // stores automated drivers by their session ids
-        this.trafficLights = {};        // dictionary binding sockets to red / yellow / green traffic lights
-        this.emojiResponses = {};       // dictionary binding sockets to emoji responses
+        // In-memory caches for performance (sockets can't be serialized).
+        // Keyed by ids a client chooses, so they have no prototype: a key such as
+        // 'constructor' must find nothing rather than a built-in function.
+        this.driverSockets = Object.create(null);     // stores sockets for people driving sessions
+        this.riders = Object.create(null);            // stores all sockets for people riding each session
+        this.automatedDrivers = Object.create(null);  // stores automated drivers by their session ids
+        this.trafficLights = Object.create(null);     // dictionary binding sockets to red / yellow / green traffic lights
+        this.emojiResponses = Object.create(null);    // dictionary binding sockets to emoji responses
         
         logger('[] startup');
         if (this.config.verbose) logger('[] verbose logging enabled');

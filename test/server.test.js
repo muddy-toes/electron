@@ -1,0 +1,60 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const ElectronState = require('../electronState.js');
+const socketHandler = require('../socketHandler.js');
+const { FakeSocket } = require('./fake-socket.js');
+
+// A server with its own database in a fresh temp directory, closed when the test ends.
+function startServer(t, config = {}) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'electron-test-'));
+    const state = new ElectronState({ dbPath: path.join(dir, 'state.sqlite3'), ...config });
+    const connect = socketHandler(state);
+    let sockets = 0;
+    t.after(() => {
+        state.close();
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+    return {
+        state,
+        connect() {
+            const socket = new FakeSocket(`socket-${++sockets}`);
+            connect(socket);
+            return socket;
+        },
+    };
+}
+
+// A driver socket that has registered sessId, and the token it was given.
+function drive(server, sessId) {
+    const driver = server.connect();
+    driver.receive('registerDriver', { sessId });
+    const [token] = driver.sentNamed('driverToken');
+    assert.ok(token, 'the driver was given a token');
+    return { driver, token };
+}
+
+test('a session ID that names a built-in property of an object reaches no handler', (t) => {
+    const server = startServer(t);
+    const socket = server.connect();
+    for (const sessId of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) {
+        for (const event of ['registerRider', 'requestLast', 'trafficLight', 'emojiResponse', 'registerDriver', 'left', 'getRiderCount']) {
+            assert.doesNotThrow(() => socket.receive(event, { sessId, color: 'G', emoji: '🙂' }), `${event} with ${sessId}`);
+        }
+    }
+    assert.deepEqual(socket.sent, []);
+});
+
+test('a rider of a driven session is approved and can set a traffic light', (t) => {
+    const server = startServer(t);
+    const { driver } = drive(server, 'abcdefghij');
+    const rider = server.connect();
+    rider.receive('registerRider', { sessId: 'abcdefghij' });
+    rider.receive('trafficLight', { sessId: 'abcdefghij', color: 'G' });
+    assert.deepEqual(rider.sentNamed('riderRejected'), []);
+    assert.equal(driver.sentNamed('riderCount').at(-1).G, 1);
+});
