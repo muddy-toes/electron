@@ -240,6 +240,21 @@ app.use(express.static('public'));
 server.listen(LISTEN_PORT, LISTEN_ADDR, () => logger('[] e l e c t r o n initialized and server now listening on %s:%d', LISTEN_ADDR, LISTEN_PORT));
 logger('[] Running version %s', version());
 
+// Docker and the hosting platforms stop the app with SIGTERM, Ctrl-C sends SIGINT. Close
+// the database, so its write-ahead log is folded back in, and exit at once rather than be
+// killed ten seconds later. Sessions stay in the database for their drivers to come back
+// to on the next start.
+function shutdown(signal) {
+    logger('[] %s received, shutting down', signal);
+    try {
+        electronState.close();
+    } finally {
+        process.exit(0);
+    }
+}
+process.once('SIGTERM', () => shutdown('SIGTERM'));
+process.once('SIGINT', () => shutdown('SIGINT'));
+
 if (config.playlistSession !== undefined) {
     logger('[] Starting playlistSession with %o', config.playlistSession);
     electronState.startPlaylistDriver(config.playlistSession);
