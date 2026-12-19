@@ -148,13 +148,14 @@ export function deviceStateOf(payload) {
 
 // The protocol this page speaks: PROTO_VERSION in the firmware's protocol.h. A box whose
 // PONG names another is refused, since its commands may be numbered differently.
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 3;
 
 
 /*
  * The PONG payload as `{ version, protocol }`, or null when it is shorter than the
- * version. A box from before the protocol byte sends the version alone and speaks
- * protocol 1; bytes past the protocol are left for a later version.
+ * version. A box from before the protocol byte sends the version alone, which reads as
+ * protocol 0, one no host speaks. The byte after the protocol is the preset format, which
+ * this page ignores since it sends no preset command; later bytes are left alone too.
  */
 export function firmwareIdentityOf(payload) {
     if (payload.length < 4) {
@@ -163,7 +164,7 @@ export function firmwareIdentityOf(payload) {
 
     return {
         version: new TextDecoder("ascii").decode(Uint8Array.from(payload.slice(0, 4))),
-        protocol: payload.length > 4 ? payload[4] : 1,
+        protocol: payload.length > 4 ? payload[4] : 0,
     };
 }
 

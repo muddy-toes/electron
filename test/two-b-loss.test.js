@@ -21,7 +21,7 @@ const modules = Promise.all([import(js('two-b.js')), import(js('two-b-protocol.j
 // A port with a box on it. mode: 'ok', 'failWrites' (every write rejects), 'silent'
 // (writes go, nothing answers) or 'noAck' (all but ESTOP is answered). boxMode is the
 // mode its STATE reports: 0 menu, 1 Bridge, 2 Continuous.
-function fakePort({ encode, OPCODES, RESPONSES }) {
+function fakePort({ encode, OPCODES, RESPONSES, PROTOCOL_VERSION }) {
     const port = { mode: 'ok', boxMode: 1, handlers: null, closed: false };
     port.listen = handlers => { port.handlers = handlers; };
     port.close = async () => { port.closed = true; };
@@ -33,7 +33,8 @@ function fakePort({ encode, OPCODES, RESPONSES }) {
         const opcode = bytes[2];
         let reply = null;
         if (opcode === OPCODES.ping) {
-            reply = encode(RESPONSES.pong, [...new TextEncoder().encode('1.00'), 1]);
+            // version, protocol, preset format
+            reply = encode(RESPONSES.pong, [...new TextEncoder().encode('1.00'), PROTOCOL_VERSION, 0]);
         } else if (opcode === OPCODES.getState) {
             // 21 bytes: the mode, supply on mains
             reply = encode(RESPONSES.state, [...Array(16).fill(0), port.boxMode, 0, 0x64, 0x02, 0]);
