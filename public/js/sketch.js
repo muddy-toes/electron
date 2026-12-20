@@ -10,8 +10,8 @@ function getModulationOscillator() {
 
 // Ramps a channel's volume from where it is now to `volume` over `seconds`.
 // p5.sound's amp(volume, seconds) ramps from the last value it scheduled, at the time it
-// scheduled it: after a pause that was long ago, so a 0.5 s fade-in played as a jump.
-// The on/off cycle still uses amp(), whose ramps rely on that timing.
+// scheduled it. When that was long ago most of the ramp lies in the past, and the gain
+// jumps to where the ramp is now: a 0.5 s fade-in after a pause played as a jump.
 function rampVolume(osc, volume, seconds) {
     const gain = osc.output.gain;
     const now = getAudioContext().currentTime;

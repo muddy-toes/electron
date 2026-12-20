@@ -13,6 +13,8 @@ $(document).ready(function () {
     const tOff = { left: 0.0, right: 0.0 };
     const onOffTimeouts = { left: null, right: null };
     const onOffPhase = { left: 'on', right: 'on' };
+    // How fast the on/off cycle's off phase silences a channel: quick, without a click
+    const OFF_FADE_SECS = 0.005;
 
     // init all the different UI elements
     initSpinners();
@@ -186,8 +188,10 @@ $(document).ready(function () {
         const $col = $('#' + ch + '-channel-column');
         const osc = ch == 'left' ? leftOsc : rightOsc;
         if (tOn[ch] > 0) {
+            // Attack: rise from where the gain is (silent after an off phase) to the
+            // volume over tAtt, then hold it for the rest of tOn
             const vol_current = parseFloat($col.find('input[name=volume]').val()) / 100;
-            osc.amp(vol_current, tAtt[ch]);
+            rampVolume(osc, vol_current, tAtt[ch]);
         }
         clearTimeout(onOffTimeouts[ch]);
         onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(function(){ onOffCycle_Off(ch) }, tOn[ch] * 1000);
@@ -198,7 +202,8 @@ $(document).ready(function () {
         const $col = $('#' + ch + '-channel-column');
         const osc = ch == 'left' ? leftOsc : rightOsc;
         if (tOff[ch] > 0) {
-            osc.amp(0, 0.005);  // 5ms fade-out for snappy response
+            // Off: fall silent over 5 ms and stay silent for tOff
+            rampVolume(osc, 0, OFF_FADE_SECS);
         }
         clearTimeout(onOffTimeouts[ch]);
         onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(function(){ onOffCycle_On(ch) }, tOff[ch] * 1000);
