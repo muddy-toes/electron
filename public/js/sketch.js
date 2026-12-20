@@ -40,6 +40,11 @@ const rightOsc = new p5.Oscillator('sine');
 leftOsc.pan(-1);
 rightOsc.pan(1);
 
+// p5 makes an oscillator at half volume: start them silent, so a channel's first start
+// fades in from nothing rather than jumping to 50%
+leftOsc.output.gain.value = 0;
+rightOsc.output.gain.value = 0;
+
 // Initialize oscillators used for Amplitude Modulation
 const modL = getModulationOscillator();
 const modR = getModulationOscillator();
