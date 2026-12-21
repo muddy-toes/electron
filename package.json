@@ -13,5 +13,8 @@
     "helmet": "^8.0",
     "jsdom": "^26.1",
     "socket.io": "^4.0"
+  },
+  "allowScripts": {
+    "better-sqlite3": true
   }
 }
