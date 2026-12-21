@@ -74,7 +74,6 @@
     font-size: 14px;
     padding: 5px 15px;
     cursor: pointer;
-    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3);
 }
 
 .coyote-panel .coyote-estop:hover {
@@ -94,7 +93,6 @@
     font-size: 14px;
     padding: 5px 15px;
     cursor: pointer;
-    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3);
 }
 
 .coyote-panel .coyote-resume:hover {

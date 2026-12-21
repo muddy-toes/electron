@@ -139,27 +139,23 @@ button.pain-btn {
     color: #ccc;
 }
 
-/* Style the tab */
+/* The visualizations' segmented control */
 .tab {
-    overflow: hidden;
-    border: 1px solid #444;
-    background-color: #333;
+    background: #232323;
 }
 
-/* Style the buttons that are used to open the tab content */
 .tab button {
-    border: 1px solid #444;
-    color: #ccc;
+    color: #aaa;
 }
 
-/* Change background color of buttons on hover */
 .tab button:hover {
-    background-color: #555;
+    background: rgba(255, 255, 255, 0.06);
+    color: #eee;
 }
 
-/* Create an active/current tablink class */
 .tab button.active {
-    background-color: #444;
+    background: #484848;
+    color: #fff;
 }
 
 #session-id {
@@ -424,6 +420,7 @@ html .ui-button.ui-state-disabled:active {
 @media (max-width: 1040px) {
     .channel-tab {
         background: #303030;
+        border-color: rgba(255, 255, 255, 0.08);
         color: #ccc;
     }
 }

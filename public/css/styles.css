@@ -1,5 +1,8 @@
+/* Room kept for the scrollbar, so a page that grows one, as the home page does when
+   its FAQ opens, does not shift sideways */
 html {
     min-height: 100%;
+    scrollbar-gutter: stable;
 }
 
 /* One column for every box on a page, and one gap between them */
@@ -74,7 +77,6 @@ body {
 #initialize-audio a {
     background: #8bc34a;
     border-radius: 20px;
-    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
     color: #FFF;
     display: inline-block;
     font-size: 16px;
@@ -329,7 +331,6 @@ div.color-header div[style*="clear"] {
     background: #757575;
     border: 0;
     border-radius: 20px;
-    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
     color: #FFF;
     cursor: pointer;
     display: inline-flex;
@@ -345,6 +346,64 @@ div.color-header div[style*="clear"] {
 .small.roundy-btn {
     font-size: 14px;
 }
+/* Every button flat, as the home page's and the header's: a shade under the pointer
+   (darker, or lighter on the black Pain), a give as it is pressed, a ring when reached
+   by Tab. The file picker's pill rings when its hidden field has the focus. */
+.roundy-btn,
+.set-settings,
+.load-file-picker-container,
+button.apply-btn,
+button.pain-btn,
+button.stop-btn,
+button.rider-stop-btn,
+#initialize-audio a,
+#idle-reconnect-btn,
+.channel-tab {
+    transition: background-color 0.15s, background-image 0.15s, transform 0.1s;
+}
+
+.roundy-btn:not([disabled]):hover,
+.set-settings:hover,
+.load-file-picker-container:hover,
+button.apply-btn:hover,
+button.stop-btn:hover,
+button.rider-stop-btn:hover,
+#initialize-audio a:hover,
+#idle-reconnect-btn:hover {
+    background-image: linear-gradient(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.1));
+}
+
+button.pain-btn:hover {
+    background-image: linear-gradient(rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.14));
+}
+
+.roundy-btn:not([disabled]):active,
+.set-settings:active,
+.load-file-picker-container:active,
+button.apply-btn:active,
+button.pain-btn:active,
+button.stop-btn:active,
+button.rider-stop-btn:active,
+#initialize-audio a:active,
+#idle-reconnect-btn:active,
+.channel-tab:active {
+    transform: scale(0.98);
+}
+
+.roundy-btn:focus-visible,
+.set-settings:focus-visible,
+.load-file-picker-container:has(input:focus-visible),
+button.apply-btn:focus-visible,
+button.pain-btn:focus-visible,
+button.stop-btn:focus-visible,
+button.rider-stop-btn:focus-visible,
+#initialize-audio a:focus-visible,
+#idle-reconnect-btn:focus-visible,
+.channel-tab:focus-visible {
+    outline: 2px solid #03a9f4;
+    outline-offset: 2px;
+}
+
 /* A disabled pill: an outline, readable, and plainly not to be clicked. Grey text on
    the pill's grey could not be read. */
 .roundy-btn[disabled] {
@@ -372,7 +431,6 @@ button.apply-btn,
 button.pain-btn {
     border: 0;
     border-radius: 20px;
-    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
     color: #FFF;
     cursor: pointer;
     display: block;
@@ -399,7 +457,6 @@ button.rider-stop-btn {
     background: #d00;
     border: 0;
     border-radius: 20px;
-    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
     color: #FFF;
     cursor: pointer;
     font-family: Cabin, sans-serif;
@@ -580,9 +637,13 @@ h2 {
     width: var(--column);
 }
 
+/* The drawing straight on the card, its corners rounded, no bezel round it */
 #sketch-holder {
-    box-shadow: 0 -2px 3px rgba(0, 0, 0, 0.4) inset;
-    padding: 25px;
+    padding: 0;
+}
+
+#sketch-holder canvas {
+    border-radius: 10px;
 }
 
 /* The sketch is drawn at a fixed width: centred in the card, and scaled down to the
@@ -593,35 +654,48 @@ h2 {
     max-width: 100% !important;
 }
 
-/* Style the tab */
+/* The visualizations to choose from: a segmented control over the drawing, centred, the
+   one showing lifted out in white. On a narrow screen it scrolls sideways. */
 .tab {
-    overflow: hidden;
-    border: 1px solid #ccc;
-    background-color: #ddd;
+    background: #eceff1;
+    border-radius: 20px;
+    box-sizing: border-box;
+    display: inline-flex;
+    gap: 2px;
+    margin-bottom: 16px;
+    max-width: 100%;
+    overflow-x: auto;
+    padding: 4px;
 }
 
-/* Style the buttons that are used to open the tab content */
 .tab button {
-    background-color: inherit;
-    float: left;
-    border: 1px solid #ccc;
-    outline: none;
+    background: transparent;
+    border: 0;
+    border-radius: 16px;
+    color: #666;
     cursor: pointer;
-    padding: 14px 16px;
-    transition: 0.3s;
+    flex: none;
     font-family: Cabin, sans-serif;
-    font-size: 16px;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 18px;
+    padding: 6px 14px;
+    transition: background-color 0.15s, color 0.15s;
 }
 
-/* Change background color of buttons on hover */
 .tab button:hover {
-    background-color: #ccc;
+    background: rgba(0, 0, 0, 0.05);
+    color: #222;
 }
 
-/* Create an active/current tablink class */
 .tab button.active {
-    background-color: #bbb;
+    background: #FFF;
+    color: #222;
+}
+
+.tab button:focus-visible {
+    outline: 2px solid #03a9f4;
+    outline-offset: 1px;
 }
 
 /* Device panels on the column too; their own sheet sets a width of its own */
@@ -1474,7 +1548,6 @@ ul.public-session-list li {
     color: white;
     border: none;
     border-radius: 20px;
-    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
     font-family: Cabin, sans-serif;
     font-size: 16px;
     font-weight: 700;
@@ -1514,9 +1587,8 @@ ul.public-session-list li {
     .channel-tab {
         align-items: center;
         background: #FFF;
-        border: 0;
+        border: 1px solid rgba(0, 0, 0, 0.1);
         border-radius: 20px;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
         color: #444;
         cursor: pointer;
         display: flex;
