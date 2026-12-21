@@ -55,6 +55,19 @@ test('a session ID that names a built-in property of an object reaches no handle
     assert.deepEqual(socket.sent, []);
 });
 
+test('a driver is told why it was refused: a taken session, or one only the server drives', (t) => {
+    t.mock.method(console, 'log', () => {});
+    const server = startServer(t);
+    drive(server, 'taken00001');
+    const second = server.connect();
+    second.receive('registerDriver', { sessId: 'taken00001' });
+    assert.deepEqual(second.sentNamed('driverRejected'), [{ reason: 'driven' }]);
+    // An automated session is driven by the server alone
+    const auto = server.connect();
+    auto.receive('registerDriver', { sessId: 'AUTOabcdef' });
+    assert.deepEqual(auto.sentNamed('driverRejected'), [{ reason: 'invalid' }]);
+});
+
 test('a rider of a driven session is approved and can set a traffic light', (t) => {
     const server = startServer(t);
     const { driver } = drive(server, 'abcdefghij');
@@ -287,6 +300,11 @@ test('an address may start a few sessions an hour, not any number, however many 
     const started = Array.from({ length: 12 }, (_, i) => register(`session${String(i).padStart(3, '0')}`));
     assert.deepEqual(started, [...Array(10).fill(true), false, false]);
     assert.equal(server.state.sessionActive('session010'), false);
+
+    // Told why, not that someone else drives it
+    const refused = server.connect();
+    refused.receive('registerDriver', { sessId: 'session099' });
+    assert.deepEqual(refused.sentNamed('driverRejected'), [{ reason: 'sessionLimit' }]);
 
     t.mock.timers.tick(60 * 60 * 1000);
     assert.ok(register('session012'));

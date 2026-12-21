@@ -187,12 +187,13 @@ module.exports = function (electronState) {
             const sessId = msg.sessId;
             logger('[%s] User request to drive', sessId);
 
+            // Why, so the page can say: 'invalid', 'sessionLimit', or 'driven' by someone else
             if (sessId.match(/^AUTO/)) {
-                socket.emit('driverRejected');
+                socket.emit('driverRejected', { reason: 'invalid' });
                 logger('[%s] User REJECTED as driver from %s.  Cannot manually drive an AUTO session.', sessId, remote_ip());
 
             } else if( !validSessId(sessId) ) {
-                socket.emit('driverRejected');
+                socket.emit('driverRejected', { reason: 'invalid' });
                 logger('[%s] Invalid sessId received.  REJECTED driver from %s.', sessId, remote_ip());
             } else if( electronState.validateDriverToken(sessId, msg.driverToken) ) {
                 electronState.setDriverSocket(msg.sessId, socket);
@@ -204,7 +205,7 @@ module.exports = function (electronState) {
                 });
 
             } else if (!electronState.driverTokenExists(sessId) && !electronState.sessionActive(sessId) && !mayStartSession(remote_address())) {
-                socket.emit('driverRejected');
+                socket.emit('driverRejected', { reason: 'sessionLimit' });
                 logger('[%s] User REJECTED as driver from %s.  Already started %d sessions this hour.', sessId, remote_ip(), MAX_NEW_SESSIONS_PER_ADDRESS);
 
             } else if (!electronState.driverTokenExists(sessId)) {
@@ -219,7 +220,7 @@ module.exports = function (electronState) {
                 socket.emit('updateFlags', electronState.getSessionFlags(msg.sessId));
 
             } else {
-                socket.emit('driverRejected');
+                socket.emit('driverRejected', { reason: 'driven' });
                 logger('[%s] User REJECTED as driver from %s', sessId, remote_ip());
             }
         });

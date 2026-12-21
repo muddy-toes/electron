@@ -1064,8 +1064,16 @@ $(function () {
 
         });
 
-        socket.on('driverRejected', function () {
-            $('#status-message').append('<p>Someone else is already driving this session. Please create a new one.<br>Any changes you make will NOT be sent to riders.</p>');
+        // Why the server refused: a server from before the reason says nothing, and meant
+        // someone else was driving
+        socket.on('driverRejected', function (msg) {
+            const reasons = {
+                invalid: 'This session ID cannot be driven. Please create a new session.',
+                sessionLimit: 'Too many new sessions were started from your address in the last hour. Please try again later, or drive one you already started.',
+                driven: 'Someone else is already driving this session. Please create a new one.',
+            };
+            const reason = reasons[msg && msg.reason] || reasons.driven;
+            $('#status-message').append($('<p>').text(reason).append('<br>Any changes you make will NOT be sent to riders.'));
         });
 
         // set listeners to send events to the server
