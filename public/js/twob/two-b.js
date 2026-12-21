@@ -336,6 +336,11 @@ export class TwoB {
             const isVendor = await this.#probeVendor();
             return this.#refuse(isVendor ? TWO_B_ERRORS.vendorFirmware : TWO_B_ERRORS.pingFailed, error);
         }
+        // A disconnect asked for while the PONG was on its way has closed the link, and
+        // the session has ended: opening it now left the page connected to a closed port.
+        if (this.#link !== "connecting") {
+            throw new Error(TWO_B_ERRORS.connectionLost);
+        }
         if (identity.protocol !== PROTOCOL_VERSION) {
             return this.#refuse(
                 identity.protocol > PROTOCOL_VERSION ? TWO_B_ERRORS.newerFirmware : TWO_B_ERRORS.olderFirmware,

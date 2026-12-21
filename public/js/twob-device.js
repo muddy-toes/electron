@@ -185,6 +185,10 @@ class TwoBDevice extends DeviceOutput {
             }
             throw e;
         }
+        // The session ended while connecting, and reset this device: it is not connected
+        if (this.sink !== sink) {
+            throw new Error(TWO_B_ERRORS.connectionLost);
+        }
 
         this.connecting = false;
         this.connected = true;
