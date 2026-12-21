@@ -410,14 +410,15 @@ button.rider-stop-btn {
     position: relative;
 }
 
+/* The home page's buttons: flat pills that darken under the pointer, give a little as
+   they are pressed, and ring when reached by Tab. A secondary one is a green tint. */
 button.home-btn {
     align-self: flex-end;
     background: #8bc34a;
     border: 0;
     border-radius: 20px;
-    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
     color: white;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.3px;
     cursor: pointer;
     font-family: Cabin, sans-serif;
     font-size: 16px;
@@ -425,11 +426,35 @@ button.home-btn {
     line-height: 20px;
     margin-top: 10px;
     padding: 10px 20px;
+    transition: background-color 0.15s, transform 0.1s;
     width: 100%;
 }
 
 button.home-btn:hover {
-    background: #77a83e;
+    background: #7cb342;
+}
+
+button.home-btn:active {
+    background: #689f38;
+    transform: scale(0.98);
+}
+
+button.home-btn:focus-visible {
+    outline: 2px solid #03a9f4;
+    outline-offset: 2px;
+}
+
+button.home-btn.secondary {
+    background: rgba(139, 195, 74, 0.16);
+    color: #558b2f;
+}
+
+button.home-btn.secondary:hover {
+    background: rgba(139, 195, 74, 0.28);
+}
+
+button.home-btn.secondary:active {
+    background: rgba(139, 195, 74, 0.38);
 }
 
 h2 {
