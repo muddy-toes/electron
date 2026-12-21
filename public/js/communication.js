@@ -226,16 +226,30 @@ $(function () {
         }
     }
 
+    // The channel's step in effect at the script's time: the last one already due, or
+    // before the first, the first. Its position is no guide: after a step it points at
+    // the next, after a seek at the one in effect.
+    function stepInEffect(ch) {
+        const steps = script[ch];
+        if (!Array.isArray(steps) || steps.length === 0) return undefined;
+        let current = steps[0];
+        for (const step of steps) {
+            if (step['stamp'] !== undefined && step['stamp'] <= scriptTimer) current = step;
+            else break;
+        }
+        return current;
+    }
+
     // Fades each channel from where it is to its step's volume, and returns how many
     // seconds the longer fade takes.
     function resumeScriptVolume() {
         const rate = 100 / PAUSE_RAMP_SECS;
         let secs = 0;
         ['left', 'right'].forEach(function(ch) {
-            // A channel with no step to come, or none at all, has nothing to fade up to;
-            // reading the missing step threw, and Play did nothing
-            const step = script[ch] && script[ch][channel_pos[ch]];
-            if (!step || !step['message']) return;
+            // A channel with no steps has nothing to fade up to; reading the missing step
+            // threw, and Play did nothing. Nor does a step that sets no volume.
+            const step = stepInEffect(ch);
+            if (!step || !step['message'] || step['message']['volume'] === undefined) return;
             let message = { ...step['message'] };
             // A channel stopped meanwhile, by STOP, fades in from silence: left alone it
             // stayed silent until the script's next step for it
