@@ -961,15 +961,17 @@ div.mode-selector-box p {
     row-gap: 6px;
 }
 
+/* On one line the session strip takes the room left over; the live strip, wrapped onto
+   a line of its own, takes that line's whole width */
 .session-strip {
     background: #e0e8ff;
     color: #555999;
-    flex: 1 1 auto;
+    flex: 1000 1 auto;
 }
 
 .live-strip {
     background: #f3f5f7;
-    flex: 0 1 auto;
+    flex: 1 1 auto;
 }
 
 /* The riders' link as text, not a link: a click would open the session as a rider. One
