@@ -2,9 +2,11 @@
 let promode = false;
 
 function loadPromode() {
+    // The cookie holds "true" or "false" as text; togglePromode takes a boolean, and did
+    // nothing with the text, so the saved choice was never applied
     const savedPromode = getPromodeCookie();
-    if (savedPromode) {
-        togglePromode(savedPromode);
+    if (savedPromode === 'true' || savedPromode === 'false') {
+        togglePromode(savedPromode === 'true');
     }
 }
 
