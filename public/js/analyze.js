@@ -165,7 +165,7 @@ function handleFileSelect(event) {
                 plotPlaceholder.classList.add('hidden');
                 updateAllPlots();
                 const flavorText = generateFlavorText(processedData, bottleEventTimesMs, totalDurationMs);
-                flavorTextOutputDiv.textContent = flavorText;
+                document.getElementById('flavorText').textContent = flavorText;
                 flavorTextOutputDiv.classList.remove('hidden');
                 populateTimeSelectors(totalDurationMs);
                 feedbackFormDiv.classList.remove('hidden');

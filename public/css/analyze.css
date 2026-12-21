@@ -8,15 +8,27 @@
     display: none !important;
 }
 
-.analyzer .content {
-    padding: 16px 20px 20px;
+/* As far in from the header as from the sides; the channels' card rule has an ID */
+#left-channel-column.analyzer .content {
+    padding: 20px;
 }
 
-/* The tools in a bar of their own, as the driver's live strip */
-.analyzer-bar {
+/* The tools in a bar of their own, as the driver's live strip, and the summary and
+   the feedback each in a box of the same */
+.analyzer-bar,
+.analyzer-box {
     background: #f3f5f7;
     border-radius: 10px;
     padding: 10px 14px;
+}
+
+.analyzer-box {
+    margin-top: 16px;
+    padding: 14px 16px 16px;
+}
+
+.analyzer-box h3 {
+    margin: 0 0 10px;
 }
 
 .analyzer-tools {
@@ -71,20 +83,10 @@
     margin-bottom: 16px;
 }
 
-/* The summary: a quote, in the left channel's blue */
-#flavorTextOutput {
-    background: rgba(3, 169, 244, 0.08);
-    border-left: 4px solid #03a9f4;
-    border-radius: 0 8px 8px 0;
+#flavorText {
     font-style: italic;
     line-height: 1.6;
-    padding: 12px 16px;
-}
-
-#feedbackForm h3 {
-    border-bottom: 1px solid rgba(0, 0, 0, 0.1);
-    margin: 20px 0 12px;
-    padding-bottom: 6px;
+    margin: 0;
 }
 
 #feedbackForm .form-row {

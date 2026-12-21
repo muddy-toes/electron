@@ -427,7 +427,8 @@ html .ui-button.ui-state-disabled:active {
 }
 
 /* The script analyzer */
-.analyzer-bar {
+.analyzer-bar,
+.analyzer-box {
     background: #333;
 }
 
@@ -438,10 +439,6 @@ html .ui-button.ui-state-disabled:active {
 
 #plotPlaceholder {
     border-color: rgba(255, 255, 255, 0.15);
-}
-
-#feedbackForm h3 {
-    border-bottom-color: rgba(255, 255, 255, 0.1);
 }
 
 #tempFeedbackDisplay {
