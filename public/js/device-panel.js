@@ -192,7 +192,8 @@ DevicePanel.freqFields = {
 };
 
 // Keyboard shortcuts for max intensity: V/B = Channel A down/up, N/M = Channel B down/up,
-// on every device with max intensities whose panel is open
+// on every device with max intensities whose panel is open. A step a press: a held key's
+// repeats, some 30 a second, would run the max up faster than anyone means to.
 const DEVICE_PANEL_KEYS = {
     v: { setting: 'maxIntensityA', delta: -1 },
     b: { setting: 'maxIntensityA', delta: 1 },
@@ -201,7 +202,8 @@ const DEVICE_PANEL_KEYS = {
 };
 
 document.addEventListener('keydown', function(e) {
-    const key = DEVICE_PANEL_KEYS[e.key.toLowerCase()];
+    // A keydown can come without a key, as Chrome's autofill sends one
+    const key = typeof e.key === 'string' && DEVICE_PANEL_KEYS[e.key.toLowerCase()];
     if (!key) return;
 
     // A shortcut, such as Cmd+M to minimize, is the browser's or the system's
@@ -215,6 +217,7 @@ document.addEventListener('keydown', function(e) {
     if (open.length === 0) return;
 
     e.preventDefault();
+    if (e.repeat) return;
     open.forEach(panel => panel.nudge(key.setting, key.delta));
 });
 
