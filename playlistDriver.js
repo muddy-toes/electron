@@ -58,6 +58,17 @@ function scriptUsesPromode(script) {
     return false;
 }
 
+// A copy of list in random order, each order as likely as any other (Fisher-Yates).
+// Sorting with a random comparison favoured some orders over others.
+function shuffled(list) {
+    const out = [...list];
+    for (let i = out.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+}
+
 class PlaylistDriver {
     constructor(sessId, config) {
         this.verbose = false;
@@ -102,7 +113,7 @@ class PlaylistDriver {
                     return;
                 }
 
-                this.playlist = Array.from(Array(filenames.length).keys()).sort((_a, _b) => Math.random() - 0.5).map((i) => filenames[i]);
+                this.playlist = shuffled(filenames);
             }
         } catch (error) {
 						logger('[] Error reading directory: %s', error);
@@ -268,7 +279,7 @@ class PlaylistDriver {
                         scriptVersion = parseInt(script['meta']['version']) || 1;
                     }
                     if (script['meta']['driverName']) {
-                        fileDriver = script['meta']['driverName'].replace(/[^A-Za-z0-9' !@.\^\&\-]/, '');
+                        fileDriver = script['meta']['driverName'].replace(/[^A-Za-z0-9' !@.\^\&\-]/g, '');
                     }
                     /*if (script['meta']['driverComments']) {
                     }*/
@@ -324,7 +335,7 @@ class PlaylistDriver {
                 const usesPromode = scriptUsesPromode(script);
                 electronState.setSessionFlag(sessId, 'proMode', usesPromode);
 
-                const fileinfo = path.basename(filepath).replace(/[^A-Za-z0-9' !@.\^\&\-]/, '');
+                const fileinfo = path.basename(filepath).replace(/[^A-Za-z0-9' !@.\^\&\-]/g, '');
                 electronState.setSessionFlag(sessId, 'filePlaying', fileinfo);
                 electronState.setSessionFlag(sessId, 'fileDriver', fileDriver);
                 const flags = electronState.getSessionFlags(sessId)
@@ -389,3 +400,4 @@ class PlaylistDriver {
 }
 
 module.exports = PlaylistDriver;
+module.exports.shuffled = shuffled;
