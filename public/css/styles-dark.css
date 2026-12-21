@@ -42,9 +42,16 @@ a {
     color: #FFF;
 }
 
-.app-tools #promode-toggler {
+.app-tools #promode-toggler,
+.app-tools #theme-toggler {
     background-color: #333;
+    border-color: rgba(255, 255, 255, 0.08);
     color: #fff;
+}
+
+.app-tools #promode-toggler:hover,
+.app-tools #theme-toggler:hover {
+    background-color: #444;
 }
 
 div.color-header {
@@ -176,15 +183,6 @@ div.mode-selector-box {
 
 button.home-btn.secondary {
     color: #aed581;
-}
-
-#theme-toggler {
-    background-color: #333;
-    color: #fff;
-}
-
-#theme-toggler:hover {
-    background-color: #444;
 }
 
 /* Replace the old jquery dark theme */

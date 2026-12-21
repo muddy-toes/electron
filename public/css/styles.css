@@ -630,19 +630,36 @@ body #twob-panel {
 .app-tools #promode-toggler,
 .app-tools #theme-toggler {
     border-radius: 20px;
-    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
     cursor: pointer;
     font-family: Cabin, sans-serif;
     font-size: 13px;
     font-weight: 700;
     line-height: 18px;
     padding: 6px 14px;
+    transition: background-color 0.15s, transform 0.1s;
 }
 
-.app-tools #promode-toggler {
+/* The bar's buttons flat, as the home page's: a faint edge instead of a shadow, a
+   shade under the pointer, a give as they are pressed, a ring when reached by Tab */
+.app-tools #promode-toggler,
+.app-tools #theme-toggler {
     background: #FFF;
-    border: 0;
+    border: 1px solid rgba(0, 0, 0, 0.1);
     color: #444;
+}
+
+.app-tools #promode-toggler:hover,
+.app-tools #theme-toggler:hover {
+    background: #f0f2f4;
+}
+
+.app-tools button:active {
+    transform: scale(0.97);
+}
+
+.app-tools button:focus-visible {
+    outline: 2px solid #03a9f4;
+    outline-offset: 2px;
 }
 
 .electron-title {
@@ -731,18 +748,6 @@ div.mode-selector-box p {
     color: #a00;
     line-height: 150%;
     margin: 12px 0;
-}
-
-#theme-toggler {
-    background-color: #fff;
-    border: none;
-    color: #444;
-    outline: none;
-    text-align: center;
-}
-
-#theme-toggler:hover {
-    background-color: #eee;
 }
 
 /* The rider's feedback: one card, the explanation beside the lights */
