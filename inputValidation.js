@@ -3,6 +3,10 @@ module.exports = {
         if (req.body === undefined)
             return res.status(400).send('Invalid input values');
 
+        // A field sent twice arrives as an array, which the reads below would throw on
+        if (Object.values(req.body).some((value) => typeof value !== 'string'))
+            return res.status(400).send('Invalid input values');
+
         const minFrequency = parseInt(req.body['min-frequency']);
         const maxFrequency = parseInt(req.body['max-frequency']);
         const startFrequency = parseInt(req.body['start-frequency']);
