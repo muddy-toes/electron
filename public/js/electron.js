@@ -21,6 +21,42 @@ $(document).ready(function () {
     const amDepths = { left: [0, 0], right: [0, 0] };
     // Whether Apply was used on a channel during its pain sequence, to apply at its end
     const appliedDuringPain = { left: false, right: false };
+    // Each channel's form as last applied, kept up to date by the ramps, which write
+    // their progress to it: what the channel plays, and what riders were sent
+    const lastApplied = { left: null, right: null };
+
+    function channelFields(channelName) {
+        return $(`#${channelName}-channel-column`).find('input[name], select[name]');
+    }
+
+    function formValues(channelName) {
+        const values = {};
+        channelFields(channelName).each(function () { values[this.name] = $(this).val(); });
+        return values;
+    }
+
+    function setFormValues(channelName, values) {
+        channelFields(channelName).each(function () {
+            if (values[this.name] !== undefined) $(this).val(values[this.name]);
+        });
+    }
+
+    function noteRamped(channelName, name, value) {
+        if (lastApplied[channelName]) lastApplied[channelName][name] = value;
+    }
+
+    // Applies the channel as last applied, leaving edits not applied yet in the form
+    function reapplyLastApplied(channelName) {
+        const applied = lastApplied[channelName];
+        if (!applied) {
+            window.applyChanges(channelName, true);
+            return;
+        }
+        const edited = formValues(channelName);
+        setFormValues(channelName, applied);
+        window.applyChanges(channelName, true);
+        setFormValues(channelName, edited);
+    }
 
     // init all the different UI elements
     initSpinners();
@@ -384,12 +420,14 @@ $(document).ready(function () {
                 volume = volume.toFixed(3);
                 $channelCol.find('input[name="volume"]').val(volume);
                 $channelCol.find('input[name="volume"]').change();
+                noteRamped(channelName, 'volume', volume);
                 // Where the ramp has got to, for what a reconnecting driver resends
                 const ramped = { volume: parseFloat(volume) };
 
                 if (volume == rampTarget) {
                     // ramp finished executing
                     $channelCol.find('input[name="ramp-rate"]').val(0);
+                    noteRamped(channelName, 'ramp-rate', 0);
                     rampInfo[channelName].rate = 0;
                     ramped.rampRate = 0;
                 }
@@ -411,10 +449,12 @@ $(document).ready(function () {
                 freq = Math.min(electronConfig.dataTypes.frequency.max, Math.max(10, unbounded));
                 if (freq !== unbounded) {
                     $channelCol.find('input[name="freq-ramp-rate"]').val(0);
+                    noteRamped(channelName, 'freq-ramp-rate', 0);
                     freqRampInfo[channelName].rate = 0;
                 }
 
                 $channelCol.find('input[name="frequency"]').val(freq.toFixed(1));
+                noteRamped(channelName, 'frequency', freq.toFixed(1));
                 $channelCol.find('input[name="frequency"]').change();
                 $(window).trigger('ramped-' + channelName, [{ freq: parseFloat(freq.toFixed(1)) }]);
 
@@ -433,6 +473,7 @@ $(document).ready(function () {
     // fromSilence: the channel restarts its envelope from silence, as a start does, its
     // volume set at once; as a pain sequence ends, so its last shock does not fade out
     window.applyChanges = function (channelName, fromSilence = false) {
+        lastApplied[channelName] = formValues(channelName);
         // During a pain sequence the oscillator is the sequence's: restarting the on/off
         // cycle and the channel's frequency fought its shocks. The channel's settings are
         // applied once it ends.
@@ -571,8 +612,10 @@ $(document).ready(function () {
                     if (wasRunning || applied) {
                         // Cut at the shock's end and faded in as from a start: ramped
                         // from where it was, the last shock faded out over half a second.
-                        // The Apply sets the on/off cycle from the channel's settings.
-                        window.applyChanges(channelName, true);
+                        // The Apply sets the on/off cycle from the channel's settings: as
+                        // last applied, which riders have, not edits the driver has yet
+                        // to apply, which played on the driver's page alone.
+                        reapplyLastApplied(channelName);
                     } else {
                         fadeOutAndStop(osc);
                     }
