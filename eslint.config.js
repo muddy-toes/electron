@@ -80,6 +80,7 @@ const moduleScripts = [
     'public/js/emoji-response.js',
     'public/js/devices/**/*.js',
     'public/js/automated.js',
+    'public/js/emoji-tab-builder.js',
     'public/js/player/**/*.js',
     'public/js/pro-mode.js',
     'public/js/themes.js',
