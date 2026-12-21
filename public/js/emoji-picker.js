@@ -213,8 +213,6 @@ export default class EmojiPicker {
     }
 
     _buildTabs() {
-        var self = this;
-
         // Custom tabs first (left side)
         for (var i = 0; i < this.options.customTabs.length; i++) {
             var tab = this.options.customTabs[i];

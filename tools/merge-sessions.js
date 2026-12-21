@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
 const fs = require('fs').promises;
-const path = require('path');
 
 async function mergeJsonFiles() {
   const args = process.argv.slice(2);

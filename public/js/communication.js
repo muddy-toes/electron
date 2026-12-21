@@ -48,14 +48,12 @@ $(function () {
         const [kind, channel] = e.type.split('-');
         channelPlaying[channel] = kind === 'applied';
     });
-    const spinnersteps = ['\\', '|', '/', '&mdash;']
 
     let driverToken = '';
     let script = {};
     let authorizedPlaying = false;
     let scriptDuration = 0;
     let scriptVersion = 0;
-    let spinnerstep = 0;
     let transient_idx = 1;
     let firstStepStamp = 0;
     let scriptTimer = 0;
