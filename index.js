@@ -228,7 +228,8 @@ app.get('/player/:mode/:sessId', function (req, res) {
     logger('[%s] %s GET /player/%s/%s', sessId, remote_ip(req), mode, sessId);
     if ((mode === 'play' || mode === 'drive') && validSessId(sessId)){
         // joining or driving a session
-        const flags = electronState.getSessionFlags(sessId) || { driverName: 'Anonymous' };
+        // A session not started yet has no flags: {}, which || did not replace
+        const flags = { driverName: 'Anonymous', ...electronState.getSessionFlags(sessId) };
         res.render('player', {
             automatedSession: sessId.match(/^AUTO/) ? true : false,
             flags: flags,
