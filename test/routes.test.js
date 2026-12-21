@@ -150,11 +150,15 @@ test('a player URL with an unknown mode or a session ID the server would refuse 
     }
 });
 
-test('the page scripts, the shared ranges, styles, images and standalone pages are served', async () => {
+test('the page scripts, the shared ranges, styles, fonts, images and standalone pages are served', async () => {
     for (
         const url of [
             '/js/player/main.js',
             '/shared/limits.js',
+            '/fonts/fonts.css',
+            '/fonts/cabin-latin-400-normal.woff2',
+            '/css/vendor/jquery-ui-1.12.1/jquery-ui.css',
+            '/css/vendor/jquery-ui-1.12.1/images/ui-icons_cccccc_256x240.png',
             '/js/vendor/jquery-2.2.4.min.js',
             '/css/styles.css',
             '/img/bottle.png',

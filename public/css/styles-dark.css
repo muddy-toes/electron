@@ -181,7 +181,7 @@ html .ui-button.ui-state-disabled:active {
 
 .ui-button .ui-icon,
 .ui-button:hover .ui-icon {
-    background-image: url("https://code.jquery.com/ui/1.12.1/themes/ui-darkness/images/ui-icons_cccccc_256x240.png");
+    background-image: url("vendor/jquery-ui-1.12.1/images/ui-icons_cccccc_256x240.png");
 }
 
 .ui-widget-header {
