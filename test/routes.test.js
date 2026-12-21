@@ -150,10 +150,11 @@ test('a player URL with an unknown mode or a session ID the server would refuse 
     }
 });
 
-test('the page scripts, styles, images and standalone pages are served', async () => {
+test('the page scripts, the shared ranges, styles, images and standalone pages are served', async () => {
     for (
         const url of [
             '/js/player/main.js',
+            '/shared/limits.js',
             '/js/vendor/jquery-2.2.4.min.js',
             '/css/styles.css',
             '/img/bottle.png',

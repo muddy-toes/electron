@@ -4,6 +4,7 @@
  * oscillators are audio.js's.
  */
 
+import { CHANNEL_LIMITS, CONTROLS, PAIN_LIMITS } from '/shared/limits.js';
 import { loadPromode, proModeField } from '../pro-mode.js';
 import {
     fadeOutAndStop,
@@ -172,7 +173,7 @@ function stepRamps(channelName) {
         // Held to the range a channel takes, 10-3000 Hz, and the ramp ends there:
         // with no lower bound a falling ramp went below 0 Hz
         const unbounded = freq + freqRampRate;
-        freq = Math.min(electronConfig.dataTypes.frequency.max, Math.max(10, unbounded));
+        freq = Math.min(CHANNEL_LIMITS.freq[1], Math.max(CHANNEL_LIMITS.freq[0], unbounded));
         const ramped = { freq: parseFloat(freq.toFixed(1)) };
         if (freq !== unbounded) {
             $channelCol.find('input[name="freq-ramp-rate"]').val(0);
@@ -262,26 +263,26 @@ function enterApplies(target) {
 function applyToChannel(channelName, osc, ampModulator, freqModulator, ampModulator2, fromSilence = false) {
     const $channelCol = $(`#${channelName}-channel-column`);
 
-    // NOTE: If you change any of these ranges, also change them in channel-updates.js
-    validateRange($channelCol.find('input[name="frequency"]'), 10, 3000);
-    validateRange($channelCol.find('input[name="volume"]'), 0, 100);
-    validateRange($channelCol.find('input[name="am-depth"]'), 0, 100);
-    validateRange($channelCol.find('input[name="am-frequency"]'), 0, 100);
-    validateRange($channelCol.find('input[name="am2-depth"]'), 0, 100);
-    validateRange($channelCol.find('input[name="am2-frequency"]'), 0, 100);
-    validateRange($channelCol.find('input[name="fm-depth"]'), 0, 1000);
-    validateRange($channelCol.find('input[name="fm-frequency"]'), 0, 100);
-    validateRange($channelCol.find('input[name="ramp-rate"]'), 0, 10);
-    validateRange($channelCol.find('input[name="ramp-target"]'), 0, 100);
+    // Each field held to its range in shared/limits.js
+    validateRange($channelCol.find('input[name="frequency"]'), CHANNEL_LIMITS.freq);
+    validateRange($channelCol.find('input[name="volume"]'), CHANNEL_LIMITS.volume);
+    validateRange($channelCol.find('input[name="am-depth"]'), CHANNEL_LIMITS.amDepth);
+    validateRange($channelCol.find('input[name="am-frequency"]'), CHANNEL_LIMITS.amFreq);
+    validateRange($channelCol.find('input[name="am2-depth"]'), CHANNEL_LIMITS.amDepth2);
+    validateRange($channelCol.find('input[name="am2-frequency"]'), CHANNEL_LIMITS.amFreq2);
+    validateRange($channelCol.find('input[name="fm-depth"]'), CHANNEL_LIMITS.fmDepth);
+    validateRange($channelCol.find('input[name="fm-frequency"]'), CHANNEL_LIMITS.fmFreq);
+    validateRange($channelCol.find('input[name="ramp-rate"]'), CHANNEL_LIMITS.rampRate);
+    validateRange($channelCol.find('input[name="ramp-target"]'), CHANNEL_LIMITS.rampTarget);
     // Riders, and the server catching them up, hold it to -10..10: the driver's -40..40
     // played a faster ramp than every rider's
-    validateRange($channelCol.find('input[name="freq-ramp-rate"]'), -10, 10);
-    validateRange($channelCol.find('input[name="toff"]'), 0, 60);
-    validateRange($channelCol.find('input[name="ton"]'), 0, 60);
+    validateRange($channelCol.find('input[name="freq-ramp-rate"]'), CHANNEL_LIMITS.freqRampRate);
+    validateRange($channelCol.find('input[name="toff"]'), CHANNEL_LIMITS.tOff);
+    validateRange($channelCol.find('input[name="ton"]'), CHANNEL_LIMITS.tOn);
     // The ton/tatt/toff inputs only exist when promode is enabled on the server.
     // Without them fall back to the neutral continuous-signal values.
     tOn[channelName] = numberOr(proModeField('ton', $channelCol.find('input[name=ton]').val()), 0.1);
-    validateRange($channelCol.find('input[name="tatt"]'), 0, tOn[channelName]);
+    validateRange($channelCol.find('input[name="tatt"]'), [0, tOn[channelName]]);
 
     tAtt[channelName] = numberOr(proModeField('tatt', $channelCol.find('input[name=tatt]').val()), 0.1);
     tOff[channelName] = numberOr(proModeField('toff', $channelCol.find('input[name=toff]').val()), 0);
@@ -418,7 +419,7 @@ function numberOr(value, fallback) {
     return isNaN(n) ? fallback : n;
 }
 
-function validateRange(field, min, max) {
+function validateRange(field, [min, max]) {
     const value = parseFloat(field.val());
     if (value < min) {
         field.val(min);
@@ -428,13 +429,13 @@ function validateRange(field, min, max) {
 }
 
 function initSpinners() {
-    $('.spinner-volume').spinner(electronConfig.dataTypes['volume']);
-    $('.spinner-frequency').spinner(electronConfig.dataTypes['frequency']);
-    $('.spinner-change-rate').spinner(electronConfig.dataTypes['change-rate']);
+    $('.spinner-volume').spinner(CONTROLS['volume']);
+    $('.spinner-frequency').spinner(CONTROLS['frequency']);
+    $('.spinner-change-rate').spinner(CONTROLS['change-rate']);
     // The volume ramp shares the AM and FM fields' spinner, up to 100, but is held to
     // 10 on the driver's page and every rider's: its spinner stops there too
-    $('input[name=ramp-rate]').spinner('option', 'max', 10);
-    $('.spinner-on-off').spinner(electronConfig.dataTypes['on-off']);
+    $('input[name=ramp-rate]').spinner('option', 'max', CHANNEL_LIMITS.rampRate[1]);
+    $('.spinner-on-off').spinner(CONTROLS['on-off']);
 
     $('input[name=tatt], input[name=ton]').change((e) => {
         const $tgt = $(e.currentTarget);
@@ -459,7 +460,8 @@ function initSliders() {
         const sliderType = $(this).data('slider-type');
         const targetField = $(this).parent().parent().find(`input[name="${targetFieldName}"]`);
         const sliderOptions = jQuery.extend(
-            electronConfig.dataTypes[sliderType],
+            {},
+            CONTROLS[sliderType],
             {
                 value: targetField.val(),
                 slide(event, ui) {
@@ -554,15 +556,6 @@ function cancelPain(channelName) {
     appliedDuringPain[channelName] = false;
 }
 
-// The pain tool's ranges are its dialog's, and the server's: volume as a fraction,
-// 0-100 shocks, durations in seconds.
-const PAIN_LIMITS = {
-    volume: [0, 1],
-    frequency: [10, 3000],
-    numberOfShocks: [0, 100],
-    shockDuration: [0, 100],
-    timeBetweenShocks: [0, 100],
-};
 
 // A pain sequence's parameters in range, or null when one is missing or not a
 // number. They come from the dialog, whose spinners take any number typed, from a

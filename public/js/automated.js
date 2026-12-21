@@ -1,7 +1,13 @@
+/*
+ * The automated driver's form: its spinners, and a check of its ranges before it is sent.
+ */
+
+import { CONTROLS } from '/shared/limits.js';
+
 $(document).ready(() => {
     function initSpinners() {
-        $('.spinner-volume').spinner(electronConfig.dataTypes['volume']);
-        $('.spinner-frequency').spinner(electronConfig.dataTypes['frequency']);
+        $('.spinner-volume').spinner(CONTROLS['volume']);
+        $('.spinner-frequency').spinner(CONTROLS['frequency']);
     }
 
     function initValidation() {

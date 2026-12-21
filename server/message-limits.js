@@ -2,6 +2,14 @@
 // with values it can use. A driver's client is not to be trusted any more than a rider's;
 // whatever it sends reaches every rider, their audio and any device they have connected.
 
+const {
+    BOTTLE_DEFAULT_SECONDS,
+    BOTTLE_SECONDS,
+    CHANNEL_LIMITS,
+    PAIN_LIMITS,
+    RAMP_STEPS_PER_SECOND,
+} = require('../shared/limits.js');
+
 const WAVEFORMS = new Set(['none', 'sine', 'square', 'triangle', 'sawtooth']);
 
 const CHANNEL_NUMBERS = [
@@ -21,37 +29,6 @@ const CHANNEL_NUMBERS = [
     'tAtt',
 ];
 const CHANNEL_WAVEFORMS = ['amType', 'amType2', 'fmType'];
-
-// The ranges every rider clamps a channel update's numbers to, as it plays them. tAtt,
-// the attack, is clamped to tOn after.
-const CHANNEL_LIMITS = {
-    volume: [0, 100],
-    freq: [10, 3000],
-    amDepth: [0, 100],
-    amFreq: [0, 100],
-    amDepth2: [0, 100],
-    amFreq2: [0, 100],
-    fmDepth: [0, 1000],
-    fmFreq: [0, 100],
-    rampTarget: [0, 100],
-    rampRate: [0, 10],
-    freqRampRate: [-10, 10],
-    tOn: [0, 60],
-    tOff: [0, 60],
-};
-
-// The pain tool's ranges are its dialog's: volume as a fraction, 0-100 shocks, and
-// durations in seconds.
-const PAIN_LIMITS = {
-    volume: [0, 1],
-    frequency: [10, 3000],
-    numberOfShocks: [0, 100],
-    shockDuration: [0, 100],
-    timeBetweenShocks: [0, 100],
-};
-
-const BOTTLE_SECONDS = [1, 60];
-const BOTTLE_DEFAULT_SECONDS = 5;
 
 // A finite number from a number or numeric text, else null. A driver's empty field
 // arrives as null (JSON has no NaN), and the player reads null as 0, so null is kept.
@@ -112,12 +89,8 @@ function cleanBottleSeconds(value) {
     return Number.isFinite(secs) && secs > 0 ? clamp(secs, BOTTLE_SECONDS) : BOTTLE_DEFAULT_SECONDS;
 }
 
-// The ranges the player clamps a channel's ramps to, and how often its ramps step: the
-// volume by rampRate / 10 and the frequency by freqRampRate, 10 times a second.
-const RAMP_RATE = [0, 10];
-const FREQ_RAMP_RATE = [-10, 10];
-const FREQUENCY = [10, 3000];
-const RAMP_STEPS_PER_SECOND = 10;
+// The ranges the player clamps a channel's ramps to (shared/limits.js)
+const { rampRate: RAMP_RATE, freqRampRate: FREQ_RAMP_RATE, freq: FREQUENCY } = CHANNEL_LIMITS;
 
 // A stored channel update as it stands ms later: its volume and frequency moved along
 // their ramps as far as a player would have taken them, and a ramp that has finished

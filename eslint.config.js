@@ -5,10 +5,9 @@
 // dprint's (`npm run format`).
 // Run with `npm run lint`; most findings fix themselves with `npx eslint --fix`.
 //
-// The player's page scripts are classic scripts that share globals, loaded by the
-// views in the order they need. The names below are those globals, listed so the lint
-// passes and catches new ones; restructuring the front end into ES modules is meant
-// to replace each with an import, and to empty these lists.
+// The page scripts are ES modules, but for home.js and the vendored libraries, which
+// give them the globals below: jQuery, p5 and socket.io, and the page's settings the
+// views write. shared/ holds what the server and the page both use.
 
 const js = require('@eslint/js');
 const globals = require('globals');
@@ -74,17 +73,13 @@ const viewGlobals = Object.fromEntries([
     'emojiPickerConfig',
 ].map((name) => [name, 'readonly']));
 
-// Defined by one page script and used by another
-const sharedGlobals = Object.fromEntries([
-    // config.js
-    'electronConfig',
-].map((name) => [name, 'readonly']));
 
 // The page scripts loaded as ES modules
 const moduleScripts = [
     'public/js/emoji-picker.js',
     'public/js/emoji-response.js',
     'public/js/devices/**/*.js',
+    'public/js/automated.js',
     'public/js/player/**/*.js',
     'public/js/pro-mode.js',
     'public/js/themes.js',
@@ -123,18 +118,20 @@ module.exports = [
                 ...globals.jquery,
                 ...p5Globals,
                 ...viewGlobals,
-                ...sharedGlobals,
             },
         },
         rules: {
             // A classic script's top-level names are what the others use
             'no-unused-vars': ['warn', { vars: 'local', args: 'none', caughtErrors: 'none' }],
-            // The script that defines a shared global, listed above, is not redeclaring it
-            'no-redeclare': ['error', { builtinGlobals: false }],
         },
     },
     {
         files: moduleScripts,
         languageOptions: { sourceType: 'module' },
+    },
+    {
+        // Run by the server and the page both: plain JavaScript, no globals of either
+        files: ['shared/**/*.js'],
+        languageOptions: { sourceType: 'module', globals: {} },
     },
 ];

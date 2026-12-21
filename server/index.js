@@ -296,6 +296,8 @@ app.get('/emoji-tab-builder.html', (req, res) => res.redirect(301, '/emoji-tab-b
 
 // init the server!
 app.use(express.static(path.join(__dirname, '..', 'public')));
+// The ranges the server and the page share
+app.use('/shared', express.static(path.join(__dirname, '..', 'shared')));
 server.listen(
     LISTEN_PORT,
     LISTEN_ADDR,

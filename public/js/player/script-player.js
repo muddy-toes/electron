@@ -4,6 +4,7 @@
  * plays one the same way, for themselves.
  */
 
+import { CHANNEL_LIMITS, RAMP_STEPS_PER_SECOND } from '/shared/limits.js';
 import { togglePromode } from '../pro-mode.js';
 import { executePain, painRunning } from './channels.js';
 import { transientMessage } from './session.js';
@@ -25,25 +26,29 @@ const SCRIPT_INTERVAL = 250; // ms
  */
 export function stepAfter(message, ms) {
     const out = { ...message };
-    const steps = Math.floor(Math.max(0, ms) / 100);
+    const steps = Math.floor(Math.max(0, ms) / 1000 * RAMP_STEPS_PER_SECOND);
     if (steps === 0) return out;
     const volume = parseFloat(out['volume']);
     const target = parseFloat(out['rampTarget']);
-    const rate = Math.min(10, Math.max(0, parseFloat(out['rampRate']) || 0));
+    const rate = clamp(parseFloat(out['rampRate']) || 0, CHANNEL_LIMITS.rampRate);
     if (rate > 0 && Number.isFinite(volume) && Number.isFinite(target)) {
-        const moved = rate / 10 * steps;
+        const moved = rate / RAMP_STEPS_PER_SECOND * steps;
         out['volume'] = target > volume ? Math.min(target, volume + moved) : Math.max(target, volume - moved);
         if (Math.abs(out['volume'] - target) < 0.0005) out['rampRate'] = 0;
     }
     const freq = parseFloat(out['freq']);
-    const freqRate = Math.min(10, Math.max(-10, parseFloat(out['freqRampRate']) || 0));
+    const freqRate = clamp(parseFloat(out['freqRampRate']) || 0, CHANNEL_LIMITS.freqRampRate);
     if (freqRate !== 0 && Number.isFinite(freq)) {
         const tenths = (value) => Math.round(value * 10) / 10;
         const unbounded = tenths(tenths(freq + freqRate) + tenths(freqRate) * (steps - 1));
-        out['freq'] = Math.min(3000, Math.max(10, unbounded));
+        out['freq'] = clamp(unbounded, CHANNEL_LIMITS.freq);
         if (out['freq'] !== unbounded) out['freqRampRate'] = 0;
     }
     return out;
+}
+
+function clamp(value, [min, max]) {
+    return Math.min(max, Math.max(min, value));
 }
 
 function formatTime(seconds) {

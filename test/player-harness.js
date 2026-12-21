@@ -217,7 +217,8 @@ function takeModuleScripts(html) {
 async function linkModules(context, entries, modules) {
     const load = (url) => {
         if (!modules.has(url)) {
-            const file = path.join(PUBLIC, decodeURIComponent(new URL(url).pathname));
+            const pathname = decodeURIComponent(new URL(url).pathname);
+            const file = path.join(pathname.startsWith('/shared/') ? ROOT : PUBLIC, pathname);
             modules.set(url, new vm.SourceTextModule(fs.readFileSync(file, 'utf8'), { context, identifier: url }));
         }
         return modules.get(url);

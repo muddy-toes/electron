@@ -24,6 +24,7 @@
   "includes": [
     "*.js",
     "server/**/*.js",
+    "shared/**/*.js",
     "public/js/**/*.js",
     "test/**/*.js",
     "tools/**/*.js"

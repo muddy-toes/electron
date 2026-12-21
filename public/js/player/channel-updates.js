@@ -4,11 +4,12 @@
  * channel's controls, in the ranges the controls take, and start or stop the channel.
  */
 
+import { CHANNEL_LIMITS } from '/shared/limits.js';
 import { applyChanges, stopChannel } from './channels.js';
 
-// helper function to keep values in the correct ranges
-function clamp(a, b, c) {
-    return Math.max(b, Math.min(c, a));
+// A field's value held to its range in shared/limits.js
+function clamp(value, [min, max]) {
+    return Math.max(min, Math.min(max, value));
 }
 
 /** Follows the server's channel updates while `mayPlay()` */
@@ -29,25 +30,24 @@ export function followChannelUpdates(session, mayPlay) {
             if (!mayPlay()) return;
 
             const $channelCol = $(`#${channel}-channel-column`);
-            // NOTE: If you change any of these ranges, also change it in applyChanges in public/js/player/channels.js
-            $channelCol.find('input[name="volume"]').val(clamp(msg.volume, 0, 100));
-            $channelCol.find('input[name="frequency"]').val(clamp(msg.freq, 10, 3000));
+            $channelCol.find('input[name="volume"]').val(clamp(msg.volume, CHANNEL_LIMITS.volume));
+            $channelCol.find('input[name="frequency"]').val(clamp(msg.freq, CHANNEL_LIMITS.freq));
             $channelCol.find('select[name="am-type"]').val(msg.amType).selectmenu('refresh');
-            $channelCol.find('input[name="am-depth"]').val(clamp(msg.amDepth, 0, 100));
-            $channelCol.find('input[name="am-frequency"]').val(clamp(msg.amFreq, 0, 100));
+            $channelCol.find('input[name="am-depth"]').val(clamp(msg.amDepth, CHANNEL_LIMITS.amDepth));
+            $channelCol.find('input[name="am-frequency"]').val(clamp(msg.amFreq, CHANNEL_LIMITS.amFreq));
             $channelCol.find('select[name="am2-type"]').val(msg.amType2).selectmenu('refresh');
-            $channelCol.find('input[name="am2-depth"]').val(clamp(msg.amDepth2, 0, 100));
-            $channelCol.find('input[name="am2-frequency"]').val(clamp(msg.amFreq2, 0, 100));
+            $channelCol.find('input[name="am2-depth"]').val(clamp(msg.amDepth2, CHANNEL_LIMITS.amDepth2));
+            $channelCol.find('input[name="am2-frequency"]').val(clamp(msg.amFreq2, CHANNEL_LIMITS.amFreq2));
             $channelCol.find('select[name="fm-type"]').val(msg.fmType).selectmenu('refresh');
-            $channelCol.find('input[name="fm-depth"]').val(clamp(msg.fmDepth, 0, 1000));
-            $channelCol.find('input[name="fm-frequency"]').val(clamp(msg.fmFreq, 0, 100));
-            $channelCol.find('input[name="ramp-rate"]').val(clamp(msg.rampRate, 0, 10));
-            $channelCol.find('input[name="ramp-target"]').val(clamp(msg.rampTarget, 0, 100));
-            $channelCol.find('input[name="freq-ramp-rate"]').val(clamp(msg.freqRampRate, -10, 10));
-            $channelCol.find('input[name="ton"]').val(clamp(msg.tOn, 0, 60));
+            $channelCol.find('input[name="fm-depth"]').val(clamp(msg.fmDepth, CHANNEL_LIMITS.fmDepth));
+            $channelCol.find('input[name="fm-frequency"]').val(clamp(msg.fmFreq, CHANNEL_LIMITS.fmFreq));
+            $channelCol.find('input[name="ramp-rate"]').val(clamp(msg.rampRate, CHANNEL_LIMITS.rampRate));
+            $channelCol.find('input[name="ramp-target"]').val(clamp(msg.rampTarget, CHANNEL_LIMITS.rampTarget));
+            $channelCol.find('input[name="freq-ramp-rate"]').val(clamp(msg.freqRampRate, CHANNEL_LIMITS.freqRampRate));
+            $channelCol.find('input[name="ton"]').val(clamp(msg.tOn, CHANNEL_LIMITS.tOn));
             const ton_current = parseFloat($channelCol.find('input[name="ton"]').val());
-            $channelCol.find('input[name="toff"]').val(clamp(msg.tOff, 0, 60));
-            $channelCol.find('input[name="tatt"]').val(clamp(msg.tAtt, 0, ton_current));
+            $channelCol.find('input[name="toff"]').val(clamp(msg.tOff, CHANNEL_LIMITS.tOff));
+            $channelCol.find('input[name="tatt"]').val(clamp(msg.tAtt, [0, ton_current]));
             session.playing[channel] = !!msg.active;
             if (msg.active) {
                 applyChanges(channel);
