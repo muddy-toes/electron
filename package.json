@@ -2,7 +2,12 @@
   "name": "electron",
   "version": "2.0.0",
   "description": "Web-based collaborative audio generation software",
+  "engines": {
+    "node": "^22.22.2 || >=24.15.0"
+  },
   "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
     "test": "node --test --test-timeout=10000 test/"
   },
   "dependencies": {
