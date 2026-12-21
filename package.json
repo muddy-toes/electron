@@ -9,6 +9,8 @@
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "lint": "eslint .",
+    "format": "dprint fmt",
+    "format:check": "dprint check",
     "test": "node --test --test-timeout=10000 test/"
   },
   "dependencies": {
@@ -22,6 +24,8 @@
     "socket.io": "^4.8.4"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "dprint": "^0.67.1",
     "eslint": "^10.17.0",
     "globals": "^17.15.0"
   },
