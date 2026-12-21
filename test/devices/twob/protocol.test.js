@@ -15,7 +15,7 @@ process.on('warning', warning => {
 });
 
 const protocol = import(
-    pathToFileURL(path.join(__dirname, '..', 'public', 'js', 'devices', 'twob', 'protocol.js')).href
+    pathToFileURL(path.join(__dirname, '..', '..', '..', 'public', 'js', 'devices', 'twob', 'protocol.js')).href
 );
 
 function frameOf(crc8, command, payload) {

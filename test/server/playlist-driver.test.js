@@ -5,10 +5,10 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { shuffled } = require('../server/playlist-driver.js');
-const ElectronState = require('../server/electron-state.js');
-const socketHandler = require('../server/socket-handler.js');
-const { FakeSocket } = require('./fake-socket.js');
+const { shuffled } = require('../../server/playlist-driver.js');
+const ElectronState = require('../../server/electron-state.js');
+const socketHandler = require('../../server/socket-handler.js');
+const { FakeSocket } = require('../helpers/fake-socket.js');
 
 test('a shuffled playlist comes out in every order about as often', () => {
     const counts = {};
@@ -114,7 +114,7 @@ test('a playlist file of a version not supported plays none of its steps', (t) =
 
 // --- playing files ---------------------------------------------------------
 
-const PlaylistDriver = require('../server/playlist-driver.js');
+const PlaylistDriver = require('../../server/playlist-driver.js');
 
 // A session as the playlist driver sees it, with riders that keep what they are sent
 function fakeSession(riderCount = 1) {

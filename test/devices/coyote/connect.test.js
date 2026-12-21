@@ -12,9 +12,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const vm = require('node:vm');
-const { FakeBluetooth, settle } = require('./fake-bluetooth.js');
+const { FakeBluetooth, settle } = require('../../helpers/fake-bluetooth.js');
 
-const DEVICES = path.join(__dirname, '..', 'public', 'js', 'devices');
+const DEVICES = path.join(__dirname, '..', '..', '..', 'public', 'js', 'devices');
 const SAMPLE_EXPORTS = ['startDeviceClock', 'sampleOscillators', 'frequencyBandsOf'];
 
 // coyote.js and what it imports, linked and run in context: its exports and

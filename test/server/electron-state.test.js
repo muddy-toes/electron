@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const ElectronState = require('../server/electron-state.js');
+const ElectronState = require('../../server/electron-state.js');
 
 // A database file of its own, deleted after the test. ElectronState resolves its path,
 // so ':memory:' would be a file named so in the working directory.

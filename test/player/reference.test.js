@@ -1,21 +1,21 @@
 'use strict';
 
 // The reference recording of the player page. It plays fixed sessions through the real
-// page (see player-harness.js) and compares what the page did to its audio, and sent to
+// page (see helpers/player-harness.js) and compares what the page did to its audio, and sent to
 // the server, with test/fixtures/player-reference.txt, line by line.
 //
 // A refactor must leave the recording as it is. A change meant to alter what plays
 // updates it, in its own commit that says what changed:
 //
-//   UPDATE_REFERENCE=1 node --test test/player-reference.test.js
+//   UPDATE_REFERENCE=1 node --experimental-vm-modules --test test/player/reference.test.js
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadPlayer } = require('./player-harness.js');
+const { loadPlayer } = require('../helpers/player-harness.js');
 
-const REFERENCE = path.join(__dirname, 'fixtures', 'player-reference.txt');
+const REFERENCE = path.join(__dirname, '..', 'fixtures', 'player-reference.txt');
 
 // A channel update as the driver's page sends it, with the fields left out set as a
 // page with Pro Mode on sends them

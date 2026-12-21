@@ -5,7 +5,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPlayer } = require('./player-harness.js');
+const { loadPlayer } = require('../helpers/player-harness.js');
 
 test("the device panels' and the emoji responses' modules load and run in the player page", async (t) => {
     const page = await loadPlayer({ features: { coyote: true, twobridge: true, emojiResponses: true } });

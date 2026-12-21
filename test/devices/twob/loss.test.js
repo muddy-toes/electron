@@ -15,7 +15,7 @@ process.on('warning', warning => {
     if (warning.code !== 'MODULE_TYPELESS_PACKAGE_JSON') console.warn(warning);
 });
 
-const js = name => pathToFileURL(path.join(__dirname, '..', 'public', 'js', 'devices', 'twob', name)).href;
+const js = name => pathToFileURL(path.join(__dirname, '..', '..', '..', 'public', 'js', 'devices', 'twob', name)).href;
 const modules = Promise.all([import(js('two-b.js')), import(js('protocol.js'))]);
 
 // A port with a box on it. mode: 'ok', 'failWrites' (every write rejects), 'silent'

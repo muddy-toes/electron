@@ -15,7 +15,7 @@ const { FakeAudioContext, FakeOfflineAudioContext, FakeAudioParam, FakeAudioNode
     './fake-audio.js',
 );
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = path.join(__dirname, '..', '..');
 const ORIGIN = 'http://electron.test';
 
 // Timers, animation frames, Date.now and performance.now on one clock, in ms
