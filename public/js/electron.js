@@ -424,7 +424,10 @@ $(document).ready(function () {
                 // Where the ramp has got to, for what a reconnecting driver resends
                 const ramped = { volume: parseFloat(volume) };
 
-                if (volume == rampTarget) {
+                // At the target to the field's 0.001: a target such as 7.000000000000001,
+                // from a script's 0.07 times 100, was never reached exactly, and the ramp
+                // ran on for good, pulling back every volume the driver typed
+                if (Math.abs(Number(volume) - rampTarget) < 0.0005) {
                     // ramp finished executing
                     $channelCol.find('input[name="ramp-rate"]').val(0);
                     noteRamped(channelName, 'ramp-rate', 0);
