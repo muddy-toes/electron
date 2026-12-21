@@ -70,8 +70,9 @@
     </div>
 
     <div id="faq" class="footnotes">
-      <h2 style="cursor:pointer;" id="faq-open">Frequently Asked Questions <span>(please read if you are new here!)</span></h2>
-      <div style="max-height: 0; overflow: hidden; transition: max-height 500ms ease-in-out;" id="faq-content">
+      <%# Folds as a group on the player does, its chevron showing which way; closed to start %>
+      <h2><button type="button" class="group-toggle" id="faq-toggle" aria-expanded="false" aria-controls="faq-content">Frequently Asked Questions <span class="faq-note">Please read these if you are new here</span></button></h2>
+      <div style="max-height: 0; overflow: hidden; transition: max-height 500ms ease-in-out;" id="faq-content" inert>
         <br>
         <ol>
           <li>
@@ -146,7 +147,6 @@
             </p>
           </li>
         </ol>
-        <button class="home-btn" style="margin-bottom: 10px;" id="faq-close">Click here to close the FAQ</button>
       </div>
     </div>
 

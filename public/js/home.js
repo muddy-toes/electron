@@ -29,8 +29,13 @@ async function joinSession(sessionId) {
     }
 }
 
+// The FAQ slides open under its heading, whose chevron turns; closed, nothing in it can
+// be reached by Tab
 function showFaq(shown) {
-    document.getElementById('faq-content').style.maxHeight = shown ? '2000px' : '0';
+    const content = document.getElementById('faq-content');
+    content.style.maxHeight = shown ? '2000px' : '0';
+    content.inert = !shown;
+    document.getElementById('faq-toggle').setAttribute('aria-expanded', String(shown));
 }
 
 // ---------------------------------------------------------------------------
@@ -42,5 +47,4 @@ on('join-session-btn', () => joinSession(document.getElementById('session-id').v
 on('create-automated-session', () => window.location = '/config-automated-driver/');
 on('create-session', () => window.location = `/player/drive/${generateSessionId()}`);
 on('play-solo', () => window.location = '/player/play/solo/');
-on('faq-open', () => showFaq(true));
-on('faq-close', () => showFaq(false));
+on('faq-toggle', (event) => showFaq(event.currentTarget.getAttribute('aria-expanded') !== 'true'));

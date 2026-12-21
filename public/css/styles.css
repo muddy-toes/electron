@@ -513,8 +513,11 @@ h2 {
     float: none;
 }
 
-.footnotes h2 span {
-    color: red;
+/* A note beside the FAQ's heading, as a folded group's summary beside its name */
+.footnotes h2 .faq-note {
+    font-size: 14px;
+    font-weight: 400;
+    opacity: 0.75;
 }
 
 #sketch-holder-wrapper {
