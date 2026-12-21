@@ -126,6 +126,11 @@ module.exports = [
         languageOptions: { sourceType: 'module' },
     },
     {
+        // Run on the audio thread, with an AudioWorklet's globals only
+        files: ['public/js/**/*.worklet.js'],
+        languageOptions: { sourceType: 'module', globals: { ...globals.audioWorklet } },
+    },
+    {
         // Run by the server and the page both: plain JavaScript, no globals of either
         files: ['shared/**/*.js'],
         languageOptions: { sourceType: 'module', globals: {} },

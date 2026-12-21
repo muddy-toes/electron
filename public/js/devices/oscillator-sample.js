@@ -8,8 +8,11 @@ import { leftOsc, rightOsc, wavLa, wavLa2, wavLf, wavRa, wavRa2, wavRf } from '.
 // How often the device loop takes a sample: 40 per second, a Coyote V3 slot each.
 const DEVICE_SAMPLE_MS = 25;
 
-// Frames per audio callback for the device clock: ~10.7 ms at 48 kHz.
-const DEVICE_CLOCK_BUFFER_FRAMES = 512;
+// Frames between the device clock's audio wake-ups: ~10.7 ms at 48 kHz.
+const DEVICE_CLOCK_FRAMES = 512;
+
+// The device clock's audio side, an AudioWorklet module
+const DEVICE_CLOCK_WORKLET = '/js/devices/device-clock.worklet.js';
 
 // Calls `tick` every DEVICE_SAMPLE_MS on average, and returns a function that stops it.
 // Two things wake it: a timer, and the page's audio. A hidden tab throttles the page's
@@ -17,6 +20,8 @@ const DEVICE_CLOCK_BUFFER_FRAMES = 512;
 // running; the browser can suspend the audio, but the timer keeps going. Each wake-up
 // runs the ticks that have come due, so the rate holds although neither lands on 25 ms,
 // and after a gap the clock resumes rather than catching up in a burst.
+// The audio wakes it through a worklet, which loads in the background: until it has,
+// or where it cannot, the timer alone runs it.
 function startDeviceClock(tick) {
     let due = performance.now();
     const runDue = () => {
@@ -32,7 +37,7 @@ function startDeviceClock(tick) {
 
     const interval = setInterval(runDue, DEVICE_SAMPLE_MS);
     const context = typeof getAudioContext === 'function' ? getAudioContext() : null;
-    if (!context || typeof context.createScriptProcessor !== 'function') {
+    if (!context?.audioWorklet || typeof AudioWorkletNode !== 'function') {
         return () => clearInterval(interval);
     }
 
@@ -41,18 +46,33 @@ function startDeviceClock(tick) {
         context.resume();
     }
 
-    const node = context.createScriptProcessor(DEVICE_CLOCK_BUFFER_FRAMES, 1, 1);
-    const silence = context.createGain();
-    silence.gain.value = 0;
-    node.onaudioprocess = runDue;
-    node.connect(silence);
-    silence.connect(context.destination);
+    let stopped = false;
+    let node = null;
+    let silence = null;
+    // Each module is loaded once per context, however often it is asked for
+    context.audioWorklet.addModule(DEVICE_CLOCK_WORKLET).then(() => {
+        if (stopped) return;
+        node = new AudioWorkletNode(context, 'device-clock', {
+            numberOfInputs: 0,
+            outputChannelCount: [1],
+            processorOptions: { frames: DEVICE_CLOCK_FRAMES },
+        });
+        // Silent, but connected: the audio renders only what reaches the output
+        silence = context.createGain();
+        silence.gain.value = 0;
+        node.port.onmessage = runDue;
+        node.connect(silence);
+        silence.connect(context.destination);
+    }, (e) => console.warn('The device clock runs on the timer alone:', e));
 
     return () => {
+        stopped = true;
         clearInterval(interval);
-        node.onaudioprocess = null;
-        node.disconnect();
-        silence.disconnect();
+        if (node) {
+            node.port.onmessage = null;
+            node.disconnect();
+            silence.disconnect();
+        }
     };
 }
 

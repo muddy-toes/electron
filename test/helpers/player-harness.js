@@ -11,9 +11,14 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ejs = require('ejs');
 const { JSDOM, VirtualConsole, requestInterceptor } = require('jsdom');
-const { FakeAudioContext, FakeOfflineAudioContext, FakeAudioParam, FakeAudioNode, FakeOscillator } = require(
-    './fake-audio.js',
-);
+const {
+    FakeAudioContext,
+    FakeOfflineAudioContext,
+    FakeAudioParam,
+    FakeAudioNode,
+    FakeAudioWorkletNode,
+    FakeOscillator,
+} = require('./fake-audio.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const ORIGIN = 'http://electron.test';
@@ -312,7 +317,7 @@ async function loadPlayer({ mode = 'play', sessId = 'reference1', features = {},
             win.AudioNode = FakeAudioNode;
             win.OscillatorNode = FakeOscillator;
             // There, as in a browser: p5.sound polyfills worklets on a page without it
-            win.AudioWorkletNode = class {};
+            win.AudioWorkletNode = FakeAudioWorkletNode;
             win.io = () => socket;
             // p5.sound's bundled Tone.js clock ticks from a worker; nothing here uses it
             win.URL.createObjectURL = () => 'blob:fake';

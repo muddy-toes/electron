@@ -133,6 +133,19 @@ class FakeAudioNode {
     }
 }
 
+// An AudioWorkletNode, whose processor never runs: a test posts its messages with
+// `port.receive(data)`.
+class FakeAudioWorkletNode extends FakeAudioNode {
+    constructor(context, name, options = {}) {
+        super(context, `worklet:${name}`, {}, { options, numberOfInputs: options.numberOfInputs ?? 1 });
+        this.port = {
+            onmessage: null,
+            postMessage() {},
+            receive: (data) => this.port.onmessage?.({ data }),
+        };
+    }
+}
+
 class FakeScheduledSource extends FakeAudioNode {
     constructor(context, kind, params, extra) {
         super(context, kind, params, extra);
@@ -231,10 +244,17 @@ class FakeAudioContext {
         this.onstatechange = null;
     }
 
-    // p5.sound 1.x loads its worklet processors at start, and holds the sketch's setup()
-    // until they have loaded; none of them is used here
+    // Loads nothing, and keeps the modules' URLs. p5.sound 1.x loads its worklet
+    // processors at start, and holds the sketch's setup() until they have loaded.
     get audioWorklet() {
-        return { addModule: () => Promise.resolve() };
+        const modules = (this._worklets ||= []);
+        return {
+            modules,
+            addModule: (url) => {
+                modules.push(url);
+                return Promise.resolve();
+            },
+        };
     }
 
     get currentTime() {
@@ -373,4 +393,11 @@ class FakeOfflineAudioContext extends FakeAudioContext {
     }
 }
 
-module.exports = { FakeAudioContext, FakeOfflineAudioContext, FakeAudioParam, FakeAudioNode, FakeOscillator };
+module.exports = {
+    FakeAudioContext,
+    FakeOfflineAudioContext,
+    FakeAudioParam,
+    FakeAudioNode,
+    FakeAudioWorkletNode,
+    FakeOscillator,
+};
