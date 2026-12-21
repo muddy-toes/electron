@@ -527,7 +527,8 @@ h2 {
     background: #FFF;
     border-radius: 5px;
     box-sizing: border-box;
-    margin: var(--gap) auto 0;
+    /* Room under the last one, which would end flush with the page */
+    margin: var(--gap) auto 40px;
     padding: 20px 25px;
     width: var(--column);
     text-align: left;
