@@ -24,4 +24,4 @@ services:
       name: electron-data
       mountPath: /app/data
       sizeGB: 1
-    healthCheckPath: /
+    healthCheckPath: /healthz

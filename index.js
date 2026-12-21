@@ -130,6 +130,17 @@ const automatedDriverLimiter = rateLimit({
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
+// For a host's health checks, which rendered the home page every 30 seconds: answers
+// ok while the server runs and its database answers, and logs nothing
+app.get('/healthz', function (req, res) {
+    try {
+        electronState.statement('SELECT 1').get();
+        res.type('text/plain').send('ok');
+    } catch (err) {
+        res.status(503).type('text/plain').send('database unavailable');
+    }
+});
+
 // home page
 app.get('/', function (req, res) {
     logger("[] %s GET /", remote_ip(req));
