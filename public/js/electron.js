@@ -19,6 +19,8 @@ $(document).ready(function () {
     const START_FADE_SECS = 0.5;
     // Each channel's two AM depths as applied (0-1), before they are held to its volume
     const amDepths = { left: [0, 0], right: [0, 0] };
+    // Whether Apply was used on a channel during its pain sequence, to apply at its end
+    const appliedDuringPain = { left: false, right: false };
 
     // init all the different UI elements
     initSpinners();
@@ -52,7 +54,8 @@ $(document).ready(function () {
         const $channelCol = $(`#${channelName}-channel-column`);
 
         $channelCol.find('.apply-btn').click(function () {
-            applyChanges(channelName, osc, ampModulator, freqModulator, ampModulator2);
+            // window.applyChanges, which holds the change back during a pain sequence
+            window.applyChanges(channelName);
             // send event to communication module can capture it
             $(window).trigger('applied-' + channelName);
         });
@@ -77,7 +80,7 @@ $(document).ready(function () {
         return !$target.is('input') || $target.closest('.channel-column').length > 0;
     }
 
-    function applyChanges(channelName, osc, ampModulator, freqModulator, ampModulator2) {
+    function applyChanges(channelName, osc, ampModulator, freqModulator, ampModulator2, fromSilence = false) {
         const $channelCol = $(`#${channelName}-channel-column`);
 
         // NOTE: If you change any of these ranges, also change it in in the socket.on in public/js/communication.js
@@ -131,7 +134,7 @@ $(document).ready(function () {
 
         // A channel starting from stopped is silent until its envelope's attack, which
         // fades it in: its volume and AM are set at once. A playing one ramps to them.
-        const starting = !osc.started;
+        const starting = !osc.started || fromSilence;
         const volumeSecs = starting ? 0 : START_FADE_SECS;
         rampVolume(osc, volume, volumeSecs);
         amDepths[channelName] = [amActive ? amDepth : 0, amActive2 ? amDepth2 : 0];
@@ -416,11 +419,20 @@ $(document).ready(function () {
 
     // couple of global functions that get executed
     // when clicking buttons or pressing return or escape
-    window.applyChanges = function (channelName) {
+    // fromSilence: the channel restarts its envelope from silence, as a start does, its
+    // volume set at once; as a pain sequence ends, so its last shock does not fade out
+    window.applyChanges = function (channelName, fromSilence = false) {
+        // During a pain sequence the oscillator is the sequence's: restarting the on/off
+        // cycle and the channel's frequency fought its shocks. The channel's settings are
+        // applied once it ends.
+        if (painInProgress[channelName]) {
+            appliedDuringPain[channelName] = true;
+            return;
+        }
         if (channelName == 'left') {
-            applyChanges('left', leftOsc, modL, fModL, modL2);
+            applyChanges('left', leftOsc, modL, fModL, modL2, fromSilence);
         } else if (channelName == 'right') {
-            applyChanges('right', rightOsc, modR, fModR, modR2);
+            applyChanges('right', rightOsc, modR, fModR, modR2, fromSilence);
         }
     };
 
@@ -433,6 +445,7 @@ $(document).ready(function () {
         painTimeouts[channelName].forEach(clearTimeout);
         painTimeouts[channelName] = [];
         painInProgress[channelName] = false;
+        appliedDuringPain[channelName] = false;
     }
 
     // The pain tool's ranges are its dialog's, and the server's: volume as a fraction,
@@ -493,11 +506,6 @@ $(document).ready(function () {
             return;
         }
 
-        // Save tOn/tOff state before clearing it
-        const savedState = {
-            tOnOffActive: onOffTimeouts[channelName] !== null
-        };
-
         let osc;
         if (channelName == 'left') {
             osc = leftOsc;
@@ -513,12 +521,23 @@ $(document).ready(function () {
 
         const wasRunning = osc.started;
 
-        // The envelope is held open, so an off phase does not swallow the shocks
-        osc.amp(0, 0);
-        rampGain(osc.envelope.gain, 1, 0);
+        // The shocks alone: silent between them, and at full strength in them. Each gain
+        // is set now, dropping what was scheduled on it: p5's amp(v, 0) left an attack
+        // or fade still to come in place, which filled the gaps between shocks. The
+        // envelope is held open, so an off phase does not swallow them, and the AM,
+        // added to the volume, is taken out.
+        setGainNow(osc.output.gain, 0);
+        setGainNow(osc.envelope.gain, 1);
+        const [mod, mod2] = channelName == 'left' ? [modL, modL2] : [modR, modR2];
+        setGainNow(mod.output.gain, 0);
+        setGainNow(mod2.output.gain, 0);
+        // The FM, too, swept the shocks' frequency, below 0 Hz with a depth over it
+        const fMod = channelName == 'left' ? fModL : fModR;
+        setGainNow(fMod.output.gain, 0);
         osc.freq(parameters.frequency);
         osc.start();
         painInProgress[channelName] = true;
+        appliedDuringPain[channelName] = false;
 
         let timer = 0;
 
@@ -527,27 +546,28 @@ $(document).ready(function () {
         // effect
         for (let i = 0; i < parameters.numberOfShocks; i++) {
             timer += parameters.timeBetweenShocks * 1000;
-            painTimeouts[channelName].push(setTimeout(() => { osc.amp(parameters.volume, 0); }, timer));
+            painTimeouts[channelName].push(setTimeout(() => { setGainNow(osc.output.gain, parameters.volume); }, timer));
             timer += parameters.shockDuration * 1000;
             if (i == parameters.numberOfShocks - 1) {
-                // last shock, let's restore the previous parameters
+                // last shock, let's restore the previous parameters. A channel the
+                // driver started during the sequence plays on too: stopped here, it
+                // stopped on every rider while the session had it playing.
                 painTimeouts[channelName].push(setTimeout(() => {
                     painTimeouts[channelName] = [];
                     painInProgress[channelName] = false;
-                    if (wasRunning) {
-                        window.applyChanges(channelName);
-
-                        // Only restore tOn/tOff if it was running before pain
-                        if (!savedState.tOnOffActive) {
-                            clearTimeout(onOffTimeouts[channelName]);
-                            onOffTimeouts[channelName] = null;
-                        }
+                    const applied = appliedDuringPain[channelName];
+                    appliedDuringPain[channelName] = false;
+                    if (wasRunning || applied) {
+                        // Cut at the shock's end and faded in as from a start: ramped
+                        // from where it was, the last shock faded out over half a second.
+                        // The Apply sets the on/off cycle from the channel's settings.
+                        window.applyChanges(channelName, true);
                     } else {
                         fadeOutAndStop(osc);
                     }
                 }, timer));
             } else {
-                painTimeouts[channelName].push(setTimeout(() => { osc.amp(0, 0); }, timer));
+                painTimeouts[channelName].push(setTimeout(() => { setGainNow(osc.output.gain, 0); }, timer));
             }
         }
     };
