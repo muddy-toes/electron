@@ -24,6 +24,9 @@ RUN mkdir -p /app/data
 
 ENV NODE_ENV=production
 ENV PORT=5000
+# The database lives in the volume every deploy config mounts at /app/data; written
+# beside the code, it was lost on every deploy
+ENV DB_PATH=/app/data/electron-state.sqlite3
 
 EXPOSE 5000
 

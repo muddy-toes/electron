@@ -6,6 +6,8 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=5000
+      # Behind a reverse proxy, the number of proxies in front of the server
+      # - TRUST_PROXY=1
     volumes:
       # Persistent storage for SQLite database
       - electron-data:/app/data
