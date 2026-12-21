@@ -38,7 +38,7 @@ function showFaq(shown) {
 const on = (id, handler) => document.getElementById(id).addEventListener('click', handler);
 
 document.getElementById('session-id').addEventListener('keyup', () => showWarning(false));
-on('join-session', () => joinSession(document.getElementById('session-id').value));
+on('join-session-btn', () => joinSession(document.getElementById('session-id').value));
 on('create-automated-session', () => window.location = '/config-automated-driver/');
 on('create-session', () => window.location = `/player/drive/${generateSessionId()}`);
 on('play-solo', () => window.location = '/player/play/solo/');

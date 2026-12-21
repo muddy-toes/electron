@@ -37,7 +37,7 @@ before(async () => {
         `module.exports = ${
             JSON.stringify({
                 listen_addr: '127.0.0.1',
-                features: { promode: true, trafficLight: true, coyote: false, twobridge: false, emojiResponses: false },
+                features: { promode: true, trafficLight: true, coyote: true, twobridge: true, emojiResponses: true },
                 security: { rateLimit: { windowMs: 60000, maxRequests: 2 } },
                 indexFootnotesFile: false,
             })
@@ -173,6 +173,23 @@ test('the page scripts, the shared ranges, styles, fonts, images and standalone 
         assert.equal(res.status, 200, url);
     }
     assert.equal((await get('/js/no-such-file.js')).status, 404);
+});
+
+test('no page gives two elements the same id', async () => {
+    for (
+        const url of [
+            '/',
+            '/player/drive/idtest0001',
+            '/player/play/solo',
+            '/config-automated-driver',
+            '/emoji-tab-builder/',
+            '/analyze/',
+        ]
+    ) {
+        const html = await (await get(url)).text();
+        const ids = [...html.matchAll(/\sid=["']([^"']+)["']/g)].map((m) => m[1]);
+        assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], url);
+    }
 });
 
 test("every page runs only the site's own scripts, none inline, but the analyzer, which may use its CDNs", async () => {
