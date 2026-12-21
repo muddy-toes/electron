@@ -1,0 +1,256 @@
+'use strict';
+
+// The driver's page playing a script, and the channel controls a script drives: Play after
+// a Pause, a pain step through a Pause, a ramp's end, fields that are not numbers, and the
+// Pro Mode fields while Pro Mode is off.
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadPlayer } = require('../helpers/player-harness.js');
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+function channel(fields) {
+    return {
+        active: true,
+        volume: 50,
+        freq: 500,
+        amType: 'none',
+        amDepth: 10,
+        amFreq: 0,
+        amType2: 'none',
+        amDepth2: 10,
+        amFreq2: 0,
+        fmType: 'none',
+        fmDepth: 10,
+        fmFreq: 0,
+        rampRate: 0,
+        rampTarget: 50,
+        freqRampRate: 0,
+        tOn: 0.1,
+        tOff: 0,
+        tAtt: 0.1,
+        ...fields,
+    };
+}
+
+async function drive(sessId) {
+    const page = await loadPlayer({ mode: 'drive', sessId });
+    page.socket.receive('driverToken', `token-${sessId}`);
+    page.clock.advance(0);
+    const { $ } = page;
+    page.field = (ch, name) => $(`#${ch}-channel-column [name="${name}"]`);
+    page.volume = (ch) => parseFloat(page.field(ch, 'volume').val());
+    page.sent = (event) => page.socket.emitted.filter((e) => e.event === event).map((e) => e.data);
+    page.loadScript = async (script) => {
+        const picker = page.window.document.getElementById('load-file-picker');
+        const file = new page.window.File([JSON.stringify(script)], 'test.json', { type: 'application/json' });
+        Object.defineProperty(picker, 'files', { value: [file], configurable: true });
+        $(picker).trigger('change');
+        for (let i = 0; i < 20; i++) await settle();
+    };
+    return page;
+}
+
+test("a step's channel moves along its ramps as a player moves them", async () => {
+    const page = await drive('stepafter1');
+    const { stepAfter } = page.module('/js/player/script-player.js');
+    const step = { volume: 80, rampTarget: 20, rampRate: 1, freq: 500, freqRampRate: 2 };
+    assert.deepEqual(JSON.parse(JSON.stringify(stepAfter(step, 50))), step);
+    const at = stepAfter(step, 10000);
+    assert.equal(at.volume, 70);
+    assert.equal(at.rampRate, 1);
+    assert.equal(at.freq, 700);
+    const ended = stepAfter(step, 200000);
+    assert.equal(ended.volume, 20);
+    assert.equal(ended.rampRate, 0);
+    assert.equal(ended.freq, 3000);
+    assert.equal(ended.freqRampRate, 0);
+    page.close();
+});
+
+test("Play inside a step's ramp fades to where the ramp has got to, and the ramp carries on", async () => {
+    const page = await drive('resume0001');
+    const { $, clock } = page;
+    await page.loadScript({
+        left: [
+            { stamp: 0, message: channel({ volume: 80, rampTarget: 20, rampRate: 1 }) },
+            { stamp: 300000, message: channel({ volume: 50 }) },
+        ],
+    });
+    clock.advance(10000);
+    assert.ok(Math.abs(page.volume('left') - 70) < 1.5, `ramping down: ${page.volume('left')}`);
+
+    $('#playPauseButton').trigger('click'); // Pause: fades out
+    clock.advance(20000);
+    assert.equal(page.volume('left'), 0);
+
+    // The step is about 10 s in, at 70; a fade up at 10 a second takes 7 s, by when the
+    // step is at 63, and from there it ramps on to 20
+    $('#playPauseButton').trigger('click');
+    clock.advance(7500);
+    assert.ok(Math.abs(page.volume('left') - 63) < 1.5, `faded to the ramp's place, not 80: ${page.volume('left')}`);
+    clock.advance(10000);
+    assert.ok(Math.abs(page.volume('left') - 53) < 1.5, `the ramp carries on: ${page.volume('left')}`);
+    const last = page.sent('left').at(-1);
+    assert.equal(last.rampTarget, 20);
+    assert.equal(last.rampRate, 1);
+
+    assert.deepEqual(page.errors, []);
+    page.close();
+});
+
+test("a Play's hold on the steps lasts for its own fade, not an earlier Play's", async () => {
+    const page = await drive('holdtimer1');
+    const { $, clock } = page;
+    await page.loadScript({
+        left: [
+            { stamp: 0, message: channel({ volume: 80 }) },
+            { stamp: 7000, message: channel({ volume: 30 }) },
+            { stamp: 300000, message: channel({ volume: 50 }) },
+        ],
+    });
+    clock.advance(1000);
+    $('#playPauseButton').trigger('click'); // Pause at 1 s: fades out over 8 s
+    clock.advance(8500);
+    $('#playPauseButton').trigger('click'); // Play: fades up over 8 s, the steps held
+    clock.advance(500);
+    $('#playPauseButton').trigger('click'); // Pause again
+    clock.advance(1000);
+    $('#playPauseButton').trigger('click'); // Play: fades up over 8 s again
+
+    // The first Play's hold ended 8.2 s after it, when the script was at 8.2 s, past the
+    // step at 7 s: the step cut this fade short with a jump to 30
+    clock.advance(7500);
+    assert.ok(page.volume('left') > 50, `still fading up to 80: ${page.volume('left')}`);
+    clock.advance(1500);
+    assert.equal(page.volume('left'), 30, 'the held step applies once the fade has ended');
+
+    assert.deepEqual(page.errors, []);
+    page.close();
+});
+
+test('Pause stops a pain sequence a step started, here and for riders', async () => {
+    const page = await drive('painpause1');
+    const { $, clock } = page;
+    const { painRunning } = page.module('/js/player/channels.js');
+    await page.loadScript({
+        left: [{ stamp: 0, message: channel({ volume: 40 }) }, { stamp: 300000, message: channel({ volume: 40 }) }],
+        'pain-left': [{
+            stamp: 1000,
+            message: { volume: 0.5, frequency: 500, numberOfShocks: 50, shockDuration: 0.2, timeBetweenShocks: 0.3 },
+        }],
+    });
+    clock.advance(3000);
+    assert.equal(painRunning('left'), true);
+
+    const from = page.socket.emitted.length;
+    $('#playPauseButton').trigger('click');
+    clock.advance(100);
+    assert.equal(painRunning('left'), false);
+    const stopped = page.socket.emitted.slice(from).filter((e) => e.event === 'left');
+    assert.ok(stopped.some((e) => e.data.active === false), 'riders are told the channel stopped');
+
+    assert.deepEqual(page.errors, []);
+    page.close();
+});
+
+test('a script that ends on a pain step lets it play out', async () => {
+    const page = await drive('painend001');
+    const { clock } = page;
+    const { painRunning } = page.module('/js/player/channels.js');
+    await page.loadScript({
+        left: [{ stamp: 0, message: channel({ volume: 40 }) }],
+        'pain-left': [{
+            stamp: 1000,
+            message: { volume: 0.5, frequency: 500, numberOfShocks: 10, shockDuration: 0.2, timeBetweenShocks: 0.3 },
+        }],
+    });
+    clock.advance(3000);
+    assert.equal(painRunning('left'), true, 'the script has ended, its pain step plays on');
+    clock.advance(5000);
+    assert.equal(painRunning('left'), false);
+
+    assert.deepEqual(page.errors, []);
+    page.close();
+});
+
+test('a ramp ends at a target it can only come within a rounding of', async () => {
+    const page = await drive('rampend001');
+    const { $, clock } = page;
+    page.field('left', 'volume').val(5);
+    page.field('left', 'ramp-target').val('7.000000000000001');
+    page.field('left', 'ramp-rate').val(10);
+    $('#left-channel-column .apply-btn').trigger('click');
+    clock.advance(1000);
+    assert.equal(Number(page.field('left', 'ramp-rate').val()), 0);
+    page.field('left', 'volume').val(40);
+    clock.advance(1000);
+    assert.equal(page.volume('left'), 40, 'a typed volume is left alone');
+    page.close();
+});
+
+test('a field left empty applies as last applied, and Enter applies both channels all the same', async () => {
+    const page = await drive('blankfld01');
+    const { $, clock } = page;
+    page.field('left', 'frequency').val(700);
+    $('#left-channel-column .apply-btn').trigger('click');
+    clock.advance(500);
+
+    page.field('left', 'frequency').val('');
+    page.field('left', 'ramp-target').val('');
+    page.field('right', 'volume').val(33);
+    const from = page.socket.emitted.length;
+    $('body').trigger($.Event('keyup', { key: 'Enter' }));
+    clock.advance(500);
+
+    assert.equal(Number(page.field('left', 'frequency').val()), 700);
+    const sent = page.socket.emitted.slice(from);
+    const left = sent.find((e) => e.event === 'left').data;
+    assert.equal(left.freq, 700);
+    assert.ok(Number.isFinite(left.rampTarget));
+    assert.equal(sent.find((e) => e.event === 'right').data.volume, 33);
+
+    // One channel's field emptied while it ramps holds its ramp, not the other's
+    page.field('right', 'ramp-target').val(60);
+    page.field('right', 'ramp-rate').val(10);
+    $('#right-channel-column .apply-btn').trigger('click');
+    page.field('left', 'ramp-target').val(90);
+    page.field('left', 'ramp-rate').val(10);
+    $('#left-channel-column .apply-btn').trigger('click');
+    page.field('left', 'volume').val('');
+    clock.advance(1000);
+    assert.ok(page.volume('right') > 33 + 5, `the right ramp goes on: ${page.volume('right')}`);
+
+    assert.deepEqual(page.errors, []);
+    page.close();
+});
+
+test('with Pro Mode off the driver plays and sends a continuous signal with no second AM', async () => {
+    const page = await drive('promode001');
+    const { $, clock } = page;
+    const { togglePromode } = page.module('/js/pro-mode.js');
+    togglePromode(false);
+    page.field('left', 'ton').val(1);
+    page.field('left', 'toff').val(2);
+    page.field('left', 'am2-type').val('sine');
+    page.field('left', 'am2-frequency').val(5);
+    page.field('left', 'am2-depth').val(50);
+    $('#left-channel-column .apply-btn').trigger('click');
+    clock.advance(100);
+    let left = page.sent('left').at(-1);
+    assert.equal(left.tOn, 0.1);
+    assert.equal(left.tOff, 0);
+    assert.equal(left.amType2, 'none');
+
+    togglePromode(true);
+    $('#left-channel-column .apply-btn').trigger('click');
+    clock.advance(100);
+    left = page.sent('left').at(-1);
+    assert.equal(left.tOn, 1);
+    assert.equal(left.tOff, 2);
+    assert.equal(left.amType2, 'sine');
+
+    assert.deepEqual(page.errors, []);
+    page.close();
+});
