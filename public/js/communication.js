@@ -415,7 +415,12 @@ $(function () {
         $('.lastBottleTime').text(timestr);
     }
 
+    // The countdown's one timer: each prompt started its own, so a second prompt during a
+    // countdown counted down two seconds every second
+    let bottleTimer;
+
     function bottleCountdown(secs=0) {
+        clearTimeout(bottleTimer);
         if (secs > 0) bottleSecs = secs;
         if (bottleSecs === 0) {
             $('#trigger-bottle-prompt').prop('disabled', false); // re-enable the trigger button
@@ -445,7 +450,7 @@ $(function () {
         $('.bottle-countdown').css('display', 'inline-block');
         rider_seconds_div.css('left', `${center_line_px - (rider_seconds_div.width() / 2)}px`).css('opacity', '1');
         $('.bottle-countdown').fadeOut(800);
-        setTimeout(function() {
+        bottleTimer = setTimeout(function() {
             if (bottleSecs > 0) {
                 bottleSecs--;
                 bottleCountdown();
