@@ -1,3 +1,4 @@
+const net = require('node:net');
 const { logger, generateToken, validSessId } = require('./utils');
 const { cleanChannelMessage, cleanPainMessage, cleanBottleSeconds } = require('./messageLimits');
 
@@ -40,23 +41,48 @@ function allowance(burst, rate) {
     };
 }
 
+// Who an address is, for the session cap: an IPv4 address itself, an IPv6 one by its
+// /56, the block a home or a server is given, in which a client may pick any address.
+// An IPv4 address written as IPv6 (::ffff:192.0.2.1) is the IPv4 one.
+function addressKey(address) {
+    if (!net.isIPv6(address)) return address;
+    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
+    if (mapped) return mapped[1];
+    const [head, tail] = address.split('%')[0].split('::');
+    const parts = (text) => {
+        if (!text) return [];
+        return text.split(':').flatMap((part) => {
+            if (!part.includes('.')) return [parseInt(part, 16)];
+            const [a, b, c, d] = part.split('.').map(Number);
+            return [a * 256 + b, c * 256 + d];
+        });
+    };
+    const first = parts(head);
+    const last = tail === undefined ? [] : parts(tail);
+    const groups = [...first, ...Array(8 - first.length - last.length).fill(0), ...last];
+    return `${groups.slice(0, 3).map((g) => g.toString(16)).join(':')}:${(groups[3] & 0xff00).toString(16)}::/56`;
+}
+
 module.exports = function (electronState) {
-    // When each address started its recent sessions, oldest first
+    // The sessions each address started recently, oldest first, with when
     const sessionStarts = new Map();
 
-    // Whether address may start a session now, counting it if so
-    function mayStartSession(address) {
+    // Whether address may start sessId now, counting it if so. A session the address
+    // started within the hour, and lost, is not counted again: a driver whose session
+    // ended while its phone slept, with no riders to keep it, gets it back.
+    function mayStartSession(address, sessId) {
         const now = Date.now();
-        const recent = (sessionStarts.get(address) || []).filter((at) => now - at < NEW_SESSION_WINDOW_MS);
-        if (recent.length >= MAX_NEW_SESSIONS_PER_ADDRESS) {
-            sessionStarts.set(address, recent);
-            return false;
-        }
-        recent.push(now);
-        sessionStarts.set(address, recent);
+        const key = addressKey(address);
+        const recent = (sessionStarts.get(key) || []).filter((start) => now - start.at < NEW_SESSION_WINDOW_MS);
+        sessionStarts.set(key, recent);
+        if (recent.some((start) => start.sessId === sessId)) return true;
+        if (recent.length >= MAX_NEW_SESSIONS_PER_ADDRESS) return false;
+        recent.push({ at: now, sessId });
         // Addresses whose starts have all aged out are forgotten
         for (const [other, starts] of sessionStarts) {
-            if (now - starts[starts.length - 1] >= NEW_SESSION_WINDOW_MS) sessionStarts.delete(other);
+            if (starts.length === 0 || now - starts[starts.length - 1].at >= NEW_SESSION_WINDOW_MS) {
+                sessionStarts.delete(other);
+            }
         }
         return true;
     }
@@ -204,7 +230,7 @@ module.exports = function (electronState) {
                     s.emit('driverReturned');
                 });
 
-            } else if (!electronState.driverTokenExists(sessId) && !electronState.sessionActive(sessId) && !mayStartSession(remote_address())) {
+            } else if (!electronState.driverTokenExists(sessId) && !electronState.sessionActive(sessId) && !mayStartSession(remote_address(), sessId)) {
                 socket.emit('driverRejected', { reason: 'sessionLimit' });
                 logger('[%s] User REJECTED as driver from %s.  Already started %d sessions this hour.', sessId, remote_ip(), MAX_NEW_SESSIONS_PER_ADDRESS);
 

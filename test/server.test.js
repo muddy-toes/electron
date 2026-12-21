@@ -325,6 +325,36 @@ test('an address may start a few sessions an hour, not any number, however many 
     assert.ok(register('session012'));
 });
 
+test('a driver whose session ended while it was away gets it back, however often, without using up the cap', (t) => {
+    t.mock.timers.enable({ apis: ['Date'] });
+    t.mock.method(console, 'log', () => {});
+    const server = startServer(t);
+    // A phone that sleeps with no riders: each time, the session ends before it is back
+    for (let i = 0; i < 12; i++) {
+        const socket = server.connect();
+        socket.receive('registerDriver', { sessId: 'mysession1' });
+        assert.equal(socket.sentNamed('driverToken').length, 1, `return ${i + 1}`);
+        server.state.endSession('mysession1');
+    }
+    // It counted once: nine more new ones fit in the hour, the tenth does not
+    const started = Array.from({ length: 10 }, (_, i) => {
+        const socket = server.connect();
+        socket.receive('registerDriver', { sessId: `fresh${String(i).padStart(5, '0')}` });
+        return socket.sentNamed('driverToken').length === 1;
+    });
+    assert.deepEqual(started, [...Array(9).fill(true), false]);
+});
+
+test('over IPv6 an address is its /56, so one client cannot pass the cap by picking addresses', (t) => {
+    t.mock.method(console, 'log', () => {});
+    const server = startServer(t);
+    const inOneBlock = Array.from({ length: 12 }, (_, i) => startFrom(server, `v6block${String(i).padStart(3, '0')}`, `2001:db8:0:${(i + 1).toString(16)}::${i + 1}`));
+    assert.equal(inOneBlock.filter(Boolean).length, 10);
+    // The next /56, and an IPv4 address written as IPv6, are others
+    assert.ok(startFrom(server, 'v6other001', '2001:db8:0:100::1'));
+    assert.ok(startFrom(server, 'v4mapped01', '::ffff:192.0.2.7'));
+});
+
 // Registers sessId as a new session from a socket with this address and x-forwarded-for,
 // and says whether it was started.
 function startFrom(server, sessId, address, forwardedFor) {
