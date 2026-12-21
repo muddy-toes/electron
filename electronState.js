@@ -699,6 +699,11 @@ class ElectronState {
     startPlaylistDriver(playlistConfig) {
         const sessId = playlistConfig.sessId;
         const dir = playlistConfig.directory;
+        // A session the player page refuses, which no rider could join
+        if (typeof sessId !== 'string' || ! validSessId(sessId)) {
+            logger('[] Configured playlist sessId must be 10 letters, digits, - or _: %s', sessId);
+            return false;
+        }
         let isDirectory;
         try {
             isDirectory = fs.lstatSync(dir).isDirectory();
