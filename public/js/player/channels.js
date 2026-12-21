@@ -161,6 +161,8 @@ function stepRamps(channelName) {
             noteRamped(channelName, 'ramp-rate', 0);
             rampInfo[channelName].rate = 0;
             ramped.rampRate = 0;
+            // The rate's slider, and the folded ramp's summary, say the ramp has ended
+            refreshControls(channelName);
         }
         $(window).trigger(`ramped-${channelName}`, [ramped]);
 
@@ -184,6 +186,7 @@ function stepRamps(channelName) {
             noteRamped(channelName, 'freq-ramp-rate', 0);
             freqRampInfo[channelName].rate = 0;
             ramped.freqRampRate = 0;
+            refreshControls(channelName);
         }
 
         $channelCol.find('input[name="frequency"]').val(freq.toFixed(1));
@@ -244,6 +247,8 @@ function reapplyLastApplied(channelName) {
     setFormValues(channelName, applied);
     applyChanges(channelName, true);
     setFormValues(channelName, edited);
+    // The sliders and summaries show the form again, not what was applied
+    refreshControls(channelName);
 }
 
 function addListenerToApply(channelName, osc, ampModulator, freqModulator, ampModulator2) {
