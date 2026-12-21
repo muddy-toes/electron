@@ -825,9 +825,20 @@ $(function () {
         // message if it fails
         $('#status-message').html('<p>Joined session with Session ID ' + sessId + '. To start riding, click the button below.</p>');
         socket.emit('registerRider', { sessId: sessId });
+        // Turned away on joining, or on joining again after a reconnect: the session has
+        // ended meanwhile. A rider who was riding is stopped, since nothing can change or
+        // stop their channels any more; they played on, for good.
         socket.on('riderRejected', function () {
-            $('#status-message').html('<p>Could not join session ' + sessId + '. Please check the Session ID.</p>');
             $('#initialize-audio').hide();
+            if (authorizedPlaying) {
+                authorizedPlaying = false;
+                stopChannel('left');
+                stopChannel('right');
+                $('#rider-stop').hide();
+                $('#status-message').html('<p>Session ' + sessId + ' has ended, so the audio is stopped.</p>');
+                return;
+            }
+            $('#status-message').html('<p>Could not join session ' + sessId + '. Please check the Session ID.</p>');
         });
 
         $('#initialize-audio').show();
