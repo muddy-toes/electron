@@ -1,0 +1,146 @@
+'use strict';
+
+// The server's HTTP routes, from outside: the server runs as it does in production, as a
+// child process, with a config and a database of the test's own.
+
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+
+const ROOT = path.join(__dirname, '..');
+let dir;
+let server;
+let base;
+let output = '';
+
+function freePort() {
+    return new Promise((resolve, reject) => {
+        const probe = net.createServer();
+        probe.unref();
+        probe.on('error', reject);
+        probe.listen(0, '127.0.0.1', () => {
+            const { port } = probe.address();
+            probe.close(() => resolve(port));
+        });
+    });
+}
+
+before(async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'electron-routes-'));
+    const configPath = path.join(dir, 'config.js');
+    fs.writeFileSync(configPath, `module.exports = ${JSON.stringify({
+        listen_addr: '127.0.0.1',
+        features: { promode: true, trafficLight: true, coyote: false, twobridge: false, emojiResponses: false },
+        security: { rateLimit: { windowMs: 60000, maxRequests: 2 } },
+        indexFootnotesFile: false,
+    })};\n`);
+    const port = await freePort();
+    base = `http://127.0.0.1:${port}`;
+    server = spawn(process.execPath, [path.join(ROOT, 'index.js')], {
+        cwd: dir,
+        env: { ...process.env, PORT: String(port), DB_PATH: path.join(dir, 'state.sqlite3'), ELECTRON_CONFIG: configPath },
+        stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    server.stdout.on('data', (d) => { output += d; });
+    server.stderr.on('data', (d) => { output += d; });
+    for (let i = 0; i < 100; i++) {
+        try {
+            await fetch(`${base}/healthz`);
+            return;
+        } catch {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+    }
+    throw new Error(`The server did not start:\n${output}`);
+});
+
+after(async () => {
+    if (server && server.exitCode === null) {
+        const exited = new Promise((resolve) => server.once('exit', resolve));
+        server.kill('SIGTERM');
+        await exited;
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const get = (url) => fetch(base + url, { redirect: 'manual' });
+
+function startForm(fields = {}) {
+    return new URLSearchParams({
+        // The form's own defaults
+        'min-frequency': '1000', 'max-frequency': '1500', 'start-frequency': '1250', 'start-volume': '30',
+        'fm-preset': '4', 'am-preset': '0', 'am2-preset': '0', 'session-duration': '45',
+        'pain-probability': '0', 'pain-intensity': '4', 'bottle-prompting': '0', 'public-session': 'No',
+        ...fields,
+    });
+}
+
+const post = (body) => fetch(`${base}/start-automated-driver`, {
+    method: 'POST', body, headers: { 'content-type': 'application/x-www-form-urlencoded' },
+});
+
+test('the health check answers ok', async () => {
+    const res = await get('/healthz');
+    assert.equal(res.status, 200);
+    assert.equal(await res.text(), 'ok');
+});
+
+test('the home page lists no sessions on a new server', async () => {
+    const res = await get('/');
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /<title>/);
+    assert.doesNotMatch(html, /indexFootnotesFile specified/);
+});
+
+test('a session\'s driver and rider pages render, named Anonymous before the driver names themselves', async () => {
+    for (const mode of ['drive', 'play']) {
+        const res = await get(`/player/${mode}/routes0001`);
+        assert.equal(res.status, 200, mode);
+        assert.match(await res.text(), /value="Anonymous"/);
+    }
+});
+
+test('solo play renders with the rider as their own driver', async () => {
+    const res = await get('/player/play/solo');
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /Yourself/);
+});
+
+test('a player URL with an unknown mode or a session ID the server would refuse is not found', async () => {
+    for (const url of ['/player/watch/routes0001', '/player/play/short', '/player/drive/solo', '/player/play/bad%20id%20!!']) {
+        const res = await get(url);
+        assert.equal(res.status, 404, url);
+    }
+});
+
+test('the page scripts, styles and vendored libraries are served', async () => {
+    for (const url of ['/js/player/communication.js', '/js/vendor/jquery-2.2.4.min.js', '/css/styles.css', '/bottle.png']) {
+        const res = await get(url);
+        assert.equal(res.status, 200, url);
+    }
+    assert.equal((await get('/js/no-such-file.js')).status, 404);
+});
+
+test('the automated driver form renders', async () => {
+    const res = await get('/config-automated-driver');
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /start-automated-driver/);
+});
+
+test('starting an automated driver: a valid form starts one, an invalid one is refused, and the limit holds', async () => {
+    const started = await post(startForm());
+    assert.equal(started.status, 200);
+    assert.match(await started.text(), /AUTO[A-Za-z0-9_-]{6}/);
+
+    const invalid = await post(startForm({ 'session-duration': 'forever' }));
+    assert.equal(invalid.status, 400);
+
+    // Two a minute, as this test's config sets
+    const limited = await post(startForm());
+    assert.equal(limited.status, 429);
+});

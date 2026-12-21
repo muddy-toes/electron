@@ -17,8 +17,12 @@ let config = {
 
 const { logger } = require('./utils');
 
+// ELECTRON_CONFIG names a config file other than config.js in the app's folder, as the
+// tests use to run the server with settings of their own
 try {
-    const siteConfig = require('../config.js');
+    const siteConfig = require(process.env.ELECTRON_CONFIG
+        ? require('path').resolve(process.env.ELECTRON_CONFIG)
+        : '../config.js');
     if (siteConfig && typeof siteConfig == 'object')
         Object.assign(config, siteConfig);
 } catch(err) {

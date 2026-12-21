@@ -15,6 +15,7 @@ This guide covers deploying Electron to various cloud providers.
 | `PORT`        | `5000`                     | Server listen port                                       |
 | `NODE_ENV`    | -                          | Set to `production` for deployments                      |
 | `DB_PATH`     | `./electron-state.sqlite3` | Database file; the Docker image sets it into `/app/data` |
+| `ELECTRON_CONFIG` | `./config.js` | Another config file to read instead |
 | `TRUST_PROXY` | not set                    | The proxies in front of the server; see [Behind a proxy](#behind-a-proxy-trust_proxy) |
 
 `DB_PATH` and `TRUST_PROXY` override `dbPath` and `security.trustProxy` in `config.js`. For other configuration, create a `config.js` file based on `config.js-dist`. The Docker image leaves `config.js` out, so in a container, mount it (see below) or use the variables.
