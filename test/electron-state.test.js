@@ -40,3 +40,31 @@ test('a stored message and its stamps are written together', (t) => {
     state.storeLastMessage('txcheck001', 'left', { active: true, volume: 40 });
     assert.equal(state.getLastMessage('txcheck001', 'left').message.volume, 40);
 });
+
+test('a session ends without a saved file when nothing was recorded since its steps were cleared', async (t) => {
+    t.mock.method(console, 'log', () => {});
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'electron-saved-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const state = new ElectronState({ dbPath: tempDbPath(t), savedSessionsPath: dir });
+    t.after(() => state.close());
+    const later = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+    // A script ran and ended: only the kept channels remain
+    state.initSessionData('emptyrec01');
+    await later();
+    state.storeLastMessage('emptyrec01', 'left', { active: true, volume: 40 });
+    state.storeLastMessage('emptyrec01', 'right', { active: true, volume: 30 });
+    state.clearLastMessages('emptyrec01', { keepChannels: true });
+    state.endSession('emptyrec01');
+    assert.deepEqual(fs.readdirSync(dir), []);
+
+    // The driver drove after the clear: that is saved
+    state.initSessionData('fullrec001');
+    await later();
+    state.storeLastMessage('fullrec001', 'left', { active: true, volume: 40 });
+    state.clearLastMessages('fullrec001', { keepChannels: true });
+    await later();
+    state.storeLastMessage('fullrec001', 'left', { active: true, volume: 60 });
+    state.endSession('fullrec001');
+    assert.deepEqual(fs.readdirSync(dir), ['fullrec001.json']);
+});
