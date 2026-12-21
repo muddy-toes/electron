@@ -1212,6 +1212,9 @@ $(function () {
         });
 
         // set listeners to send events to the server
+        // Each channel's settings as this page last sent them, or meant to while offline,
+        // its volume and frequency moved along by its ramps
+        const lastSent = {};
         ['left', 'right'].forEach(function (channel) {
             const $channelCol = $(`#${channel}-channel-column`);
 
@@ -1261,6 +1264,7 @@ $(function () {
             $(window).on('applied-' + channel, function () {
                 const data = getDataToSend();
                 data.active = true;
+                lastSent[channel] = data;
                 emitNow(channel, data, channelNotSent);
                 return false;
             });
@@ -1268,14 +1272,23 @@ $(function () {
             $(window).on('stopped-' + channel, function () {
                 const data = getDataToSend();
                 data.active = false;
+                lastSent[channel] = data;
                 emitNow(channel, data, channelNotSent);
                 return false;
             });
 
-            // The channel as this page plays it, after a reconnect
+            // A ramp's progress, so a resend starts riders where the driver's ramp is
+            $(window).on('ramped-' + channel, function (e, values) {
+                if (lastSent[channel]) Object.assign(lastSent[channel], values);
+            });
+
+            // The channel as this page last sent it, with its ramps' progress, after a
+            // reconnect: the fields may hold changes the driver has not applied, which
+            // riders must not get. A channel this page has sent nothing for keeps what the
+            // server has.
             $(window).on('resend-' + channel, function () {
-                const data = getDataToSend();
-                data.active = channelPlaying[channel];
+                if (!lastSent[channel]) return false;
+                const data = { ...lastSent[channel], active: channelPlaying[channel] };
                 emitNow(channel, data, channelNotSent);
                 return false;
             });

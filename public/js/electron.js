@@ -362,12 +362,16 @@ $(document).ready(function () {
                 volume = volume.toFixed(3);
                 $channelCol.find('input[name="volume"]').val(volume);
                 $channelCol.find('input[name="volume"]').change();
+                // Where the ramp has got to, for what a reconnecting driver resends
+                const ramped = { volume: parseFloat(volume) };
 
                 if (volume == rampTarget) {
                     // ramp finished executing
                     $channelCol.find('input[name="ramp-rate"]').val(0);
                     rampInfo[channelName].rate = 0;
+                    ramped.rampRate = 0;
                 }
+                $(window).trigger('ramped-' + channelName, [ramped]);
 
                 // Only update oscillator directly if tOn/tOff cycle is disabled
                 // When tOn > 0, the cycle manages amplitude (with proper fades) and reads from UI
@@ -384,6 +388,7 @@ $(document).ready(function () {
 
                 $channelCol.find('input[name="frequency"]').val(freq.toFixed(1));
                 $channelCol.find('input[name="frequency"]').change();
+                $(window).trigger('ramped-' + channelName, [{ freq: parseFloat(freq.toFixed(1)) }]);
 
                 // Sets the base frequency only: an FM modulator stays connected to it
                 if (! isNaN(freq)) {
