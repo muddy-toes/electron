@@ -112,17 +112,20 @@ body {
     flex-grow: 1;
 }
 
+/* A card's coloured header: as tall as its STOP button with a little room, its title a
+   step above the groups' headings */
 div.color-header {
     align-items: center;
     border-radius: 20px 20px 0 0;
     display: flex;
     justify-content: space-between;
     min-height: 40px;
-    padding: 15px 20px;
+    padding: 8px 20px;
 }
 
 div.color-header h2 {
     float: none;
+    font-size: 20px;
 }
 
 div.color-header div[style*="clear"] {
@@ -631,31 +634,29 @@ h2 {
     opacity: 0.75;
 }
 
+/* The visualizations: one card in the drawing's own dark (the sketch's background, 30),
+   in either theme, so the drawing has no edge of its own. The tabs run along the card's
+   top, the one showing underlined in the waveform's green; the drawing sits under them
+   with room all round, so a gauge or the spectrum's ends stay clear of the card's edge. */
 #sketch-holder-wrapper {
-    background: #FFF;
+    background: #1e1e1e;
     border-radius: 5px;
     box-sizing: border-box;
+    color: #bbb;
     margin: 0 auto var(--gap);
-    padding: 20px;
+    overflow: hidden;
+    padding: 0;
     text-align: center;
     width: var(--column);
 }
 
-/* The visualizations as one dark screen, as wide as the drawing (930 px, the sketch's
-   canvas) and rounded: the tabs along its top, the one showing underlined in the
-   waveform's green, the drawing straight under them. Dark in either theme, as the
-   drawing is. */
-.viz-screen {
-    background: #1e1e1e;
-    border-radius: 10px;
-    margin: 0 auto;
-    max-width: 100%;
-    overflow: hidden;
-    width: 930px;
+#sketch-holder {
+    padding: 24px 20px;
 }
 
-#sketch-holder {
-    padding: 0;
+#sketch-holder-wrapper .lastBottle:not(:empty) {
+    font-size: 14px;
+    padding: 0 20px 16px;
 }
 
 /* The sketch is drawn at a fixed width: centred in the card, and scaled down to the
@@ -667,13 +668,13 @@ h2 {
     max-width: 100% !important;
 }
 
-/* The screen's tabs; on a narrow screen they scroll sideways */
+/* The card's tabs, along its top; on a narrow screen they scroll sideways */
 .tab {
     background: #262626;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     display: flex;
     overflow-x: auto;
-    padding: 0 8px;
+    padding: 0 12px;
 }
 
 .tab button {
@@ -684,10 +685,10 @@ h2 {
     cursor: pointer;
     flex: none;
     font-family: Cabin, sans-serif;
-    font-size: 14px;
+    font-size: 17px;
     font-weight: 700;
-    line-height: 18px;
-    padding: 10px 14px 8px;
+    line-height: 22px;
+    padding: 13px 18px 11px;
     transition: border-color 0.15s, color 0.15s;
 }
 
@@ -1736,9 +1737,9 @@ ul.public-session-list li {
         grid-column: 1 / -1;
     }
 
-    /* The visualizations: less padding round the screen */
-    #sketch-holder-wrapper {
-        padding: 10px;
+    /* The visualizations: less room round the drawing */
+    #sketch-holder {
+        padding: 14px 10px;
     }
 
     /* The rider's: Ride Info in one column, the cam under the rest; the traffic light

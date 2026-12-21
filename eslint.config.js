@@ -38,6 +38,7 @@ const p5Globals = Object.fromEntries([
     'push',
     'pop',
     'translate',
+    'scale',
     'rotate',
     'angleMode',
     'map',

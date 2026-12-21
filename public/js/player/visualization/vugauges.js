@@ -5,8 +5,14 @@ let targetLevelR = 30;
 let currentLevelL = 0;
 let currentLevelR = 0;
 
+// The two meters span x 100 to 810 and the canvas's full 200 px height: drawn at this
+// scale round their centre, they keep clear of the card's edges
+const METERS_CENTRE = [455, 100];
+const METERS_SCALE = 0.84;
+
 export function drawVuGauges() {
-    background(40, 35, 30);
+    // The card's own dark, as the other visualizations: no backdrop of its own
+    background(30);
     angleMode(RADIANS);
 
     let leftMax = 0;
@@ -37,6 +43,11 @@ export function drawVuGauges() {
     currentLevelL = lerp(currentLevelL, targetLevelL, 0.1);
     currentLevelR = lerp(currentLevelR, targetLevelR, 0.1);
 
+    push();
+    translate(width / 2, height / 2);
+    scale(METERS_SCALE);
+    translate(-METERS_CENTRE[0], -METERS_CENTRE[1]);
+
     // Draw left channel meter
     push();
     translate(0, 0);
@@ -47,6 +58,8 @@ export function drawVuGauges() {
     push();
     translate(410, 0);
     drawMeter(currentLevelR, 'R');
+    pop();
+
     pop();
 }
 
