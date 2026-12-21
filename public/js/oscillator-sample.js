@@ -71,6 +71,13 @@ function isPausedWhilePlaying() {
     return !isAudioRunning() && (leftStarted || rightStarted);
 }
 
+// The share of an AM modulator's depth the audio plays. A modulator reaches its
+// channel's gain through its own panner, at the centre, which sends each side 0.71 of
+// it (equal-power panning), so 100% AM moves the audio's level by 71%, as it always
+// has. The analysers read the modulators before that panner, at full depth: the
+// devices are given the audio's depth, so they feel as the audio sounds.
+const AM_IN_AUDIO = Math.SQRT1_2;
+
 // The share of a channel's level its envelope lets through now: the on/off cycle's off
 // phase and a start's fade in. 1 for an oscillator without one.
 function envelopeOf(osc) {
@@ -101,8 +108,8 @@ function sampleOscillators() {
     }
 
     if (typeof leftOsc !== 'undefined' && leftOsc.started) {
-        const amplL = typeof wavLa !== 'undefined' ? wavLa.waveform('float')[0] : 0;
-        const amplL2 = typeof wavLa2 !== 'undefined' ? wavLa2.waveform('float')[0] : 0;
+        const amplL = typeof wavLa !== 'undefined' ? wavLa.waveform('float')[0] * AM_IN_AUDIO : 0;
+        const amplL2 = typeof wavLa2 !== 'undefined' ? wavLa2.waveform('float')[0] * AM_IN_AUDIO : 0;
         const envelopeL = envelopeOf(leftOsc);
         sample.leftBaseAmp = leftOsc.getAmp() * envelopeL;
         sample.leftAmp = Math.min(Math.abs(leftOsc.getAmp() + amplL + amplL2) * envelopeL, 1);
@@ -113,8 +120,8 @@ function sampleOscillators() {
     }
 
     if (typeof rightOsc !== 'undefined' && rightOsc.started) {
-        const amplR = typeof wavRa !== 'undefined' ? wavRa.waveform('float')[0] : 0;
-        const amplR2 = typeof wavRa2 !== 'undefined' ? wavRa2.waveform('float')[0] : 0;
+        const amplR = typeof wavRa !== 'undefined' ? wavRa.waveform('float')[0] * AM_IN_AUDIO : 0;
+        const amplR2 = typeof wavRa2 !== 'undefined' ? wavRa2.waveform('float')[0] * AM_IN_AUDIO : 0;
         const envelopeR = envelopeOf(rightOsc);
         sample.rightBaseAmp = rightOsc.getAmp() * envelopeR;
         sample.rightAmp = Math.min(Math.abs(rightOsc.getAmp() + amplR + amplR2) * envelopeR, 1);
