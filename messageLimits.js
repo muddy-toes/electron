@@ -13,6 +13,24 @@ const CHANNEL_NUMBERS = [
 ];
 const CHANNEL_WAVEFORMS = ['amType', 'amType2', 'fmType'];
 
+// The ranges every rider clamps a channel update's numbers to, as it plays them. tAtt,
+// the attack, is clamped to tOn after.
+const CHANNEL_LIMITS = {
+    volume: [0, 100],
+    freq: [10, 3000],
+    amDepth: [0, 100],
+    amFreq: [0, 100],
+    amDepth2: [0, 100],
+    amFreq2: [0, 100],
+    fmDepth: [0, 1000],
+    fmFreq: [0, 100],
+    rampTarget: [0, 100],
+    rampRate: [0, 10],
+    freqRampRate: [-10, 10],
+    tOn: [0, 60],
+    tOff: [0, 60],
+};
+
 // The pain tool's ranges are its dialog's: volume as a fraction, 0-100 shocks, and
 // durations in seconds.
 const PAIN_LIMITS = {
@@ -37,13 +55,29 @@ function clamp(value, [min, max]) {
     return Math.min(max, Math.max(min, value));
 }
 
-// A left or right channel update, with the fields the player reads and nothing else.
-// Numbers are not clamped here: every rider clamps them to its own controls' ranges.
+// A channel update's numbers in the ranges riders clamp them to, so what is stored is
+// what riders play: a rider catching up from a stored volume of 400, ramping down,
+// started loud where the riders who were there all along were silent. An empty field,
+// null, stays null: the player reads it as 0.
+function clampChannelNumbers(msg) {
+    const out = { ...msg };
+    for (const [key, range] of Object.entries(CHANNEL_LIMITS)) {
+        const value = toNumber(out[key]);
+        if (value !== null) out[key] = clamp(value, range);
+    }
+    const tAtt = toNumber(out.tAtt);
+    if (tAtt !== null) out.tAtt = clamp(tAtt, [0, Math.max(0, toNumber(out.tOn) ?? 0)]);
+    return out;
+}
+
+// A left or right channel update, with the fields the player reads and nothing else,
+// its numbers in range.
 function cleanChannelMessage(msg) {
-    const out = { sessId: msg.sessId, active: !!msg.active };
+    let out = { sessId: msg.sessId, active: !!msg.active };
     for (const key of CHANNEL_NUMBERS) {
         if (key in msg) out[key] = toNumber(msg[key]);
     }
+    out = clampChannelNumbers(out);
     for (const key of CHANNEL_WAVEFORMS) {
         if (key in msg) out[key] = WAVEFORMS.has(msg[key]) ? msg[key] : 'none';
     }
@@ -84,9 +118,10 @@ const RAMP_STEPS_PER_SECOND = 10;
 // keeps the ramp's fields, which are stored with the STOP.
 // A player steps once every 100 ms, and keeps the frequency to 0.1 Hz at every step, so
 // it moves by the ramp rate rounded to 0.1: a rate under 0.05 does not move it at all.
-// A playlist's steps are stored as its file has them, numbers as text included.
+// A playlist's steps are stored as its file has them, numbers as text and out of range
+// included: they are clamped here, as a rider clamps them.
 function channelMessageAfter(msg, ms) {
-    const out = { ...msg };
+    const out = clampChannelNumbers(msg);
     if (!out.active) return out;
     const steps = Math.floor(Math.max(0, ms) / 1000 * RAMP_STEPS_PER_SECOND);
     if (steps === 0) return out;
