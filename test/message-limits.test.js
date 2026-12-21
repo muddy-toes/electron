@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { channelMessageAfter, cleanChannelMessage } = require('../messageLimits.js');
+const { channelMessageAfter, cleanChannelMessage } = require('../server/messageLimits.js');
 
 test('a playing channel\'s volume ramp moves on by the time passed, and ends at its target', () => {
     const fade = { active: true, volume: 70, rampTarget: 0, rampRate: 10 };

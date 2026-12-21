@@ -33,11 +33,11 @@ function logger(...args) {
     console.log(...args);
 }
 
-// A path from the config, relative to the server's folder rather than the folder it was
-// started from: started elsewhere, it served no page scripts and opened a new, empty
-// database there. An absolute path is kept as it is.
+// A path from the config, relative to the app's folder (the one holding config.js) rather
+// than the folder it was started from: started elsewhere, it served no page scripts and
+// opened a new, empty database there. An absolute path is kept as it is.
 function appPath(p) {
-    return path.resolve(__dirname, p);
+    return path.resolve(__dirname, '..', p);
 }
 
 module.exports = {

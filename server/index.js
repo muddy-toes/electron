@@ -18,7 +18,7 @@ let config = {
 const { logger } = require('./utils');
 
 try {
-    const siteConfig = require('./config.js');
+    const siteConfig = require('../config.js');
     if (siteConfig && typeof siteConfig == 'object')
         Object.assign(config, siteConfig);
 } catch(err) {
@@ -60,10 +60,10 @@ const fs = require('fs');
 // Get git version by reading .git directory directly
 function getGitVersion() {
     try {
-        let ref = fs.readFileSync(path.join(__dirname, '.git', 'HEAD'), 'utf8').trim();
+        let ref = fs.readFileSync(path.join(__dirname, '..', '.git', 'HEAD'), 'utf8').trim();
         if (ref.startsWith('ref: ')) {
             // It's a symbolic ref like "ref: refs/heads/main"
-            const refPath = path.join(__dirname, '.git', ref.slice(5));
+            const refPath = path.join(__dirname, '..', '.git', ref.slice(5));
             ref = fs.readFileSync(refPath, 'utf8').trim();
         }
         return ref.slice(0, 7); // Short hash
@@ -128,7 +128,7 @@ const automatedDriverLimiter = rateLimit({
 
 // set template engine
 app.set('view engine', 'ejs');
-app.set('views', path.join(__dirname, 'views'));
+app.set('views', path.join(__dirname, '..', 'views'));
 
 // For a host's health checks, which rendered the home page every 30 seconds: answers
 // ok while the server runs and its database answers, and logs nothing
@@ -269,7 +269,7 @@ app.get('/player/:mode/:sessId', function (req, res) {
 io.on('connection', socketHandler(electronState));
 
 // init the server!
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, '..', 'public')));
 server.listen(LISTEN_PORT, LISTEN_ADDR, () => logger('[] e l e c t r o n initialized and server now listening on %s:%d', LISTEN_ADDR, LISTEN_PORT));
 logger('[] Running version %s', version());
 

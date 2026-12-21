@@ -6,8 +6,8 @@
     "node": "^22.22.2 || >=24.15.0"
   },
   "scripts": {
-    "start": "node index.js",
-    "dev": "node --watch index.js",
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
     "lint": "eslint .",
     "test": "node --test --test-timeout=10000 test/"
   },

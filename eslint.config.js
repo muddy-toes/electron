@@ -73,7 +73,7 @@ module.exports = [
         },
     },
     {
-        files: ['*.js', 'tools/**/*.js', 'test/**/*.js'],
+        files: ['*.js', 'server/**/*.js', 'tools/**/*.js', 'test/**/*.js'],
         languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } },
     },
     {

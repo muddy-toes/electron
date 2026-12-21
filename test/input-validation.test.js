@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { validateAutomatedDriverInput } = require('../inputValidation.js');
+const { validateAutomatedDriverInput } = require('../server/inputValidation.js');
 
 const form = {
     'min-frequency': '400', 'max-frequency': '900', 'start-frequency': '500', 'start-volume': '50',
