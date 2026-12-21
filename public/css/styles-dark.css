@@ -54,8 +54,20 @@ a {
     background-color: #444;
 }
 
+/* The channels' colours a shade deeper on the dark page, with white on them: the
+   headers, Apply and the phone's channel tabs */
 div.color-header {
-    color: black;
+    color: #fff;
+}
+
+#left-channel-column div.color-header,
+#left-channel-column button.apply-btn {
+    background: #0277bd;
+}
+
+#right-channel-column div.color-header,
+#right-channel-column button.apply-btn {
+    background: #558b2f;
 }
 
 #left-channel-column,
@@ -117,16 +129,19 @@ div.color-header {
     border-top-color: rgba(255, 255, 255, 0.15);
 }
 
-#left-channel-column button.apply-btn {
-    color: black;
-}
-
+#left-channel-column button.apply-btn,
 #right-channel-column button.apply-btn {
-    color: black;
+    color: #fff;
 }
 
+/* Pain the inverse of its black on the light page: light, with dark text */
 button.pain-btn {
-    background: #300;
+    background: #e0e0e0;
+    color: #111;
+}
+
+button.pain-btn:hover {
+    background-image: linear-gradient(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.1));
 }
 
 .footnotes {
@@ -422,6 +437,16 @@ html .ui-button.ui-state-disabled:active {
         background: #303030;
         border-color: rgba(255, 255, 255, 0.08);
         color: #ccc;
+    }
+
+    .channel-tab[data-channel="left"][aria-selected="true"] {
+        background: #0277bd;
+        color: #fff;
+    }
+
+    .channel-tab[data-channel="right"][aria-selected="true"] {
+        background: #558b2f;
+        color: #fff;
     }
 }
 
