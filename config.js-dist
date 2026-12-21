@@ -8,7 +8,8 @@ module.exports = {
     listen_addr: '0.0.0.0',
     listen_port: 5000,
 
-    // Database path. For cloud deployments with mounted volumes, use '/app/data/electron-state.sqlite3'
+    // Database path. For cloud deployments with mounted volumes, use '/app/data/electron-state.sqlite3'.
+    // The DB_PATH environment variable, which the Docker image sets, overrides it.
     dbPath: './electron-state.sqlite3',
 
     // Feature flags.  Set any one to false to disable it.
@@ -90,6 +91,7 @@ module.exports = {
         // Trust proxy setting for Express. Required if running behind a reverse proxy (nginx, Apache, etc.)
         // Set to 1 to trust one proxy hop, 2 for two hops, etc.
         // Only enable this if you're behind a proxy - without a proxy, clients could spoof their IP.
+        // The TRUST_PROXY environment variable overrides it; see DEPLOY.md for how to check the number.
         // trustProxy: 1,
 
         // Rate limiting for automated session creation (/start-automated-driver)

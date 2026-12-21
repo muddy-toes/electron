@@ -14,6 +14,12 @@ services:
         value: production
       - key: PORT
         value: 5000
+      # In the disk below: written beside the code, it was lost on every deploy
+      - key: DB_PATH
+        value: /app/data/electron-state.sqlite3
+      # The number of proxies in front of the server; see DEPLOY.md for how to check it
+      # - key: TRUST_PROXY
+      #   value: 1
     disk:
       name: electron-data
       mountPath: /app/data

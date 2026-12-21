@@ -10,6 +10,8 @@ primary_region = "iad"     # Change to your preferred region
 [env]
   NODE_ENV = "production"
   PORT = "5000"
+  # The number of proxies in front of the server; see DEPLOY.md for how to check it
+  # TRUST_PROXY = "1"
 
 [http_service]
   internal_port = 5000

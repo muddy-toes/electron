@@ -27,6 +27,23 @@ try {
     }
 }
 
+// Settings a host gives through the environment, over config.js: the Docker image
+// leaves config.js out, so in a container these are the only way to set them.
+// DB_PATH: where the database is kept; the image points it into its volume.
+// TRUST_PROXY: Express's trust proxy, the proxies in front of the server: a number of
+// hops, true, or addresses and names such as loopback, comma-separated.
+if (process.env.DB_PATH) {
+    config.dbPath = process.env.DB_PATH;
+}
+if (process.env.TRUST_PROXY) {
+    const value = process.env.TRUST_PROXY.trim();
+    const trustProxy = value === 'true' ? true
+        : value === 'false' ? false
+        : /^\d+$/.test(value) ? parseInt(value, 10)
+        : value;
+    config.security = { ...config.security, trustProxy };
+}
+
 const express = require('express');
 const path = require('path');
 const http = require('http');
