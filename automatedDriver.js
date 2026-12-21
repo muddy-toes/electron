@@ -1,5 +1,10 @@
 const { logger } = require('./utils');
 
+// A random number from min up to max
+function randomBetween(min, max) {
+    return min + Math.random() * (max - min);
+}
+
 class AutomatedDriver {
     constructor(sessId, config) {
         this.verbose = false;
@@ -79,7 +84,7 @@ class AutomatedDriver {
 
             let fmDepth = this.minFMDepth + Math.random() * (this.maxFMDepth - this.minFMDepth);
             fmDepth = fmDepth * (channel.volume / 100.0); // make FM depth proportional to volume
-            channel.fmDepth = parseFloat(fmDepth).toFixed(2);
+            channel.fmDepth = parseFloat(fmDepth.toFixed(2));
         }
     }
 
@@ -97,7 +102,7 @@ class AutomatedDriver {
 
             let amDepth = this.minAMDepth + Math.random() * (this.maxAMDepth - this.minAMDepth);
             amDepth = amDepth * (channel.volume / 100.0); // make AM depth proportional to volume
-            channel.amDepth = parseFloat(amDepth).toFixed(2);
+            channel.amDepth = parseFloat(amDepth.toFixed(2));
         }
     }
 
@@ -115,7 +120,7 @@ class AutomatedDriver {
 
             let amDepth = this.minAMDepth2 + Math.random() * (this.maxAMDepth2 - this.minAMDepth2);
             amDepth = amDepth * (channel.volume / 100.0); // make AM depth proportional to volume
-            channel.amDepth2 = parseFloat(amDepth).toFixed(2);
+            channel.amDepth2 = parseFloat(amDepth.toFixed(2));
         }
     }
 
@@ -186,9 +191,6 @@ class AutomatedDriver {
         const msg = {
             volume: channel.volume,
             freq: channel.freq,
-            fmType: 'none',
-            fmDepth: channel.fmDepth,
-            fmFreq: channel.fmFreq,
             amType: 'none',
             amDepth: channel.amDepth,
             amFreq: channel.amFreq,
@@ -240,8 +242,8 @@ class AutomatedDriver {
         const msg = {
             volume: Math.min(1.0, (channel.volume + this.painIntensity) * 0.01),
             frequency: channel.freq,
-            shockDuration: Math.random(this.painMinShockLength, this.painMaxShockLength),
-            timeBetweenShocks: Math.random(this.painMinTimeBetweenShocks, this.painMaxTimeBetweenShocks),
+            shockDuration: randomBetween(this.painMinShockLength, this.painMaxShockLength),
+            timeBetweenShocks: randomBetween(this.painMinTimeBetweenShocks, this.painMaxTimeBetweenShocks),
             numberOfShocks: Math.round(this.painMinShocks + Math.random() * (this.painMaxShocks - this.painMinShocks))
         };
 
