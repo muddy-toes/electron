@@ -637,65 +637,68 @@ h2 {
     width: var(--column);
 }
 
-/* The drawing straight on the card, its corners rounded, no bezel round it */
-#sketch-holder {
-    padding: 0;
+/* The visualizations as one dark screen, as wide as the drawing (930 px, the sketch's
+   canvas) and rounded: the tabs along its top, the one showing underlined in the
+   waveform's green, the drawing straight under them. Dark in either theme, as the
+   drawing is. */
+.viz-screen {
+    background: #1e1e1e;
+    border-radius: 10px;
+    margin: 0 auto;
+    max-width: 100%;
+    overflow: hidden;
+    width: 930px;
 }
 
-#sketch-holder canvas {
-    border-radius: 10px;
+#sketch-holder {
+    padding: 0;
 }
 
 /* The sketch is drawn at a fixed width: centred in the card, and scaled down to the
    card where the window is narrower */
 #sketch-holder canvas {
+    display: block;
     height: auto !important;
     margin: 0 auto;
     max-width: 100% !important;
 }
 
-/* The visualizations to choose from: a segmented control over the drawing, centred, the
-   one showing lifted out in white. On a narrow screen it scrolls sideways. */
+/* The screen's tabs; on a narrow screen they scroll sideways */
 .tab {
-    background: #eceff1;
-    border-radius: 20px;
-    box-sizing: border-box;
-    display: inline-flex;
-    gap: 2px;
-    margin-bottom: 16px;
-    max-width: 100%;
+    background: #262626;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
     overflow-x: auto;
-    padding: 4px;
+    padding: 0 8px;
 }
 
 .tab button {
     background: transparent;
     border: 0;
-    border-radius: 16px;
-    color: #666;
+    border-bottom: 2px solid transparent;
+    color: #9e9e9e;
     cursor: pointer;
     flex: none;
     font-family: Cabin, sans-serif;
     font-size: 14px;
     font-weight: 700;
     line-height: 18px;
-    padding: 6px 14px;
-    transition: background-color 0.15s, color 0.15s;
+    padding: 10px 14px 8px;
+    transition: border-color 0.15s, color 0.15s;
 }
 
 .tab button:hover {
-    background: rgba(0, 0, 0, 0.05);
-    color: #222;
+    color: #e0e0e0;
 }
 
 .tab button.active {
-    background: #FFF;
-    color: #222;
+    border-bottom-color: #8bc34a;
+    color: #fff;
 }
 
 .tab button:focus-visible {
     outline: 2px solid #03a9f4;
-    outline-offset: 1px;
+    outline-offset: -2px;
 }
 
 /* Device panels on the column too; their own sheet sets a width of its own */
@@ -1729,13 +1732,9 @@ ul.public-session-list li {
         grid-column: 1 / -1;
     }
 
-    /* The visualizations: less padding around the sketch */
+    /* The visualizations: less padding round the screen */
     #sketch-holder-wrapper {
         padding: 10px;
-    }
-
-    #sketch-holder {
-        padding: 8px;
     }
 
     /* The rider's: Ride Info in one column, the cam under the rest; the traffic light

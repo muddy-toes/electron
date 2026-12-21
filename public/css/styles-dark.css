@@ -154,25 +154,6 @@ button.pain-btn:hover {
     color: #ccc;
 }
 
-/* The visualizations' segmented control */
-.tab {
-    background: #232323;
-}
-
-.tab button {
-    color: #aaa;
-}
-
-.tab button:hover {
-    background: rgba(255, 255, 255, 0.06);
-    color: #eee;
-}
-
-.tab button.active {
-    background: #484848;
-    color: #fff;
-}
-
 #session-id {
     color: white;
 }
