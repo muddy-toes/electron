@@ -13,11 +13,30 @@ export class BottleCountdown {
     // The countdown's one timer: each prompt started its own, so a second prompt during
     // a countdown counted down two seconds every second
     #timer;
+    // Whether the rider put this prompt's card away: it stays away until the next prompt
+    #dismissed = false;
+
+    constructor() {
+        // A tap or a key anywhere puts the card away, and goes on to what it was meant
+        // for: the card lets every tap through to the page under it, so a rider can STOP
+        // with the prompt up, or carry on as soon as they have seen it
+        const dismiss = () => {
+            const $rider = $('#rider-bottle-countdown');
+            if ($rider.css('display') === 'none') return;
+            this.#dismissed = true;
+            $rider.stop(true).fadeOut(150);
+        };
+        document.addEventListener('pointerdown', dismiss, true);
+        document.addEventListener('keydown', dismiss, true);
+    }
 
     /** Counts down from `secs`, or on from where it is */
     countdown(secs = 0) {
         clearTimeout(this.#timer);
-        if (secs > 0) this.#secs = secs;
+        if (secs > 0) {
+            this.#secs = secs;
+            this.#dismissed = false;
+        }
         if (this.#secs === 0) {
             $('#trigger-bottle-prompt').prop('disabled', false); // re-enable the trigger button
             $('.bottle-countdown, #rider-bottle-countdown').fadeOut(); // hide the blocker and driver's display
@@ -32,8 +51,10 @@ export class BottleCountdown {
         $('#trigger-bottle-prompt').prop('disabled', true); // disable the trigger button while we're counting
         $('.bottle-countdown .seconds').text(this.#secs.toString());
         const $rider = $('#rider-bottle-countdown');
-        if ($rider.css('display') === 'none' || $rider.is(':animated')) $rider.stop(true).fadeIn(200);
-        $rider.find('.bottle-countdown').stop(true, true).show();
+        if (!this.#dismissed) {
+            if ($rider.css('display') === 'none' || $rider.is(':animated')) $rider.stop(true).fadeIn(200);
+            $rider.find('.bottle-countdown').stop(true, true).show();
+        }
         $('#drive-info .bottle-countdown').stop(true, true).css('display', 'inline-block').fadeOut(800);
         this.#timer = setTimeout(() => {
             if (this.#secs > 0) {

@@ -1289,6 +1289,8 @@ ul.public-session-list li {
   backdrop-filter: blur(4px);
   background: rgba(12, 12, 16, 0.78);
   inset: 0;
+  /* Every tap goes through to the page, which puts the card away: STOP stays in reach */
+  pointer-events: none;
   position: fixed;
   z-index: 999;
 }
@@ -1479,7 +1481,8 @@ ul.public-session-list li {
         position: fixed;
         right: 0;
         width: auto;
-        z-index: 900;
+        /* Over the bottle prompt's card (999) */
+        z-index: 1001;
     }
 
     #phone-stop-bar .stop-all-btn {
@@ -1612,7 +1615,8 @@ ul.public-session-list li {
         position: fixed;
         right: 0;
         width: auto;
-        z-index: 900;
+        /* Over the bottle prompt's card (999) */
+        z-index: 1001;
     }
 
     #rider-stop .rider-stop-btn {
