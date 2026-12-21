@@ -418,7 +418,7 @@ module.exports = function (electronState) {
                 return;
             }
 
-            const update = cleanChannelMessage(msg);
+            const update = electronState.forRiders(cleanChannelMessage(msg));
             if (electronState.getVerbose()) logger("[%s] left, %o", msg.sessId, JSON.stringify(update));
 
             // store the current status of the left channel for the future
@@ -436,7 +436,7 @@ module.exports = function (electronState) {
                 return;
             }
 
-            const update = cleanChannelMessage(msg);
+            const update = electronState.forRiders(cleanChannelMessage(msg));
             if (electronState.getVerbose()) logger("[%s] right, %o", msg.sessId, JSON.stringify(update));
 
             // store the current status of the right channel for the future

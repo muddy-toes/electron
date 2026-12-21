@@ -461,3 +461,19 @@ test('a trusted proxy named by address counts sessions by the address it saw', (
     assert.ok(startFrom(server, 'direct0001', '198.51.100.4', '203.0.113.9'));
 });
 
+test('with Pro Mode off, riders get no Pro Mode fields, live or on joining', (t) => {
+    const server = startServer(t, { features: { promode: false }, promodeKeys: ['amType2', 'amDepth2', 'amFreq2', 'tOn', 'tOff', 'tAtt'] });
+    const { driver, token } = drive(server, 'promode001');
+    const [live] = ride(server, 'promode001');
+    driver.receive('left', { sessId: 'promode001', driverToken: token, active: true, volume: 40, tOn: 1, tOff: 1, amType2: 'sine' });
+    const [late] = ride(server, 'promode001');
+    late.receive('requestLast', { sessId: 'promode001' });
+    for (const msg of [...live.sentNamed('left'), ...late.sentNamed('left')]) {
+        assert.equal(msg.volume, 40);
+        assert.equal(msg.tOn, undefined);
+        assert.equal(msg.amType2, undefined);
+    }
+    assert.equal(live.sentNamed('left').length, 1);
+    assert.equal(late.sentNamed('left').length, 1);
+});
+

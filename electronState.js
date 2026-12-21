@@ -397,11 +397,7 @@ class ElectronState {
         
         this.updateMessageStamps(sessId, channel);
         
-        // Filter out promode keys if needed
-        const m = {...message};
-        if (! this.config?.features?.promode) {
-            this.config?.promodeKeys?.forEach(function(key) { delete m[key]; });
-        }
+        const m = this.forRiders(message);
         
         // Store message
         // created_at to the millisecond: the column's default is whole seconds
@@ -734,6 +730,16 @@ class ElectronState {
         return true;
     }
     
+    // A channel update as riders get it: with Pro Mode off, without its fields. Live
+    // riders got them and riders who joined later did not, so the two played differently.
+    forRiders(message) {
+        const m = { ...message };
+        if (! this.config?.features?.promode) {
+            this.config?.promodeKeys?.forEach(function(key) { delete m[key]; });
+        }
+        return m;
+    }
+
     // The prepared statement for sql, prepared on its first use
     statement(sql) {
         let statement = this.statements.get(sql);
