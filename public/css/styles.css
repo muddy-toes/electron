@@ -23,8 +23,12 @@ body {
     font-family: Cabin, sans-serif;
 }
 
+/* The player's version: a small footer line, centred under the page's column */
 .version-info {
   color: #bbb;
+  font-size: 12px;
+  margin: 8px auto 24px;
+  text-align: center;
 }
 
 #main-container,
