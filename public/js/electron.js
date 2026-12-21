@@ -150,11 +150,11 @@ $(document).ready(function () {
         validateRange($channelCol.find('input[name="ton"]'), 0, 60);
         // The ton/tatt/toff inputs only exist when promode is enabled on the server.
         // Without them fall back to the neutral continuous-signal values.
-        tOn[channelName] = numberOr($channelCol.find('input[name=ton]').val(), 0.1);
+        tOn[channelName] = numberOr(proModeField('ton', $channelCol.find('input[name=ton]').val()), 0.1);
         validateRange($channelCol.find('input[name="tatt"]'), 0, tOn[channelName]);
 
-        tAtt[channelName] = numberOr($channelCol.find('input[name=tatt]').val(), 0.1);
-        tOff[channelName] = numberOr($channelCol.find('input[name=toff]').val(), 0);
+        tAtt[channelName] = numberOr(proModeField('tatt', $channelCol.find('input[name=tatt]').val()), 0.1);
+        tOff[channelName] = numberOr(proModeField('toff', $channelCol.find('input[name=toff]').val()), 0);
 
         const frequency = parseFloat($channelCol.find('input[name="frequency"]').val());
         const volume = 0.01 * parseFloat($channelCol.find('input[name="volume"]').val());
@@ -164,7 +164,7 @@ $(document).ready(function () {
         const amType = $channelCol.find('select[name="am-type"]').val();
         let amDepth2 = 0.01 * parseFloat($channelCol.find('input[name="am2-depth"]').val());
         const amFrequency2 = parseFloat($channelCol.find('input[name="am2-frequency"]').val());
-        const amType2 = $channelCol.find('select[name="am2-type"]').val();
+        const amType2 = proModeField('am2-type', $channelCol.find('select[name="am2-type"]').val());
 
         const fmDepth = parseFloat($channelCol.find('input[name="fm-depth"]').val());
         const fmFrequency = parseFloat($channelCol.find('input[name="fm-frequency"]').val());

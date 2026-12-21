@@ -1106,6 +1106,8 @@ $(function () {
         $('#promode-toggler').remove();
     } else {
         // ---DRIVER---
+        // The Pro Mode fields play as they say only with Pro Mode on (promode.js)
+        window.drivesProFields = true;
         $('#status-message').html('<p>Attempting to register as driver of Session ID ' + sessId + '.</p>');
         // Each session's driver token is kept under its own key, for a driver who reloads
         // the page to get the session back. There was one slot for all sessions, so a
@@ -1331,7 +1333,7 @@ $(function () {
                     amType: $channelCol.find('select[name="am-type"]').val(),
                     amDepth: parseFloat($channelCol.find('input[name="am-depth"]').val()),
                     amFreq: parseFloat($channelCol.find('input[name="am-frequency"]').val()),
-                    amType2: $channelCol.find('select[name="am2-type"]').val(),
+                    amType2: proModeField('am2-type', $channelCol.find('select[name="am2-type"]').val()),
                     amDepth2: parseFloat($channelCol.find('input[name="am2-depth"]').val()),
                     amFreq2: parseFloat($channelCol.find('input[name="am2-frequency"]').val()),
                     fmType: $channelCol.find('select[name="fm-type"]').val(),
@@ -1340,9 +1342,9 @@ $(function () {
                     rampTarget: parseFloat($channelCol.find('input[name="ramp-target"]').val()),
                     rampRate: parseFloat($channelCol.find('input[name="ramp-rate"]').val()),
                     freqRampRate: parseFloat($channelCol.find('input[name="freq-ramp-rate"]').val()),
-                    tOn: parseFloat($channelCol.find('input[name="ton"]').val()),
-                    tOff: parseFloat($channelCol.find('input[name="toff"]').val()),
-                    tAtt: parseFloat($channelCol.find('input[name="tatt"]').val())
+                    tOn: parseFloat(proModeField('ton', $channelCol.find('input[name="ton"]').val())),
+                    tOff: parseFloat(proModeField('toff', $channelCol.find('input[name="toff"]').val())),
+                    tAtt: parseFloat(proModeField('tatt', $channelCol.find('input[name="tatt"]').val()))
                 };
             };
 

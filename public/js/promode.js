@@ -1,6 +1,20 @@
 
 let promode = false;
 
+// The values the Pro Mode fields play with while Pro Mode is off: a continuous signal,
+// and no second AM
+const PROMODE_NEUTRAL = { ton: 0.1, tatt: 0.1, toff: 0, 'am2-type': 'none' };
+
+// A Pro Mode field's value as a driver plays and sends it. With Pro Mode off its fields
+// are hidden, but they played all the same: an on/off cycle or a second AM, from a
+// script played earlier or set before Pro Mode was turned off, went on with no control
+// in sight to change it. Riders play what the driver sent, so on their page, where
+// window.drivesProFields is not set, the field is what it says.
+function proModeField(name, value) {
+    if (window.drivesProFields !== true || promode || !(name in PROMODE_NEUTRAL)) return value;
+    return PROMODE_NEUTRAL[name];
+}
+
 function loadPromode() {
     // The cookie holds "true" or "false" as text; togglePromode takes a boolean, and did
     // nothing with the text, so the saved choice was never applied
