@@ -15,6 +15,10 @@ $(document).ready(function () {
     const onOffPhase = { left: 'on', right: 'on' };
     // How fast the on/off cycle's off phase silences a channel: quick, without a click
     const OFF_FADE_SECS = 0.005;
+    // How long a channel takes to fade in when started without an attack time to use
+    const START_FADE_SECS = 0.5;
+    // Each channel's two AM depths as applied (0-1), before they are held to its volume
+    const amDepths = { left: [0, 0], right: [0, 0] };
 
     // init all the different UI elements
     initSpinners();
@@ -125,42 +129,38 @@ $(document).ready(function () {
           amDepth2 /= 2;
         }
 
+        // A channel starting from stopped is silent until its envelope's attack, which
+        // fades it in: its volume and AM are set at once. A playing one ramps to them.
+        const starting = !osc.started;
+        const volumeSecs = starting ? 0 : START_FADE_SECS;
+        rampVolume(osc, volume, volumeSecs);
+        amDepths[channelName] = [amActive ? amDepth : 0, amActive2 ? amDepth2 : 0];
+        holdAmToVolume(channelName, volume, volumeSecs);
+
         // handle A.M.
         if (amActive) {
             // A.M. is on
             ampModulator.freq(amFrequency);
-            ampModulator.amp(amDepth);
             ampModulator.setType(amType);
             // ampModulator.phase(0); // This does not appear to reset the phase, possibly a bug in p5.Oscillator.
             // Restart the oscillator. Will stop the oscillator first if already started.
             // This restart allows the driver to reset the phase by clicking Apply, even if no changes were made.
             // If Apply button is eventually removed, it would still be nice to have phase reset button(s) for amplitude and frequency modulators.
             ampModulator.start();
-            rampVolume(osc, volume, 0.5);
             osc.amp(ampModulator);
-        } else {
-            // A.M. is off
-            rampVolume(osc, volume, 0.5);
-            ampModulator.amp(0);
         }
 
         // second A.M.
         if (amActive2) {
             // A.M. is on
             ampModulator2.freq(amFrequency2);
-            ampModulator2.amp(amDepth2);
             ampModulator2.setType(amType2);
             // ampModulator.phase(0); // This does not appear to reset the phase, possibly a bug in p5.Oscillator.
             // Restart the oscillator. Will stop the oscillator first if already started.
             // This restart allows the driver to reset the phase by clicking Apply, even if no changes were made.
             // If Apply button is eventually removed, it would still be nice to have phase reset button(s) for amplitude and frequency modulators.
             ampModulator2.start();
-            rampVolume(osc, volume, 0.5);
             osc.amp(ampModulator2);
-        } else {
-            // A.M. is off
-            rampVolume(osc, volume, 0.5);
-            ampModulator2.amp(0);
         }
 
 
@@ -180,40 +180,50 @@ $(document).ready(function () {
         }
 
         osc.start();
-        onOffCycle_On(channelName);
+        onOffCycle_On(channelName, starting);
     }
 
-    function onOffCycle_On(ch) {
+    // The on/off cycle shapes the channel's envelope, which scales all it plays, AM
+    // included; the volume and its ramps are left alone.
+    function onOffCycle_On(ch, fromSilence = false) {
         onOffPhase[ch] = 'on';
-        const $col = $('#' + ch + '-channel-column');
         const osc = ch == 'left' ? leftOsc : rightOsc;
-        if (tOn[ch] > 0) {
-            // Attack: rise from where the gain is (silent after an off phase) to the
-            // volume over tAtt, then hold it for the rest of tOn
-            const vol_current = parseFloat($col.find('input[name=volume]').val()) / 100;
-            rampVolume(osc, vol_current, tAtt[ch]);
-        }
+        // Attack: rise from where the envelope is (silent after an off phase), or from
+        // silence on a start, to full over tAtt, then hold it for the rest of tOn.
+        // Without an on time the channel just fades in.
+        const attackSecs = tOn[ch] > 0 ? tAtt[ch] : START_FADE_SECS;
+        rampGain(osc.envelope.gain, 1, attackSecs, fromSilence ? 0 : osc.envelope.gain.value);
         clearTimeout(onOffTimeouts[ch]);
         onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(function(){ onOffCycle_Off(ch) }, tOn[ch] * 1000);
     }
 
     function onOffCycle_Off(ch) {
         onOffPhase[ch] = 'off';
-        const $col = $('#' + ch + '-channel-column');
         const osc = ch == 'left' ? leftOsc : rightOsc;
-        if (tOff[ch] > 0) {
-            // Off: fall silent over 5 ms and stay silent for tOff
-            rampVolume(osc, 0, OFF_FADE_SECS);
-        }
+        // Off: fall silent over 5 ms and stay silent for tOff
+        rampGain(osc.envelope.gain, 0, OFF_FADE_SECS);
         clearTimeout(onOffTimeouts[ch]);
         onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(function(){ onOffCycle_On(ch) }, tOff[ch] * 1000);
     }
 
-    // With on and off times both 0 neither phase changes the volume, so the cycle is not
-    // run: scheduling it anyway bounced between the two on 0 ms timers for as long as the
-    // channel played, keeping the CPU busy for nothing
+    // The cycle runs with both an on and an off time. Without an off time it would only
+    // repeat the attack; without an on time it had no on phase, and with an off time the
+    // channel fell silent for good.
     function noOnOffCycle(ch) {
-        return tOn[ch] === 0 && tOff[ch] === 0;
+        return !(tOn[ch] > 0 && tOff[ch] > 0);
+    }
+
+    // Sets a channel's AM depths for its volume (0-1), over seconds: as applied, unless
+    // together they are deeper than the volume, then scaled down to it. The modulators
+    // are added to the volume, so a deeper AM took the gain below zero, and at volume 0
+    // the AM alone still played: a pause or a script's end faded out to the AM.
+    function holdAmToVolume(ch, volume, seconds) {
+        const [depth, depth2] = amDepths[ch];
+        const total = depth + depth2;
+        const scale = total > volume ? Math.max(0, volume) / total : 1;
+        const [mod, mod2] = ch == 'left' ? [modL, modL2] : [modR, modR2];
+        rampGain(mod.output.gain, depth * scale, seconds);
+        rampGain(mod2.output.gain, depth2 * scale, seconds);
     }
 
     function numberOr(value, fallback) {
@@ -378,11 +388,10 @@ $(document).ready(function () {
                 }
                 $(window).trigger('ramped-' + channelName, [ramped]);
 
-                // Only update oscillator directly if tOn/tOff cycle is disabled
-                // When tOn > 0, the cycle manages amplitude (with proper fades) and reads from UI
-                if (tOn[channelName] === 0) {
-                    osc.amp(volume / 100);
-                }
+                // Over the 100 ms to the next step. The on/off cycle shapes the envelope,
+                // so the volume reaches the channel in either phase.
+                rampVolume(osc, volume / 100, 0.1);
+                holdAmToVolume(channelName, volume / 100, 0.1);
             }
 
             const freqRampRate = freqRampInfo[channelName].rate;
@@ -504,7 +513,9 @@ $(document).ready(function () {
 
         const wasRunning = osc.started;
 
+        // The envelope is held open, so an off phase does not swallow the shocks
         osc.amp(0, 0);
+        rampGain(osc.envelope.gain, 1, 0);
         osc.freq(parameters.frequency);
         osc.start();
         painInProgress[channelName] = true;
