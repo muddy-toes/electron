@@ -18,11 +18,11 @@ const picker = new EmojiPicker(container, {
 </script>
 ```
 
-The picker appends itself to the container element and loads emoji data asynchronously from `/data/emoji-data.json`.
+The picker appends itself to the container element and loads emoji data asynchronously from `/js/vendor/emoji-data.json`.
 
 ## Dependencies
 
-- `/data/emoji-data.json` - Emojibase dataset (vendored from `emoji-picker-element-data`). Must be served as a static file.
+- `/js/vendor/emoji-data.json` - Emojibase dataset (vendored from `emoji-picker-element-data`). Must be served as a static file.
 - `/css/emoji-picker.css` - Picker styles.
 - No external JS dependencies. No jQuery required.
 
@@ -212,7 +212,7 @@ Key CSS classes for theming:
 
 ## Data Source
 
-The picker reads emoji data from `/data/emoji-data.json`, which is the emojibase English dataset. Each entry has:
+The picker reads emoji data from `/js/vendor/emoji-data.json`, which is the emojibase English dataset. Each entry has:
 
 - `emoji` - Unicode character
 - `annotation` - Human-readable name

@@ -155,6 +155,7 @@ test('the page scripts, the shared ranges, styles, fonts, images and standalone 
         const url of [
             '/js/player/main.js',
             '/shared/limits.js',
+            '/js/vendor/emoji-data.json',
             '/fonts/fonts.css',
             '/fonts/cabin-latin-400-normal.woff2',
             '/css/vendor/jquery-ui-1.12.1/jquery-ui.css',

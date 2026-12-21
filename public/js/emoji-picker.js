@@ -21,7 +21,7 @@ let searchIndex = null;
 
 async function loadEmojiData() {
     if (emojiData) return;
-    const resp = await fetch('/data/emoji-data.json');
+    const resp = await fetch('/js/vendor/emoji-data.json');
     emojiData = await resp.json();
     buildSearchIndex();
 }
