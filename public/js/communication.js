@@ -58,6 +58,10 @@ $(function () {
     let firstStepStamp = 0;
     let scriptTimer = 0;
     let applysteps = true;
+    // The timer that lets steps apply again once Play's fade up has ended, and the steps
+    // whose own ramps carry on after it, by channel
+    let holdTimer = null;
+    let resumedRamps = {};
     let bottleSecs = 0;
     let autoBottleTimerId = null;
     let autoBottleStatusTimerId = null;
@@ -218,8 +222,15 @@ $(function () {
             // step's volume cut it short with a jump
             const rampSecs = resumeScriptVolume();
             if (ramp_up) applysteps = false;
-            // (and a tick of the 100 ms ramp more, so the fade has surely ended)
-            setTimeout(function() { applysteps = true }, rampSecs * 1000 + 200);
+            // (and a tick of the 100 ms ramp more, so the fade has surely ended). The
+            // timer of an earlier Play is cleared: left, it let steps apply in the middle
+            // of this one's fade, which they cut short with a jump.
+            clearTimeout(holdTimer);
+            holdTimer = setTimeout(function() {
+                holdTimer = null;
+                applysteps = true;
+                continueResumedRamps();
+            }, rampSecs * 1000 + 200);
             window.script_player_interval = setInterval(script_increment_and_run, scriptInterval);
         }
     }
@@ -238,35 +249,87 @@ $(function () {
         return current;
     }
 
-    // Fades each channel from where it is to its step's volume, and returns how many
-    // seconds the longer fade takes.
+    // A step's channel as it stands ms after the step: its volume and frequency moved
+    // along its ramps as a player moves them, a tenth of the rate 10 times a second, the
+    // frequency kept to 0.1 Hz, and a ramp that has ended stopped. The server catches a
+    // rider who joins late up the same way.
+    function stepAfter(message, ms) {
+        const out = { ...message };
+        const steps = Math.floor(Math.max(0, ms) / 100);
+        if (steps === 0) return out;
+        const volume = parseFloat(out['volume']);
+        const target = parseFloat(out['rampTarget']);
+        const rate = Math.min(10, Math.max(0, parseFloat(out['rampRate']) || 0));
+        if (rate > 0 && Number.isFinite(volume) && Number.isFinite(target)) {
+            const moved = rate / 10 * steps;
+            out['volume'] = target > volume ? Math.min(target, volume + moved) : Math.max(target, volume - moved);
+            if (Math.abs(out['volume'] - target) < 0.0005) out['rampRate'] = 0;
+        }
+        const freq = parseFloat(out['freq']);
+        const freqRate = Math.min(10, Math.max(-10, parseFloat(out['freqRampRate']) || 0));
+        if (freqRate !== 0 && Number.isFinite(freq)) {
+            const tenths = (value) => Math.round(value * 10) / 10;
+            const unbounded = tenths(tenths(freq + freqRate) + tenths(freqRate) * (steps - 1));
+            out['freq'] = Math.min(3000, Math.max(10, unbounded));
+            if (out['freq'] !== unbounded) out['freqRampRate'] = 0;
+        }
+        return out;
+    }
+
+    // Fades each channel from where it is to where its step has got to, and returns how
+    // many seconds the longer fade takes. A step with a ramp of its own carries on with
+    // it once the fade has ended: Play inside a fade from 80 to 20, paused at 30, faded
+    // back up to 80, the step's start, and stayed there until the next step.
     function resumeScriptVolume() {
         const rate = 100 / PAUSE_RAMP_SECS;
         let secs = 0;
+        resumedRamps = {};
         ['left', 'right'].forEach(function(ch) {
             // A channel with no steps has nothing to fade up to; reading the missing step
             // threw, and Play did nothing. Nor does a step that sets no volume.
             const step = stepInEffect(ch);
             if (!step || !step['message'] || step['message']['volume'] === undefined) return;
-            let message = { ...step['message'] };
             // A channel stopped meanwhile, by STOP, fades in from silence: left alone it
             // stayed silent until the script's next step for it
             const playing = channelPlaying[ch];
-            const current_vol = playing ? $(`#${ch}-channel-column input[name=volume]`).val() : 0;
-            if (playing && message['volume'] == current_vol) return;
-            secs = Math.max(secs, Math.abs(parseFloat(message['volume']) - parseFloat(current_vol)) / rate || 0);
-            message['rampTarget'] = message['volume'];
-            message['rampRate'] = rate;
-            message['volume'] = current_vol;
-            applyStep(ch, message);
+            const current_vol = playing ? parseFloat($(`#${ch}-channel-column input[name=volume]`).val()) || 0 : 0;
+            // Where the step has got to now, and where it will have got to once the fade
+            // up to there ends
+            const since = scriptTimer - (step['stamp'] || 0);
+            let at = stepAfter(step['message'], since);
+            const fadeSecs = Math.abs(parseFloat(at['volume']) - current_vol) / rate || 0;
+            at = stepAfter(step['message'], since + fadeSecs * 1000);
+            if (at['rampRate'] > 0) resumedRamps[ch] = step;
+            if (playing && Number(at['volume']) === current_vol) {
+                if (resumedRamps[ch]) applyStep(ch, { ...at, volume: current_vol });
+                delete resumedRamps[ch];
+                return;
+            }
+            secs = Math.max(secs, Math.abs(parseFloat(at['volume']) - current_vol) / rate || 0);
+            applyStep(ch, { ...at, rampTarget: at['volume'], rampRate: rate, volume: current_vol });
         });
         return secs;
+    }
+
+    // Once Play's fade up has ended, each step with a ramp of its own carries on with it,
+    // from where the fade left the channel, unless the script has gone on to its next step
+    function continueResumedRamps() {
+        Object.entries(resumedRamps).forEach(function([ch, step]) {
+            if (stepInEffect(ch) !== step) return;
+            const at = stepAfter(step['message'], scriptTimer - (step['stamp'] || 0));
+            if (!(at['rampRate'] > 0)) return;
+            applyStep(ch, { ...at, volume: $(`#${ch}-channel-column input[name=volume]`).val() });
+        });
+        resumedRamps = {};
     }
 
     function stopScriptPlaying(ramp_down=true, stop_pain=ramp_down) {
         if (window.script_player_interval !== undefined) {
             clearInterval(window.script_player_interval);
             window.script_player_interval = undefined;
+            clearTimeout(holdTimer);
+            holdTimer = null;
+            resumedRamps = {};
             $('#playPauseButton').attr('title', 'Play');
             $('#rider-bottle-countdown-container').hide();
 
