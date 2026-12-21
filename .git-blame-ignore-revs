@@ -1,0 +1,3 @@
+# Formatting only, as `git blame --ignore-revs-file .git-blame-ignore-revs` and GitHub skip it
+# Format all JavaScript with dprint
+8e64162a6d87bc90d64d2e18c95f69458248990e
