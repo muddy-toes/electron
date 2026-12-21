@@ -205,13 +205,13 @@ export class ScriptPlayer {
                     // Pause or a Cancel, and its channel came back at its old volume
                     // after. Play fades a stopped channel in from silence.
                     if (stop_pain && painRunning(ch)) {
-                        $channelCol.find('.stop-btn').click();
+                        $channelCol.find('.stop-btn').trigger('click');
                         return;
                     }
                     if (!this.#session.playing[ch]) return;
                     $channelCol.find('input[name=ramp-target]').val(0);
                     $channelCol.find('input[name=ramp-rate]').val(100 / PAUSE_RAMP_SECS);
-                    $channelCol.find('.apply-btn').click();
+                    $channelCol.find('.apply-btn').trigger('click');
                 });
             }
         }
@@ -372,7 +372,7 @@ export class ScriptPlayer {
             if (step['tOn'] !== undefined) $channelCol.find('input[name="ton"]').val(step['tOn']);
             if (step['tOff'] !== undefined) $channelCol.find('input[name="toff"]').val(step['tOff']);
             if (step['tAtt'] !== undefined) $channelCol.find('input[name="tatt"]').val(step['tAtt']);
-            $channelCol.find('.apply-btn').click();
+            $channelCol.find('.apply-btn').trigger('click');
         }
     }
 
@@ -405,7 +405,7 @@ export class ScriptPlayer {
         });
 
         const player = this;
-        $('#load-file-picker').change(function () {
+        $('#load-file-picker').on('change', function () {
             if (this.files && this.files[0]) {
                 const filename = this.files[0].name;
                 let filetype = 'electron';

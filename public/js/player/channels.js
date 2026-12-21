@@ -103,9 +103,9 @@ export function initChannels() {
     // channels, as the form stood, to every rider.
     $('body').on('keyup', (e) => {
         if (e.key === 'Escape') {
-            $('.channel-column .stop-btn').click();
+            $('.channel-column .stop-btn').trigger('click');
         } else if (e.key === 'Enter' && enterApplies(e.target)) {
-            $('.channel-column .apply-btn').click();
+            $('.channel-column .apply-btn').trigger('click');
         }
     });
 
@@ -143,7 +143,7 @@ function stepRamps(channelName) {
 
         volume = volume.toFixed(3);
         $channelCol.find('input[name="volume"]').val(volume);
-        $channelCol.find('input[name="volume"]').change();
+        $channelCol.find('input[name="volume"]').trigger('change');
         noteRamped(channelName, 'volume', volume);
         // Where the ramp has got to, for what a reconnecting driver resends
         const ramped = { volume: parseFloat(volume) };
@@ -184,7 +184,7 @@ function stepRamps(channelName) {
 
         $channelCol.find('input[name="frequency"]').val(freq.toFixed(1));
         noteRamped(channelName, 'frequency', freq.toFixed(1));
-        $channelCol.find('input[name="frequency"]').change();
+        $channelCol.find('input[name="frequency"]').trigger('change');
         $(window).trigger(`ramped-${channelName}`, [ramped]);
 
         // Sets the base frequency only: an FM modulator stays connected to it
@@ -245,7 +245,7 @@ function reapplyLastApplied(channelName) {
 function addListenerToApply(channelName, osc, ampModulator, freqModulator, ampModulator2) {
     const $channelCol = $(`#${channelName}-channel-column`);
 
-    $channelCol.find('.apply-btn').click(() => {
+    $channelCol.find('.apply-btn').on('click', () => {
         // applyChanges, which holds the change back during a pain sequence
         applyChanges(channelName);
         // send event to communication module can capture it
@@ -437,7 +437,7 @@ function initSpinners() {
     $('input[name=ramp-rate]').spinner('option', 'max', CHANNEL_LIMITS.rampRate[1]);
     $('.spinner-on-off').spinner(CONTROLS['on-off']);
 
-    $('input[name=tatt], input[name=ton]').change((e) => {
+    $('input[name=tatt], input[name=ton]').on('change', (e) => {
         const $tgt = $(e.currentTarget);
         const $col = $tgt.parents('.channel-column').first();
         if (window.console) console.log('target %o col %o', $tgt, $col);
@@ -449,8 +449,8 @@ function initSpinners() {
         }
     });
 
-    $('.ui-spinner-button').click(function () {
-        $(this).siblings('input').change();
+    $('.ui-spinner-button').on('click', function () {
+        $(this).siblings('input').trigger('change');
     });
 }
 
@@ -472,20 +472,20 @@ function initSliders() {
 
         const currentSlider = $(this).slider(sliderOptions);
 
-        targetField.change(() => {
+        targetField.on('change', () => {
             currentSlider.slider('value', targetField.val());
         });
     });
 }
 
 function initStopButtons() {
-    $('#left-channel-column .stop-btn').click(() => {
+    $('#left-channel-column .stop-btn').on('click', () => {
         stopChannel('left');
         // send event to communication module can capture it
         $(window).trigger('stopped-left');
     });
 
-    $('#right-channel-column .stop-btn').click(() => {
+    $('#right-channel-column .stop-btn').on('click', () => {
         stopChannel('right');
         // send event to communication module can capture it
         $(window).trigger('stopped-right');
@@ -515,7 +515,7 @@ function initPainTool(channelName) {
         },
     });
 
-    $(`#${channelName}-channel-column .pain-btn`).click(() => {
+    $(`#${channelName}-channel-column .pain-btn`).on('click', () => {
         dialog.dialog('open');
         currentPainToolChannel = channelName;
     });

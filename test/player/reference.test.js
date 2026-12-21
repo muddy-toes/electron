@@ -52,7 +52,7 @@ async function riderSession() {
         clock.advance(ms);
     };
 
-    step('start riding', 0, () => page.$('#initialize-audio a').click());
+    step('start riding', 0, () => page.$('#initialize-audio a').trigger('click'));
     step('left plays', 1000, () => socket.receive('left', channel({ volume: 60, freq: 700 })));
     step(
         'volume ramp to 80 at 5 %/s',
@@ -96,7 +96,7 @@ async function riderSession() {
         timeBetweenShocks: 0.3,
     }));
     step('left stops', 1000, () => socket.receive('left', channel({ active: false, volume: 80, freq: 700 })));
-    step('the rider stops', 1000, () => page.$('#rider-stop button').click());
+    step('the rider stops', 1000, () => page.$('#rider-stop button').trigger('click'));
     step('an update while stopped', 1000, () => socket.receive('right', channel({ volume: 90, freq: 900 })));
 
     assert.deepEqual(page.errors, []);
@@ -125,11 +125,11 @@ async function driverSession() {
     await step('registered', 0, () => socket.receive('driverToken', 'token-ref'));
     await step('apply left', 1000, () => {
         set('left', { volume: 70, frequency: 800 });
-        $('#left-channel-column .apply-btn').click();
+        $('#left-channel-column .apply-btn').trigger('click');
     });
     await step('apply right with a ramp', 2000, () => {
         set('right', { volume: 20, frequency: 1200, 'ramp-target': 40, 'ramp-rate': 10 });
-        $('#right-channel-column .apply-btn').click();
+        $('#right-channel-column .apply-btn').trigger('click');
     });
     await step('pain on the right', 2000, () => page.module('/js/player/channels.js').executePain('right', {
         volume: 0.4,
@@ -138,7 +138,7 @@ async function driverSession() {
         shockDuration: 0.3,
         timeBetweenShocks: 0.2,
     }));
-    await step('STOP left', 1000, () => $('#left-channel-column .stop-btn').click());
+    await step('STOP left', 1000, () => $('#left-channel-column .stop-btn').trigger('click'));
 
     const script = {
         left: [
@@ -158,9 +158,9 @@ async function driverSession() {
         $(picker).trigger('change');
         for (let i = 0; i < 20; i++) await settle();
     });
-    await step('pause', 2000, () => $('#playPauseButton').click());
-    await step('play', 4000, () => $('#playPauseButton').click());
-    await step('cancel the script', 1000, () => $('#cancel-script').click());
+    await step('pause', 2000, () => $('#playPauseButton').trigger('click'));
+    await step('play', 4000, () => $('#playPauseButton').trigger('click'));
+    await step('cancel the script', 1000, () => $('#cancel-script').trigger('click'));
 
     assert.deepEqual(page.errors, []);
     page.close();

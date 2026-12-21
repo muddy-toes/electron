@@ -9,14 +9,14 @@
 <meta name="viewport" width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0>
 
 <link href="/fonts/fonts.css" rel="stylesheet">
-<link href="/css/vendor/jquery-ui-1.12.1/jquery-ui.css" rel="stylesheet">
+<link href="/css/vendor/jquery-ui-1.14.1/jquery-ui.css" rel="stylesheet">
 <link rel="stylesheet" href="/css/styles.css">
 <% for (const href of locals.styles || []) { %>
 <link rel="stylesheet" href="<%= href %>">
 <% } %>
 <link rel="stylesheet" href="" id='darkmode-stylesheet'>
 
-<script src="/js/vendor/jquery-2.2.4.min.js"></script>
+<script src="/js/vendor/jquery-3.7.1.min.js"></script>
 <% for (const src of locals.scripts || []) { %>
 <script src="<%= src %>"></script>
 <% } %>

@@ -85,7 +85,7 @@ export class Rider {
         });
 
         $('#initialize-audio').show();
-        $('#initialize-audio a').click(() => {
+        $('#initialize-audio a').on('click', () => {
             this.riding = true;
             socket.emit('requestLast', { sessId });
             $('#initialize-audio').hide();
@@ -129,7 +129,7 @@ export class Rider {
             $('#status-message').html(
                 '<p><b>The driver has left.</b>  Give this url to someone else and they can become the driver:<br/><b></b></p>',
             );
-            $('#status-message b:last').text(driveUrl);
+            $('#status-message b').last().text(driveUrl);
         });
 
         socket.on('driverGained', () => {
