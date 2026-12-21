@@ -173,7 +173,13 @@ The box's own knobs set the maximum, and the page sends each channel as a share 
 
 - `npm test` runs the tests.
 - `npm run dev` runs the server and restarts it when a server file changes.
-- `npm run lint` checks for undefined and unused names.
+- `npm run lint` checks the JavaScript against ESLint's rules; `npm run format` formats it.
+- `npm test` includes a reference recording of what the player page plays
+  (`test/fixtures/player-reference.txt`): a change to what plays updates it.
+
+Some behaviour is not what the controls suggest but is kept, as sessions and saved
+scripts rely on it: AM plays at 71% of its depth, slow frequency ramps do not move, and
+more. See [docs/KNOWN-QUIRKS.md](docs/KNOWN-QUIRKS.md) before changing what plays.
 
 ## License
 
