@@ -71,6 +71,12 @@ body {
     margin: 0.3em 0;
 }
 
+/* The player's status line takes no room while it has nothing to say: in solo play, and
+   on a driver's page once the session is theirs */
+.status-line:not(:has(> :not(:empty))) {
+    display: none;
+}
+
 /* The start of a ride: a button under the status line */
 #initialize-audio,
 #rider-stop {
