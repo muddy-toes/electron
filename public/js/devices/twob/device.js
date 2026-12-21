@@ -10,6 +10,7 @@
 // reconnect. The E-STOP ends it on the box (back to its menu); a stall or a lost link
 // ends it too, and Start output is needed again afterwards.
 
+import { describeError, DeviceOutput } from '../device-output.js';
 import { TwoB, SerialTransport, TWO_B_ERRORS, TWO_B_LOSSES, TWO_B_STOPS } from './two-b.js';
 import { mapAmplitude, mapStrobe, STROBE_HZ_MIN } from './protocol.js';
 
@@ -397,5 +398,7 @@ class TwoBDevice extends DeviceOutput {
     }
 }
 
-window.TwoBDevice = TwoBDevice;
-window.twoBDevice = new TwoBDevice();
+// The page's one 2B
+const twoBDevice = new TwoBDevice();
+
+export { TwoBDevice, twoBDevice };

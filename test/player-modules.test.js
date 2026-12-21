@@ -11,6 +11,6 @@ test("the 2B panel's and the emoji responses' modules load and run in the player
     const page = await loadPlayer({ features: { twobridge: true, emojiResponses: true } });
     t.after(() => page.close());
     assert.deepEqual(page.errors, []);
-    assert.equal(typeof page.window.twoBDevice, 'object', 'device.js ran and made the device');
-    assert.equal(typeof page.window.toggleTwoBPanel, 'function', 'ui.js ran after it');
+    assert.equal(typeof page.module('/js/devices/twob/device.js').twoBDevice, 'object', 'device.js made the device');
+    assert.equal(typeof page.window.toggleTwoBPanel, 'function', 'ui.js gave its panel its functions');
 });

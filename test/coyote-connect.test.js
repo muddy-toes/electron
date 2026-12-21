@@ -1,17 +1,45 @@
 'use strict';
 
 // The Coyote's connect, disconnect and drop handling, run against the fake Web Bluetooth.
-// The browser scripts load into a fresh vm context per test, with the context as window.
+// The page's modules load into a fresh vm context per test, with the context as window,
+// as ES modules (node:vm's SourceTextModule, which npm test's --experimental-vm-modules
+// gives). oscillator-sample.js, which reads the page's audio, is the one stood in for:
+// by the context's own functions, which a test can replace.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const vm = require('node:vm');
 const { FakeBluetooth, settle } = require('./fake-bluetooth.js');
 
-const SCRIPTS = ['device-output.js', 'coyote/protocol.js', 'coyote/coyote.js']
-    .map(name => path.join(__dirname, '..', 'public', 'js', 'devices', name));
+const DEVICES = path.join(__dirname, '..', 'public', 'js', 'devices');
+const SAMPLE_EXPORTS = ['startDeviceClock', 'sampleOscillators', 'frequencyBandsOf'];
+
+// coyote.js and what it imports, linked and run in context: its exports and
+// device-output.js's
+async function loadModules(context) {
+    const modules = new Map();
+    const fromFile = (url) => {
+        if (!modules.has(url.href)) {
+            const source = fs.readFileSync(url, 'utf8');
+            modules.set(url.href, new vm.SourceTextModule(source, { context, identifier: url.href }));
+        }
+        return modules.get(url.href);
+    };
+    const sample = new vm.SyntheticModule(SAMPLE_EXPORTS, function () {
+        for (const name of SAMPLE_EXPORTS) this.setExport(name, (...args) => context[name](...args));
+    }, { context });
+    const coyote = fromFile(pathToFileURL(path.join(DEVICES, 'coyote', 'coyote.js')));
+    await coyote.link((specifier, referrer) => {
+        const url = new URL(specifier, referrer.identifier);
+        return url.pathname.endsWith('/devices/oscillator-sample.js') ? sample : fromFile(url);
+    });
+    await coyote.evaluate();
+    const deviceOutput = modules.get(pathToFileURL(path.join(DEVICES, 'device-output.js')).href);
+    return { ...coyote.namespace, ...deviceOutput.namespace };
+}
 
 const DROPPED = 'The Coyote dropped the connection';
 const CANCELLED = 'Connection cancelled';
@@ -63,7 +91,7 @@ function makeClock(start) {
     };
 }
 
-function load({ events = 'sync' } = {}) {
+async function load({ events = 'sync' } = {}) {
     const bt = new FakeBluetooth({ events });
     const clock = makeClock(1000000);
     const logs = { log: [], info: [], warn: [], error: [], debug: [] };
@@ -132,11 +160,9 @@ function load({ events = 'sync' } = {}) {
     };
     context.window = context;
     vm.createContext(context);
-    for (const file of SCRIPTS) {
-        vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
-    }
-
-    const coyote = context.coyoteDevice;
+    const { coyoteDevice: coyote, DeviceOutput } = await loadModules(context);
+    // Test 15 defines a device of its own in context
+    context.DeviceOutput = DeviceOutput;
     const lost = [];
     const errors = [];
     const statuses = [];
@@ -231,7 +257,7 @@ function zeroBytes(h) {
 for (const events of ['sync', 'async']) {
     for (const stale of ['rejects', 'resolves']) {
         test(`1. V3: a drop during the BF write with the link back redoes the steps once (${events}, stale write ${stale})`, async () => {
-            const h = load({ events });
+            const h = await load({ events });
             const bf = h.bt.hold('writeValue');
             const scan = track(h.coyote.scan('v3'));
             await bf.called;
@@ -257,7 +283,7 @@ for (const events of ['sync', 'async']) {
 }
 
 test('1b. another drop while the steps are redone fails with the dropped message', async () => {
-    const h = load();
+    const h = await load();
     const bf = h.bt.hold('writeValue');
     const scan = track(h.coyote.scan('v3'));
     await bf.called;
@@ -280,7 +306,7 @@ test('1b. another drop while the steps are redone fails with the dropped message
 });
 
 test('1c. the connect logs each step, then its outcome, with ms since it began', async () => {
-    const h = load();
+    const h = await load();
     const bf = h.bt.hold('writeValue');
     const scan = track(h.coyote.scan('v3'));
     await bf.called;
@@ -304,7 +330,7 @@ test('1c. the connect logs each step, then its outcome, with ms since it began',
 // 2
 for (const events of ['sync', 'async']) {
     test(`2. V3: a drop during the BF write with the link down fails with the dropped message (${events})`, async () => {
-        const h = load({ events });
+        const h = await load({ events });
         const bf = h.bt.hold('writeValue');
         const scan = track(h.coyote.scan('v3'));
         await bf.called;
@@ -329,7 +355,7 @@ for (const events of ['sync', 'async']) {
 }
 
 test('2b. V3: the BF write rejects before its drop event arrives (async): still the dropped message', async () => {
-    const h = load({ events: 'async' });
+    const h = await load({ events: 'async' });
     const bf = h.bt.hold('writeValue');
     const scan = track(h.coyote.scan('v3'));
     await bf.called;
@@ -352,7 +378,7 @@ test('2b. V3: the BF write rejects before its drop event arrives (async): still 
 
 // 3
 test('3. V3: a drop during getPrimaryService with the link still down at the end fails', async () => {
-    const h = load();
+    const h = await load();
     const service = h.bt.hold('getPrimaryService');
     const characteristic = h.bt.hold('getCharacteristic');
     const bf = h.bt.hold('writeValue');
@@ -377,7 +403,7 @@ test('3. V3: a drop during getPrimaryService with the link still down at the end
 
 // 4
 test('4. V2: a drop during getCharacteristic with the link back connects with fresh objects', async () => {
-    const h = load();
+    const h = await load();
     const first = h.bt.hold('getCharacteristic');
     const scan = track(h.coyote.scan('v2'));
     await first.called;
@@ -396,7 +422,7 @@ test('4. V2: a drop during getCharacteristic with the link back connects with fr
 
 // 5
 test('5. disconnect() while gatt.connect() pends cancels; a later attempt reports a real drop once', async () => {
-    const h = load();
+    const h = await load();
     const connect = h.bt.hold('connect');
     const first = track(h.coyote.scan('v3'));
     await connect.called;
@@ -421,7 +447,7 @@ test('5. disconnect() while gatt.connect() pends cancels; a later attempt report
 // 6
 for (const events of ['sync', 'async']) {
     test(`6. a drop after connecting tells the user once (${events})`, async () => {
-        const h = load({ events });
+        const h = await load({ events });
         await connected(h);
         await h.clock.advance(1500);
         h.bt.drop();
@@ -439,7 +465,7 @@ for (const events of ['sync', 'async']) {
 // 7
 for (const events of ['sync', 'async']) {
     test(`7. the user's own disconnect is not a drop (${events})`, async () => {
-        const h = load({ events });
+        const h = await load({ events });
         await connected(h);
         await h.coyote.disconnect();
         await settle();
@@ -451,7 +477,7 @@ for (const events of ['sync', 'async']) {
 
 // 8
 test('8a. a connect that fails without a drop shows its own message', async () => {
-    const h = load();
+    const h = await load();
     h.bt.fail('writeValue', new Error('boom'));
     const scan = track(h.coyote.scan('v3'));
     await finish(scan);
@@ -462,7 +488,7 @@ test('8a. a connect that fails without a drop shows its own message', async () =
 });
 
 test('8b. gatt.connect() that never answers times out at 30 s with the old message', async () => {
-    const h = load();
+    const h = await load();
     h.bt.hold('connect');
     const scan = track(h.coyote.scan('v3'));
     await settle();
@@ -479,7 +505,7 @@ test('8b. gatt.connect() that never answers times out at 30 s with the old messa
 // 9
 for (const events of ['sync', 'async']) {
     test(`9. three scans on one device object: one listener, one lost report, no drop carried over (${events})`, async () => {
-        const h = load({ events });
+        const h = await load({ events });
 
         const bf = h.bt.hold('writeValue');
         const first = track(h.coyote.scan('v3'));
@@ -513,7 +539,7 @@ for (const events of ['sync', 'async']) {
 
 // 10
 test('10. a cancelled attempt whose connect rejects late leaves the next attempt alone', async () => {
-    const h = load();
+    const h = await load();
     const connect = h.bt.hold('connect', { lateAbort: true });
     const first = track(h.coyote.scan('v3'));
     await connect.called;
@@ -540,7 +566,7 @@ test('10. a cancelled attempt whose connect rejects late leaves the next attempt
 // 11
 for (const how of ['emergencyStop', 'stopAll']) {
     test(`11. an E-STOP during connect carries over to the link (${how})`, async () => {
-        const h = load();
+        const h = await load();
         const service = h.bt.hold('getPrimaryService');
         const scan = track(h.coyote.scan('v3'));
         await service.called;
@@ -571,7 +597,7 @@ for (const how of ['emergencyStop', 'stopAll']) {
 }
 
 test('11b. an E-STOP during scanning carries over to the link', async () => {
-    const h = load();
+    const h = await load();
     const request = h.bt.hold('requestDevice');
     const scan = track(h.coyote.scan('v3'));
     await request.called;
@@ -585,7 +611,7 @@ test('11b. an E-STOP during scanning carries over to the link', async () => {
 });
 
 test('11c. an E-STOP from before the attempt began does not carry over', async () => {
-    const h = load();
+    const h = await load();
     await h.coyote.emergencyStop();
     assert.equal(h.coyote.eStopped, true);
     await connected(h);
@@ -595,7 +621,7 @@ test('11c. an E-STOP from before the attempt began does not carry over', async (
 
 // 12
 test('12. a drop, then a step that never settles: the whole connect times out at 30 s', async () => {
-    const h = load();
+    const h = await load();
     const service = h.bt.hold('getPrimaryService');
     const scan = track(h.coyote.scan('v3'));
     await service.called;
@@ -618,7 +644,7 @@ test('12. a drop, then a step that never settles: the whole connect times out at
 // 13
 for (const events of ['sync', 'async']) {
     test(`13. a failed write on a link gone without an event reports the drop once (${events})`, async () => {
-        const h = load({ events });
+        const h = await load({ events });
         await connected(h);
         await h.tick(4);
         assert.equal(h.bt.packets().length, 1);
@@ -640,7 +666,7 @@ for (const events of ['sync', 'async']) {
 
 // 14
 test('14. pagehide during gatt.connect() cancels the attempt', async () => {
-    const h = load();
+    const h = await load();
     const connect = h.bt.hold('connect');
     const scan = track(h.coyote.scan('v3'));
     await connect.called;
@@ -655,7 +681,7 @@ test('14. pagehide during gatt.connect() cancels the attempt', async () => {
 
 // 15
 test('15. stopAll and pagehide leave a device that is only connecting alone (base stoppable)', async () => {
-    const h = load();
+    const h = await load();
     const plain = vm.runInContext(
         `
         class PlainDevice extends DeviceOutput {
@@ -687,7 +713,7 @@ test('15. stopAll and pagehide leave a device that is only connecting alone (bas
 
 // 16
 test('16. a write that fails on a link still up says so with its kind, and is no drop', async () => {
-    const h = load();
+    const h = await load();
     await connected(h);
     h.bt.fail(
         'writeValueWithoutResponse',
@@ -706,7 +732,7 @@ test('16. a write that fails on a link still up says so with its kind, and is no
 
 // 17
 test('17. a sample that throws says so with its kind, and sends zero in its place', async () => {
-    const h = load();
+    const h = await load();
     await connected(h);
     h.context.sampleOscillators = () => {
         throw new TypeError('leftOsc.getAmp is not a function');
@@ -726,7 +752,7 @@ test('17. a sample that throws says so with its kind, and sends zero in its plac
 
 // 18
 test('18. a write that fails after its drop was reported leaves the dropped message in place', async () => {
-    const h = load();
+    const h = await load();
     await connected(h);
     const write = h.bt.hold('writeValueWithoutResponse');
     await h.tick(4);
@@ -744,7 +770,7 @@ test('18. a write that fails after its drop was reported leaves the dropped mess
 
 // 19
 test('19. a write that fails before its drop event shows the dropped message last', async () => {
-    const h = load();
+    const h = await load();
     await connected(h);
     const write = h.bt.hold('writeValueWithoutResponse');
     await h.tick(4);

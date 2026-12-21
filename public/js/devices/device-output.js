@@ -6,6 +6,8 @@
 // A device whose settings have max intensities gets them at zero on every start and
 // disconnect; one with a ceiling of its own, such as the 2B's knobs, has none.
 
+import { frequencyBandsOf, sampleOscillators, startDeviceClock } from './oscillator-sample.js';
+
 // Writes one packet at a time over a link. A packet that comes while a write is busy
 // waits, and a newer one replaces it, so a slow link never builds a queue of stale
 // packets. send() resolves true once its packet is written, false if one replaced it;
@@ -281,8 +283,4 @@ if (typeof document !== 'undefined') {
     });
 }
 
-if (typeof window !== 'undefined') {
-    window.describeError = describeError;
-    window.LatestWinsWriter = LatestWinsWriter;
-    window.DeviceOutput = DeviceOutput;
-}
+export { DeviceOutput, describeError, LatestWinsWriter };

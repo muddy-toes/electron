@@ -2,6 +2,16 @@
 // Handles Web Bluetooth connection and command sending. What every output device shares
 // (settings, soft ramp, clock, reset on disconnect) is DeviceOutput, in device-output.js.
 
+import { describeError, DeviceOutput, LatestWinsWriter } from '../device-output.js';
+import {
+    COYOTE_V2,
+    COYOTE_V3,
+    CoyoteV2Protocol,
+    CoyoteV3Protocol,
+    mapAmplitudeToIntensity,
+    mapFrequencyToPeriod,
+} from './protocol.js';
+
 class CoyoteDevice extends DeviceOutput {
     constructor() {
         super('coyoteSettings', CoyoteDevice.defaultSettings);
@@ -653,8 +663,7 @@ function withTimeout(promise, ms, message) {
     return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-// Global instance
-if (typeof window !== 'undefined') {
-    window.CoyoteDevice = CoyoteDevice;
-    window.coyoteDevice = new CoyoteDevice();
-}
+// The page's one Coyote
+const coyoteDevice = new CoyoteDevice();
+
+export { CoyoteDevice, coyoteDevice };

@@ -197,12 +197,4 @@ function mapFrequencyToPeriod(audioFreq, bandLow = 200, bandHigh = 800, periodMi
     return periodMax - (normalized * (periodMax - periodMin));
 }
 
-// Export for use in other modules
-if (typeof window !== 'undefined') {
-    window.COYOTE_V2 = COYOTE_V2;
-    window.COYOTE_V3 = COYOTE_V3;
-    window.CoyoteV2Protocol = CoyoteV2Protocol;
-    window.CoyoteV3Protocol = CoyoteV3Protocol;
-    window.mapAmplitudeToIntensity = mapAmplitudeToIntensity;
-    window.mapFrequencyToPeriod = mapFrequencyToPeriod;
-}
+export { COYOTE_V2, COYOTE_V3, CoyoteV2Protocol, CoyoteV3Protocol, mapAmplitudeToIntensity, mapFrequencyToPeriod };

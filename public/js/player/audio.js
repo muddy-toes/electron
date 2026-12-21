@@ -145,22 +145,3 @@ export function makeAnalysers() {
     wavLf.setInput(fModL);
     wavRf.setInput(fModR);
 }
-
-// ---------------------------------------------------------------------------
-
-// The device scripts are classic scripts still, and read the channels and analysers as
-// globals: given them here until they are modules too
-for (
-    const [name, get] of Object.entries({
-        leftOsc: () => leftOsc,
-        rightOsc: () => rightOsc,
-        wavLa: () => wavLa,
-        wavLa2: () => wavLa2,
-        wavRa: () => wavRa,
-        wavRa2: () => wavRa2,
-        wavLf: () => wavLf,
-        wavRf: () => wavRf,
-    })
-) {
-    Object.defineProperty(window, name, { get, configurable: true });
-}

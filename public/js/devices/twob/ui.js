@@ -3,7 +3,12 @@
 // knobs and supply, min power, Swap A/B, the start ramp, Start output and E-STOP. What
 // every device panel shares (settings, frequency mapping) is DevicePanel, in
 // device-panel.js.
-// Loaded as a module after device.js, so window.twoBDevice exists when this runs.
+// The panel's buttons and fields call the functions it puts on window.
+
+import { DevicePanel } from '../device-panel.js';
+import { describeError } from '../device-output.js';
+import { isAudioRunning, isPausedWhilePlaying } from '../oscillator-sample.js';
+import { TwoBDevice, twoBDevice } from './device.js';
 
 const MODE_LABELS = {
     menu: 'Menu',
@@ -27,7 +32,7 @@ let panel = null;
 let shownEnding = null;
 
 function device() {
-    return window.twoBDevice;
+    return twoBDevice;
 }
 
 function initTwoBUI() {

@@ -78,41 +78,13 @@ const viewGlobals = Object.fromEntries([
 const sharedGlobals = Object.fromEntries([
     // config.js
     'electronConfig',
-    // player/audio.js gives the device scripts, until they are modules, the channels
-    // and the AM and FM analysers
-    'leftOsc',
-    'rightOsc',
-    'wavLa',
-    'wavLa2',
-    'wavLf',
-    'wavRa',
-    'wavRa2',
-    'wavRf',
-    // devices/: device-output.js, oscillator-sample.js, coyote/*.js, device-panel.js
-    'DeviceOutput',
-    'LatestWinsWriter',
-    'sampleOscillators',
-    'startDeviceClock',
-    'frequencyBandsOf',
-    'isAudioRunning',
-    'isPausedWhilePlaying',
-    'describeError',
-    'mapAmplitudeToIntensity',
-    'mapFrequencyToPeriod',
-    'CoyoteV2Protocol',
-    'CoyoteV3Protocol',
-    'COYOTE_V2',
-    'COYOTE_V3',
-    'CoyoteDevice',
-    'DevicePanel',
-    'TwoBDevice',
 ].map((name) => [name, 'readonly']));
 
 // The page scripts loaded as ES modules
 const moduleScripts = [
     'public/js/emoji-picker.js',
     'public/js/emoji-response.js',
-    'public/js/devices/twob/**/*.js',
+    'public/js/devices/**/*.js',
     'public/js/player/**/*.js',
     'public/js/pro-mode.js',
     'public/js/themes.js',

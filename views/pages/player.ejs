@@ -371,19 +371,11 @@
   <% if (features['emojiResponses']) { %>
   <script type="module" src="/js/emoji-response.js"></script>
   <% } %>
-  <% if (features['coyote'] || features['twobridge']) { %>
-  <script src="/js/devices/oscillator-sample.js"></script>
-  <script src="/js/devices/device-output.js"></script>
-  <script src="/js/devices/device-panel.js"></script>
-  <% } %>
   <% if (features['twobridge']) { %>
-  <script type="module" src="/js/devices/twob/device.js"></script>
   <script type="module" src="/js/devices/twob/ui.js"></script>
   <% } %>
   <% if (features['coyote']) { %>
-  <script src="/js/devices/coyote/protocol.js"></script>
-  <script src="/js/devices/coyote/coyote.js"></script>
-  <script src="/js/devices/coyote/ui.js"></script>
+  <script type="module" src="/js/devices/coyote/ui.js"></script>
   <% } %>
 
   <div id="idle-disconnect-overlay">

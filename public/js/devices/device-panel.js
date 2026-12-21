@@ -4,6 +4,8 @@
 // closes the panel and shows errors for any device. coyote/ui.js adds what is the
 // Coyote's own: scanning, the status line and its buttons.
 
+import { describeError } from './device-output.js';
+
 class DevicePanel {
     constructor(prefix, device) {
         this.prefix = prefix;
@@ -221,4 +223,4 @@ document.addEventListener('keydown', (e) => {
     open.forEach(panel => panel.nudge(key.setting, key.delta));
 });
 
-window.DevicePanel = DevicePanel;
+export { DevicePanel };
