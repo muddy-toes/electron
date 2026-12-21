@@ -35,14 +35,7 @@
   <script src="/js/vendor/p5.min.js"></script>
   <script src="/js/vendor/p5.dom.min.js"></script>
   <script src="/js/vendor/p5.sound.min.js"></script>
-  <script src="/js/player/visualization/lissajous.js"></script>
-  <script src="/js/player/visualization/spectrum.js"></script>
-  <script src="/js/player/visualization/vumeter.js"></script>
-  <script src="/js/player/visualization/vugauges.js"></script>
-  <script src="/js/player/visualization/waveform.js"></script>
-  <script src="/js/player/sketch.js"></script>
-  <script src="/js/themes.js"></script>
-  <script src="/js/pro-mode.js"></script>
+  <script type="module" src="/js/themes.js"></script>
 
   <title>e l e c t r o n</title>
 </head>
@@ -58,9 +51,9 @@
         <button onclick="enableTwoB()" id="twob-toggler" class="coyote-toggler" title="Connect to a 2B running the TwoBridge replacement firmware over USB. A 2B on its original firmware is not supported.">Enable TwoBridge (2B)</button>
       <% } %>
       <% if (features['promode']) { %>
-        <button onclick="togglePromode()" id="promode-toggler" title="Pro Mode adds additional features useful for SS4 compatibility">Toggle Pro Mode</button>
+        <button id="promode-toggler" title="Pro Mode adds additional features useful for SS4 compatibility">Toggle Pro Mode</button>
       <% } %>
-      <button onclick="toggleTheme()" id="theme-toggler">Toggle Theme</button>
+      <button id="theme-toggler">Toggle Theme</button>
     </div>
   </header>
 
@@ -300,11 +293,11 @@
 
   <div id="sketch-holder-wrapper">
     <div class="tab">
-      <button class="tablinks active" onclick="selectVisualization(event, 'Waveform')">Waveform</button>
-      <button class="tablinks" onclick="selectVisualization(event, 'VU Meter')">VU Meter</button>
-      <button class="tablinks" onclick="selectVisualization(event, 'VU Gauges')">VU Gauges</button>
-      <button class="tablinks" onclick="selectVisualization(event, 'Spectrum')">Spectrum</button>
-      <button class="tablinks" onclick="selectVisualization(event, 'Lissajous')">Lissajous</button>
+      <button class="tablinks active" data-visualization="Waveform">Waveform</button>
+      <button class="tablinks" data-visualization="VU Meter">VU Meter</button>
+      <button class="tablinks" data-visualization="VU Gauges">VU Gauges</button>
+      <button class="tablinks" data-visualization="Spectrum">Spectrum</button>
+      <button class="tablinks" data-visualization="Lissajous">Lissajous</button>
     </div>
 
     <div id="Waveform" class="tabcontent"></div>
@@ -375,9 +368,6 @@
 
   <script src="/js/config.js"></script>
   <script type="module" src="/js/player/main.js"></script>
-  <% if (features['trafficLight']) { %>
-  <script src="/js/traffic-light.js"></script>
-  <% } %>
   <% if (features['emojiResponses']) { %>
   <script type="module" src="/js/emoji-response.js"></script>
   <% } %>

@@ -1,4 +1,7 @@
-function drawWaveform() {
+import { wavL, wavR } from '../audio.js';
+import { leftColor, rightColor } from './palette.js';
+
+export function drawWaveform() {
     strokeWeight(4);
     noFill();
 
@@ -12,7 +15,7 @@ function drawWaveform() {
 }
 
 function drawWaveformChannel(wav) {
-    waveform = wav.waveform();
+    const waveform = wav.waveform();
     beginShape();
     for (let i = 0; i < waveform.length; i++) {
         const x = map(i, 0, waveform.length, 0, width);

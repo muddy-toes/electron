@@ -1,3 +1,6 @@
+import { leftOsc, rightOsc, wavLa, wavLa2, wavLf, wavRa, wavRa2, wavRf } from '../audio.js';
+import { leftColor, rightColor, textColor } from './palette.js';
+
 function drawRectangle(x, y, w, h, fillColor = 'none', strokeColor = 'none') {
     if (fillColor === 'none') {
         noFill();
@@ -18,7 +21,7 @@ function displayText(textContent, x, y) {
     text(textContent, x, y);
 }
 
-function drawVuMeter() {
+export function drawVuMeter() {
     strokeWeight(4);
     // rectMode(CORNER); // not needed because this is the default (left, upper, width, height)
 

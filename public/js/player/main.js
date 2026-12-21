@@ -4,6 +4,8 @@
  * session over the socket and wires the page to it, once the page is ready.
  */
 
+import { initPromodeToggler } from '../pro-mode.js';
+import { initTrafficLight } from '../traffic-light.js';
 import { followChannelUpdates } from './channel-updates.js';
 import { AutoBottle, BottleCountdown } from './bottle.js';
 import { initChannels } from './channels.js';
@@ -11,8 +13,11 @@ import { Driver } from './driver.js';
 import { Rider } from './rider.js';
 import { ScriptPlayer } from './script-player.js';
 import { Session } from './session.js';
+import { initVisualizationTabs } from './sketch.js';
 
 $(() => {
+    initVisualizationTabs();
+    initPromodeToggler();
     initChannels();
 
     const session = new Session();
@@ -36,4 +41,6 @@ $(() => {
         const autoBottle = new AutoBottle(session, bottle);
         new Driver(session, { scriptPlayer, bottle, autoBottle }).start();
     }
+
+    initTrafficLight();
 });

@@ -1,20 +1,28 @@
+/*
+ * Pro Mode: the player's extra controls, for SmartStim 4 files: a second AM and the
+ * on/off cycle. Shown or hidden with the toggler, and remembered in a cookie.
+ */
+
 let promode = false;
 
 // The values the Pro Mode fields play with while Pro Mode is off: a continuous signal,
 // and no second AM
 const PROMODE_NEUTRAL = { ton: 0.1, tatt: 0.1, toff: 0, 'am2-type': 'none' };
 
-// A Pro Mode field's value as a driver plays and sends it. With Pro Mode off its fields
-// are hidden, but they played all the same: an on/off cycle or a second AM, from a
-// script played earlier or set before Pro Mode was turned off, went on with no control
-// in sight to change it. Riders play what the driver sent, so on their page, where
-// window.drivesProFields is not set, the field is what it says.
-function proModeField(name, value) {
+/**
+ * A Pro Mode field's value as a driver plays and sends it. With Pro Mode off its fields
+ * are hidden, but they played all the same: an on/off cycle or a second AM, from a
+ * script played earlier or set before Pro Mode was turned off, went on with no control
+ * in sight to change it. Riders play what the driver sent, so on their page, where
+ * window.drivesProFields is not set, the field is what it says.
+ */
+export function proModeField(name, value) {
     if (window.drivesProFields !== true || promode || !(name in PROMODE_NEUTRAL)) return value;
     return PROMODE_NEUTRAL[name];
 }
 
-function loadPromode() {
+/** Applies the choice saved in the cookie, if there is one */
+export function loadPromode() {
     // The cookie holds "true" or "false" as text; togglePromode takes a boolean, and did
     // nothing with the text, so the saved choice was never applied
     const savedPromode = getPromodeCookie();
@@ -23,7 +31,8 @@ function loadPromode() {
     }
 }
 
-function togglePromode(forcemode = null) {
+/** Shows or hides the Pro Mode controls: as `forcemode` says, or the other way round */
+export function togglePromode(forcemode = null) {
     if (forcemode === false || (forcemode === null && promode === true)) {
         promode = false;
         $('.promode').slideUp();
@@ -55,4 +64,9 @@ function getPromodeCookie() {
         if (c.indexOf(nameEQ) === 0) return c.substring(nameEQ.length, c.length);
     }
     return null;
+}
+
+/** The toggler in the page's header */
+export function initPromodeToggler() {
+    $('#promode-toggler').on('click', () => togglePromode());
 }

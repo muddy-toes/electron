@@ -5,6 +5,7 @@
  * the driver's too.
  */
 
+import { proModeField } from '../pro-mode.js';
 import { highlightDriveInfo } from './bottle.js';
 import { transientMessage } from './session.js';
 

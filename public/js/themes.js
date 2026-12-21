@@ -1,3 +1,8 @@
+/*
+ * The light and dark themes, with the toggler in each page's header, the choice
+ * remembered in a cookie.
+ */
+
 let lightTheme = true;
 function toggleTheme() {
     const darkmodeStylesheet = document.getElementById('darkmode-stylesheet');
@@ -46,4 +51,7 @@ function getThemeCookie() {
     return null;
 }
 
-document.addEventListener('DOMContentLoaded', loadTheme);
+document.addEventListener('DOMContentLoaded', () => {
+    loadTheme();
+    document.getElementById('theme-toggler')?.addEventListener('click', toggleTheme);
+});

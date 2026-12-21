@@ -1,8 +1,24 @@
 /*
  * The channels' controls and their audio: Apply and STOP, Enter and Escape, the
  * volume and frequency ramps, the on/off cycle, and the pain tool's shocks. The
- * oscillators are sketch.js's.
+ * oscillators are audio.js's.
  */
+
+import { loadPromode, proModeField } from '../pro-mode.js';
+import {
+    fadeOutAndStop,
+    fModL,
+    fModR,
+    leftOsc,
+    modL,
+    modL2,
+    modR,
+    modR2,
+    rampGain,
+    rampVolume,
+    rightOsc,
+    setGainNow,
+} from './audio.js';
 
 let currentPainToolChannel;
 // Whether a pain sequence is running, per channel: one channel's shocks do not hold

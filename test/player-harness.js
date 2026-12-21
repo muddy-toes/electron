@@ -166,15 +166,9 @@ function renderPlayer(features) {
 const round = (v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v);
 
 // The page's audio objects, named: each channel's oscillator, its volume and envelope
-// gains, and its AM, second AM and FM modulators
-function labeller(win) {
-    const get = (name) => {
-        try {
-            return win.eval(name);
-        } catch {
-            return undefined;
-        }
-    };
+// gains, and its AM, second AM and FM modulators, from the exports of player/audio.js
+function labeller(audio) {
+    const get = (name) => audio?.[name];
     const channels = [['L', 'leftOsc', 'modL', 'modL2', 'fModL'], ['R', 'rightOsc', 'modR', 'modR2', 'fModR']];
     return function label(target) {
         for (const [ch, oscName, am, am2, fm] of channels) {
@@ -352,7 +346,7 @@ async function loadPlayer({ mode = 'play', sessId = 'reference1', features = {},
     }
 
     await new Promise((resolve) => win.addEventListener('load', resolve));
-    label = labeller(win);
+    label = labeller(modules.get(`${ORIGIN}/js/player/audio.js`)?.namespace);
     clock.advance(0);
     socket.receive('connect');
     clock.advance(0);

@@ -4,6 +4,7 @@
  * plays one the same way, for themselves.
  */
 
+import { togglePromode } from '../pro-mode.js';
 import { executePain, painRunning } from './channels.js';
 import { transientMessage } from './session.js';
 import { convertSS4ToElectron } from './ss4.js';

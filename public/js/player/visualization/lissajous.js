@@ -1,3 +1,6 @@
+import { fModL, fModR, leftOsc, rightOsc, wavL, wavLa, wavLa2, wavLf, wavR, wavRa, wavRa2, wavRf } from '../audio.js';
+import { leftColor, lissajousColor, rightColor, textColor } from './palette.js';
+
 // Utility function for determining common frequency plot limits for left and right channels
 function getFrequencyLimits() {
     let leftMin = leftOsc.getFreq();
@@ -22,15 +25,15 @@ function getFrequencyLimits() {
     return [freqMin, freqMax];
 }
 
-function drawLissajous() {
+export function drawLissajous() {
     strokeWeight(4);
     noFill();
 
     /************/
     /* Waveform */
     /************/
-    waveformL = wavL.waveform();
-    waveformR = wavR.waveform();
+    const waveformL = wavL.waveform();
+    const waveformR = wavR.waveform();
 
     // centered horizontal line for left channel along x axis
     stroke(leftColor);

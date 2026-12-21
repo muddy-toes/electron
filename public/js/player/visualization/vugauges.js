@@ -1,9 +1,11 @@
+import { leftOsc, rightOsc, wavLa, wavLa2, wavRa, wavRa2 } from '../audio.js';
+
 let targetLevelL = 50;
 let targetLevelR = 30;
 let currentLevelL = 0;
 let currentLevelR = 0;
 
-function drawVuGauges() {
+export function drawVuGauges() {
     background(40, 35, 30);
     angleMode(RADIANS);
 

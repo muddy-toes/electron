@@ -1,4 +1,7 @@
-function drawSpectrum() {
+import { fftL, fftR, leftOsc, rightOsc } from '../audio.js';
+import { leftColor, rightColor, textColor } from './palette.js';
+
+export function drawSpectrum() {
     // Automatically choose the center and span (zoom level) of the frequency axis
     let centerFreq = (leftOsc.getFreq() + rightOsc.getFreq()) / 2;
     let deltaFreq = Math.abs(leftOsc.getFreq() - rightOsc.getFreq());

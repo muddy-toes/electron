@@ -78,30 +78,16 @@ const viewGlobals = Object.fromEntries([
 const sharedGlobals = Object.fromEntries([
     // config.js
     'electronConfig',
-    // sketch.js: the channels, their modulators, analysers and colours
+    // player/audio.js gives the device scripts, until they are modules, the channels
+    // and the AM and FM analysers
     'leftOsc',
     'rightOsc',
-    'modL',
-    'modR',
-    'modL2',
-    'modR2',
-    'fModL',
-    'fModR',
-    // sketch.js's gain ramps, on the branches that fix the fades
-    'rampGain',
-    'setGainNow',
-    'rampVolume',
-    'fadeOutAndStop',
-    // player/visualization/*.js
-    'drawLissajous',
-    'drawSpectrum',
-    'drawVuGauges',
-    'drawVuMeter',
-    'drawWaveform',
-    // pro-mode.js
-    'loadPromode',
-    'proModeField',
-    'togglePromode',
+    'wavLa',
+    'wavLa2',
+    'wavLf',
+    'wavRa',
+    'wavRa2',
+    'wavRf',
     // devices/: device-output.js, oscillator-sample.js, coyote/*.js, device-panel.js
     'DeviceOutput',
     'LatestWinsWriter',
@@ -122,46 +108,15 @@ const sharedGlobals = Object.fromEntries([
     'TwoBDevice',
 ].map((name) => [name, 'readonly']));
 
-// Declared by sketch.js and assigned in its setup(): the analysers and the colours
-const setupGlobals = Object.fromEntries([
-    'fftL',
-    'fftR',
-    'wavL',
-    'wavR',
-    'leftColor',
-    'rightColor',
-    'textColor',
-    'lissajousColor',
-].map((name) => [name, 'writable']));
-
-// Assigned without a declaration, so they are globals by accident: sketch.js's level
-// analysers, and the waveforms the visualizations read
-const undeclaredGlobals = Object.fromEntries([
-    'wavLa',
-    'wavLa2',
-    'wavLf',
-    'wavRa',
-    'wavRa2',
-    'wavRf',
-    'waveform',
-    'waveformL',
-    'waveformR',
-].map((name) => [name, 'writable']));
-
 // The page scripts loaded as ES modules
 const moduleScripts = [
     'public/js/emoji-picker.js',
     'public/js/emoji-response.js',
     'public/js/devices/twob/**/*.js',
-    'public/js/player/main.js',
-    'public/js/player/channels.js',
-    'public/js/player/session.js',
-    'public/js/player/ss4.js',
-    'public/js/player/bottle.js',
-    'public/js/player/script-player.js',
-    'public/js/player/channel-updates.js',
-    'public/js/player/rider.js',
-    'public/js/player/driver.js',
+    'public/js/player/**/*.js',
+    'public/js/pro-mode.js',
+    'public/js/themes.js',
+    'public/js/traffic-light.js',
 ];
 
 module.exports = [
@@ -197,8 +152,6 @@ module.exports = [
                 ...p5Globals,
                 ...viewGlobals,
                 ...sharedGlobals,
-                ...setupGlobals,
-                ...undeclaredGlobals,
             },
         },
         rules: {
