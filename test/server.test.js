@@ -253,6 +253,31 @@ test('a driver page resuming after a dropped connection is not sent the session\
     assert.equal(reloaded.sentNamed('left').length, 1);
 });
 
+test('a rider who joins during or after a ramp is sent the channel where the ramp has got to', (t) => {
+    t.mock.timers.enable({ apis: ['Date'] });
+    const server = startServer(t);
+    const { driver, token } = drive(server, 'rampramp01');
+    // A pause: fade from 70 to silence at 10 a second, and the frequency down at 5 a tick
+    driver.receive('left', { sessId: 'rampramp01', driverToken: token, active: true, volume: 70, rampTarget: 0, rampRate: 10, freq: 500, freqRampRate: -5 });
+
+    t.mock.timers.tick(3000);
+    const [early] = ride(server, 'rampramp01');
+    early.receive('requestLast', { sessId: 'rampramp01' });
+    const [during] = early.sentNamed('left');
+    assert.equal(during.volume, 40);
+    assert.equal(during.rampRate, 10);
+    assert.equal(during.freq, 350);
+
+    t.mock.timers.tick(60000);
+    const [late] = ride(server, 'rampramp01');
+    late.receive('requestLast', { sessId: 'rampramp01' });
+    const [after] = late.sentNamed('left');
+    assert.equal(after.volume, 0);
+    assert.equal(after.rampRate, 0);
+    assert.equal(after.freq, 10);
+    assert.equal(after.freqRampRate, 0);
+});
+
 test('a channel update reaches riders with the fields the player reads, and no others', (t) => {
     const server = startServer(t);
     const { driver, token } = drive(server, 'channels01');

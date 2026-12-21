@@ -1,6 +1,6 @@
 const net = require('node:net');
 const { logger, generateToken, validSessId } = require('./utils');
-const { cleanChannelMessage, cleanPainMessage, cleanBottleSeconds } = require('./messageLimits');
+const { channelMessageAfter, cleanChannelMessage, cleanPainMessage, cleanBottleSeconds } = require('./messageLimits');
 
 // Events a socket may send: a burst of EVENT_BURST, refilled at EVENT_RATE a second. A
 // driver applying changes, a script playing or a rider tapping emoji stays far below
@@ -141,12 +141,14 @@ module.exports = function (electronState) {
             const lastLeft = withChannels ? electronState.getLastMessage(sessId, 'left') : null;
             const lastRight = withChannels ? electronState.getLastMessage(sessId, 'right') : null;
 
+            // As they stand now: a ramp the driver started has moved on since
+            const now = Date.now();
             if (lastLeft !== undefined && lastLeft !== null) {
-                socket.emit('left', lastLeft.message);
+                socket.emit('left', channelMessageAfter(lastLeft.message, now - lastLeft.at));
             }
 
             if (lastRight !== undefined && lastRight !== null) {
-                socket.emit('right', lastRight.message);
+                socket.emit('right', channelMessageAfter(lastRight.message, now - lastRight.at));
             }
 
             logger("[%s] sending updateFlags: %o", sessId, electronState.getSessionFlags(sessId));
