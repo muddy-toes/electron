@@ -427,6 +427,10 @@ html .ui-button.ui-state-disabled:active {
 }
 
 /* The script analyzer */
+.analyzer-bar {
+    background: #333;
+}
+
 .analyzer-hint,
 #plotPlaceholder {
     color: #999;

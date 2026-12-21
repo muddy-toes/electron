@@ -22,16 +22,18 @@
           <h2>Script Analysis</h2>
         </div>
         <div class="content">
-          <%# The tools and their hint stay out of the saved image %>
-          <div class="analyzer-tools" data-html2canvas-ignore>
-            <div class="load-file-picker-container">
-              <input type="file" id="fileInput" accept=".json,application/json" aria-label="Load a script file">
-              <span>Load Script</span>
+          <%# The tools and their hint, in a bar of their own, stay out of the saved image %>
+          <div class="analyzer-bar" data-html2canvas-ignore>
+            <div class="analyzer-tools">
+              <div class="load-file-picker-container">
+                <input type="file" id="fileInput" accept=".json,application/json" aria-label="Load a script file">
+                <span>Load Script</span>
+              </div>
+              <button type="button" id="downloadChartButton" class="roundy-btn">Save as PNG</button>
+              <span id="fileInfo" class="analyzer-hint"></span>
             </div>
-            <button type="button" id="downloadChartButton" class="roundy-btn">Save as PNG</button>
-            <span id="fileInfo" class="analyzer-hint"></span>
+            <p class="analyzer-hint">Save as PNG saves the charts and the text under them as one image. The camera icon on a chart saves that chart alone.</p>
           </div>
-          <p class="analyzer-hint" data-html2canvas-ignore>Save as PNG saves the charts and the text under them as one image. The camera icon on a chart saves that chart alone.</p>
           <div id="errorMessage" class="hidden" role="alert"></div>
 
           <div id="plotArea">

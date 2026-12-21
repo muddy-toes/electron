@@ -12,6 +12,13 @@
     padding: 16px 20px 20px;
 }
 
+/* The tools in a bar of their own, as the driver's live strip */
+.analyzer-bar {
+    background: #f3f5f7;
+    border-radius: 10px;
+    padding: 10px 14px;
+}
+
 .analyzer-tools {
     align-items: center;
     display: flex;
