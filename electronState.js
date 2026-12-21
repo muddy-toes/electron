@@ -210,7 +210,11 @@ class ElectronState {
 
     endSession(sessId) {
         // Save session script file if enabled
-        if (this.config.savedSessionsPath && ! this.automatedDrivers[sessId]) {
+        // A session with nothing since its steps were last cleared, as when a script ended,
+        // holds only the channels as they stood, kept at stamp 0 for riders who join: no
+        // recording. It saved those as a script of two steps.
+        const recorded = this.statement('SELECT 1 FROM messages WHERE sess_id = ? AND stamp > 0 LIMIT 1').get(sessId);
+        if (this.config.savedSessionsPath && ! this.automatedDrivers[sessId] && recorded) {
             try {
                 const sessionMessages = this.getSessionMessages(sessId);
                 if (sessionMessages !== 'No messages stored') {
