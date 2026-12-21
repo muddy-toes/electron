@@ -120,7 +120,7 @@ app.use(helmet({
 const rateLimitConfig = (securityConfig.rateLimit || {});
 const automatedDriverLimiter = rateLimit({
     windowMs: rateLimitConfig.windowMs || 60000,
-    max: rateLimitConfig.maxRequests || 5,
+    limit: rateLimitConfig.maxRequests || 5,
     message: 'Too many automated sessions created, please try again later',
     standardHeaders: true,
     legacyHeaders: false
