@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { JSDOM } = require('jsdom');
 const { logger } = require('./utils.js');
+const { cleanChannelMessage, cleanPainMessage, cleanBottleSeconds } = require('./messageLimits.js');
 
 const ss4TagMap = {
     volume: 'Vol',
@@ -289,6 +290,9 @@ class PlaylistDriver {
                 // Upgrade script version
                 if (scriptVersion > 2) {
                   logger('[%s] Cannot load script version greater than 2 from file %s', sessId, filepath);
+                  // Not played at all: left loaded, its steps played against the previous
+                  // file's positions and times on the next tick
+                  script = false;
                   return;
                 } else if (scriptVersion < 2) {
                     channels.forEach(function(ch) {
@@ -357,16 +361,27 @@ class PlaylistDriver {
                     channel_pos[ch]++;
 
                     // if (electronState.getVerbose()) logger("[%s] Step %s: %o", sessId, ch, step);
-                    if (ch == 'bottle' && step['bottleDuration']) {
-                        const secs = parseInt(step['bottleDuration']) || 0;
+                    // A file's steps are cleaned as a driver's messages are: a file shared
+                    // around is no more to be trusted than a driver's client
+                    // A recording holds a bottle's seconds in its message, as a player reads
+                    // them; a file written by hand may hold them in the step
+                    const bottleDuration = step['message']?.['bottleDuration'] ?? step['bottleDuration'];
+                    if (ch == 'bottle') {
+                        if (!bottleDuration) return;
+                        const secs = cleanBottleSeconds(bottleDuration);
                         // if (electronState.getVerbose()) logger("[%s] triggerBottle, duration=%d", sessId, secs);
                         electronState.storeLastMessage(sessId, 'bottle', { bottleDuration: secs });
                         electronState.getRiderSockets(sessId).forEach(function (s) {
                             s.emit('bottle', { bottleDuration: secs });
                         });
-                    } else {
-                        electronState.storeLastMessage(sessId, ch, step['message']);
-                        const update = electronState.forRiders(step['message']);
+                    } else if (ch == 'left' || ch == 'right' || ch == 'pain-left' || ch == 'pain-right') {
+                        const message = step['message'] && typeof step['message'] === 'object' ? step['message'] : {};
+                        const cleaned = ch.startsWith('pain-') ? cleanPainMessage(message) : cleanChannelMessage(message);
+                        // A pain step missing a field would be scheduled all the same
+                        if (cleaned === null) return;
+                        delete cleaned.sessId;
+                        electronState.storeLastMessage(sessId, ch, cleaned);
+                        const update = electronState.forRiders(cleaned);
                         electronState.getRiderSockets(sessId).forEach(function (s) {
                             s.emit(ch, update);
                         });
