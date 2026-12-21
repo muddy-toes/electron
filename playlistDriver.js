@@ -366,8 +366,9 @@ class PlaylistDriver {
                         });
                     } else {
                         electronState.storeLastMessage(sessId, ch, step['message']);
+                        const update = electronState.forRiders(step['message']);
                         electronState.getRiderSockets(sessId).forEach(function (s) {
-                            s.emit(ch, step['message']);
+                            s.emit(ch, update);
                         });
                     }
                 }
