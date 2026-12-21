@@ -278,6 +278,30 @@ div.color-header div[style*="clear"] {
     gap: 6px;
 }
 
+/* Every slider's handle a white square thumb with a border, in its channel's colour (grey
+   elsewhere), so it stands out from the bar and the card in either theme. [class]
+   outweighs jQuery UI's state rules (default, hover, focus, active) and the dark
+   theme's. */
+.ui-slider .ui-slider-handle[class] {
+    background: #FFF;
+    border: 2px solid #757575;
+    border-radius: 4px;
+    cursor: grab;
+}
+
+#left-channel-column .ui-slider .ui-slider-handle[class] {
+    border-color: #03a9f4;
+}
+
+#right-channel-column .ui-slider .ui-slider-handle[class] {
+    border-color: #8bc34a;
+}
+
+.ui-slider .ui-slider-handle:focus-visible {
+    outline: 2px solid #03a9f4;
+    outline-offset: 2px;
+}
+
 /* A small slider's bar runs the field's width; at either end its handle stands out by
    half its width */
 .slider-wrapper.compact {
