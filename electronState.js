@@ -5,7 +5,7 @@ const path = require('path');
 const Database = require('better-sqlite3');
 const AutomatedDriver = require('./automatedDriver.js');
 const PlaylistDriver = require('./playlistDriver.js');
-const { logger, validSessId } = require('./utils.js');
+const { appPath, logger, validSessId } = require('./utils.js');
 
 const channels = ['left', 'right', 'pain-left', 'pain-right', 'bottle'];
 
@@ -22,7 +22,7 @@ class ElectronState {
         this.config = config;
         
         // Initialize SQLite database
-        const dbPath = path.resolve(config.dbPath || './electron-state.sqlite3');
+        const dbPath = appPath(config.dbPath || './electron-state.sqlite3');
         this.db = new Database(dbPath); // , { verbose: logger });
         this.db.pragma('journal_mode = WAL'); // Better concurrent access
         // In WAL mode, NORMAL waits for the disk at checkpoints rather than at every
@@ -214,7 +214,7 @@ class ElectronState {
             try {
                 const sessionMessages = this.getSessionMessages(sessId);
                 if (sessionMessages !== 'No messages stored') {
-                    const savedSessionsDir = path.resolve(this.config.savedSessionsPath);
+                    const savedSessionsDir = appPath(this.config.savedSessionsPath);
                     if (! fs.existsSync(savedSessionsDir)) {
                         fs.mkdirSync(savedSessionsDir, { recursive: true });
                     }
@@ -693,7 +693,7 @@ class ElectronState {
 
     startPlaylistDriver(playlistConfig) {
         const sessId = playlistConfig.sessId;
-        const dir = playlistConfig.directory;
+        const dir = appPath(String(playlistConfig.directory));
         // A session the player page refuses, which no rider could join
         if (typeof sessId !== 'string' || ! validSessId(sessId)) {
             logger('[] Configured playlist sessId must be 10 letters, digits, - or _: %s', sessId);
@@ -717,7 +717,7 @@ class ElectronState {
             return false;
         }
 
-        this.automatedDrivers[sessId] = new PlaylistDriver(sessId, playlistConfig);
+        this.automatedDrivers[sessId] = new PlaylistDriver(sessId, { ...playlistConfig, directory: dir });
         this.initSessionData(sessId);
         this.setSessionFlag(sessId, 'driverName', playlistConfig.driverName || 'Playlistdriver');
         this.setSessionFlag(sessId, 'publicSession', playlistConfig.public);
@@ -756,7 +756,7 @@ class ElectronState {
         try {
             const maxAgeMs = this.config.savedSessionsDays * 86400000;
             const now = Date.now();
-            const dir = path.resolve(this.config.savedSessionsPath);
+            const dir = appPath(this.config.savedSessionsPath);
             if (!fs.existsSync(dir)) return;
             for (const file of fs.readdirSync(dir)) {
                 const filePath = path.join(dir, file);

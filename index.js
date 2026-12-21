@@ -269,7 +269,7 @@ app.get('/player/:mode/:sessId', function (req, res) {
 io.on('connection', socketHandler(electronState));
 
 // init the server!
-app.use(express.static('public'));
+app.use(express.static(path.join(__dirname, 'public')));
 server.listen(LISTEN_PORT, LISTEN_ADDR, () => logger('[] e l e c t r o n initialized and server now listening on %s:%d', LISTEN_ADDR, LISTEN_PORT));
 logger('[] Running version %s', version());
 
