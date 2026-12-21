@@ -239,7 +239,7 @@ $(function () {
             let message = { ...step['message'] };
             // A channel stopped meanwhile, by STOP, fades in from silence: left alone it
             // stayed silent until the script's next step for it
-            const playing = (ch == 'left' ? leftOsc : rightOsc).started;
+            const playing = channelPlaying[ch];
             const current_vol = playing ? $(`#${ch}-channel-column input[name=volume]`).val() : 0;
             if (playing && message['volume'] == current_vol) return;
             secs = Math.max(secs, Math.abs(parseFloat(message['volume']) - parseFloat(current_vol)) / rate || 0);
@@ -259,11 +259,11 @@ $(function () {
             $('#rider-bottle-countdown-container').hide();
 
             // Fades out the channels that are playing. Applying a stopped one would start
-            // it, at its old volume, to fade it out from there.
+            // it, at its old volume, to fade it out from there; so would one whose
+            // oscillator only a pain sequence runs, once the sequence ended.
             if (ramp_down) {
                 ['left', 'right'].forEach(function (ch) {
-                    const osc = ch == 'left' ? leftOsc : rightOsc;
-                    if (!osc.started) return;
+                    if (!channelPlaying[ch]) return;
                     const $channelCol = $(`#${ch}-channel-column`);
                     $channelCol.find('input[name=ramp-target]').val(0);
                     $channelCol.find('input[name=ramp-rate]').val(100 / PAUSE_RAMP_SECS);
