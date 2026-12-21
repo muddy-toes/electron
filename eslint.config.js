@@ -98,7 +98,7 @@ const sharedGlobals = Object.fromEntries([
     'drawVuGauges',
     'drawVuMeter',
     'drawWaveform',
-    // player/channels.js and communication.js
+    // player/channels.js
     'applyChanges',
     'executePain',
     'stopChannel',
@@ -157,6 +157,14 @@ const moduleScripts = [
     'public/js/emoji-picker.js',
     'public/js/emoji-response.js',
     'public/js/devices/twob/**/*.js',
+    'public/js/player/main.js',
+    'public/js/player/session.js',
+    'public/js/player/ss4.js',
+    'public/js/player/bottle.js',
+    'public/js/player/script-player.js',
+    'public/js/player/channel-updates.js',
+    'public/js/player/rider.js',
+    'public/js/player/driver.js',
 ];
 
 module.exports = [

@@ -1,0 +1,399 @@
+/*
+ * The driver's page: registering as the session's driver, with the token this browser
+ * keeps for it, and sending riders the driver's channel changes, shocks, bottle prompts
+ * and session settings. The script bar, the rider count and the riders' responses are
+ * the driver's too.
+ */
+
+import { highlightDriveInfo } from './bottle.js';
+import { transientMessage } from './session.js';
+
+// ---------------------------------------------------------------------------
+
+export class Driver {
+    #session;
+    #scriptPlayer;
+    #bottle;
+    #autoBottle;
+    // The server sends a driverToken on every registration, the first and each one
+    // after a reconnect. The listeners and the timer are set up on the first only:
+    // setting them up again would double each of them on every reconnect.
+    #setUp = false;
+    // Each channel's settings as this page last sent them, or meant to while offline,
+    // its volume and frequency moved along by its ramps
+    #lastSent = {};
+
+    constructor(session, { scriptPlayer, bottle, autoBottle }) {
+        this.#session = session;
+        this.#scriptPlayer = scriptPlayer;
+        this.#bottle = bottle;
+        this.#autoBottle = autoBottle;
+    }
+
+    start() {
+        const session = this.#session;
+        const socket = session.socket;
+        const { sessId } = session;
+
+        // The Pro Mode fields play as they say only with Pro Mode on (pro-mode.js)
+        window.drivesProFields = true;
+        $('#status-message').html(`<p>Attempting to register as driver of Session ID ${sessId}.</p>`);
+        // Each session's driver token is kept under its own key, for a driver who reloads
+        // the page to get the session back. There was one slot for all sessions, so a
+        // second driver tab overwrote the first's: opening it lost the first's token.
+        // A token in the old slot for this session is carried over.
+        const tokenKey = `driverToken:${sessId}`;
+        if (localStorage.sessId === sessId && localStorage.storedToken && !localStorage.getItem(tokenKey)) {
+            localStorage.setItem(tokenKey, localStorage.storedToken);
+        }
+        if (window.console) {
+            console.log(
+                'Attempting to register as driver of %s, with a stored token: %s',
+                sessId,
+                !!localStorage.getItem(tokenKey),
+            );
+        }
+        socket.emit('registerDriver', { sessId, driverToken: localStorage.getItem(tokenKey) || undefined });
+
+        socket.on('driverToken', (token) => {
+            session.driverToken = token;
+            localStorage.setItem(tokenKey, token);
+            const link = (`${window.location}`).replace('/drive/', '/play/');
+            const line1 = `Registered successfully on the network! Driving session with Session ID ${sessId}.`;
+            const line2 = `Send the following link to the people you want to drive:<br>` + `<strong>${link}</strong>`;
+            $('#status-message').html(`<p>${line1}<br>${line2}</p>`);
+
+            // initialize box that displays how many riders are connected
+            $('#drive-info').show();
+            socket.emit('getRiderCount', { sessId, driverToken: session.driverToken });
+
+            // Registered again after a reconnect: what this page shows is the driver's
+            // latest, changes made while offline included, so riders are sent that. On
+            // the first registration the page takes the session's last settings instead,
+            // for a driver who reloaded it.
+            if (this.#setUp) {
+                $(window).trigger('resend-left');
+                $(window).trigger('resend-right');
+                return;
+            }
+            socket.emit('requestLast', { sessId });
+            this.#setUp = true;
+            this.#setUpControls();
+        });
+
+        // Why the server refused: a server from before the reason says nothing, and meant
+        // someone else was driving
+        socket.on('driverRejected', (msg) => {
+            const reasons = {
+                invalid: 'This session ID cannot be driven. Please create a new session.',
+                sessionLimit:
+                    'Too many new sessions were started from your address in the last hour. Please try again later, or drive one you already started.',
+                driven: 'Someone else is already driving this session. Please create a new one.',
+            };
+            const reason = reasons[msg?.reason] || reasons.driven;
+            $('#status-message').append(
+                $('<p>').text(reason).append('<br>Any changes you make will NOT be sent to riders.'),
+            );
+        });
+
+        ['left', 'right'].forEach((channel) => this.#sendChannel(channel));
+    }
+
+    // The session's settings, the bottle prompt, the rider count and the script bar,
+    // once registered
+    #setUpControls() {
+        const session = this.#session;
+        const socket = session.socket;
+        const { sessId } = session;
+
+        $('#public-session').on('change', (e) => {
+            const new_state = $(e.currentTarget).is(':checked');
+            socket.emit('setPublicSession', { sessId, driverToken: session.driverToken, publicSession: new_state });
+        });
+
+        $('#blindfold-riders').on('change', (e) => {
+            const new_state = $(e.currentTarget).is(':checked');
+            socket.emit('setBlindfoldRiders', {
+                sessId,
+                driverToken: session.driverToken,
+                blindfoldRiders: new_state,
+            });
+        });
+
+        $(document).on('promode-off', () => {
+            socket.emit('setPromode', { sessId, driverToken: session.driverToken, proMode: false });
+        });
+        $(document).on('promode-on', () => {
+            socket.emit('setPromode', { sessId, driverToken: session.driverToken, proMode: true });
+        });
+
+        $('.set-settings').on('click', () => {
+            const name = $('#driver-name').val().replace(/[^A-Za-z0-9' !@.^&-]/g, '');
+            const comments = $('#driver-comments').val().slice(0, 100);
+            const url = $('#driver-cam-url').val();
+            if (camUrlList.length === 0) {
+                if (url && !url.match(/^https?:\/\//i)) {
+                    $('#status-message').append('<p>Invalid Cam URL.  Has to be an HTTP/HTTPS URL.</p>');
+                    return false;
+                }
+            } else {
+                if (!camUrlList.some((item) => item.name === url)) {
+                    $('#status-message').append('<p>Invalid Cam Selection.  Item not in list</p>');
+                    return false;
+                }
+            }
+            socket.emit('setSettings', {
+                sessId,
+                driverToken: session.driverToken,
+                driverName: name,
+                camUrl: url,
+                driverComments: comments,
+            });
+        });
+
+        $('#bottle-duration').on('input', () => {
+            $('#bottle-duration-val').text($('#bottle-duration').val());
+        });
+
+        $('#trigger-bottle-prompt').on('click', () => {
+            const secs = parseInt($('#bottle-duration').val()) || 0;
+            session.emitNow('triggerBottle', { sessId, driverToken: session.driverToken, bottleDuration: secs });
+            this.#bottle.countdown(secs);
+            highlightDriveInfo(secs);
+            // Reset auto-bottle timer so we don't get back-to-back bottles
+            if ($('#auto-bottle-intensity').length && $('#auto-bottle-intensity').val() !== 'off') {
+                this.#autoBottle.clear();
+                this.#autoBottle.scheduleAfter(secs);
+            }
+        });
+
+        $('#auto-bottle-intensity').on('change', () => {
+            this.#autoBottle.schedule();
+        });
+
+        $('#rider-bottle-countdown-container').hide();
+
+        socket.on('disconnect', (reason) => {
+            if (window.console) console.log('Disconnected (%s), reconnecting...', reason);
+        });
+
+        // socket.io 4 fires connect on every reconnect. Register again as the driver of
+        // this tab's session with this tab's token. It used the session and token in
+        // localStorage, which are whichever driver tab registered last: a blip in one
+        // tab took over another tab's session, and its own changes went nowhere.
+        // resume: the server sends this page none of the session's last settings, which
+        // would undo what the driver changed while offline.
+        socket.on('connect', () => {
+            if (window.console) console.log('Reconnected, registering again as driver');
+            socket.emit('registerDriver', { sessId, driverToken: session.driverToken, resume: true });
+        });
+
+        // This is the driver updateFlags, there is another for riders
+        socket.on('updateFlags', (flags) => {
+            $('#blindfold-riders').prop('checked', flags['blindfoldRiders'] ? true : false);
+            $('#public-session').prop('checked', flags['publicSession'] ? true : false);
+            $('#driver-name').val(flags['driverName']);
+            $('#driver-cam-url').val(flags['camUrl']);
+            $('#driver-comments').val(flags['driverComments']);
+            if (flags['proMode'] !== undefined) {
+                if (flags['proMode']) {
+                    $('.promode').slideDown();
+                }
+                else {
+                    $('.promode').slideUp();
+                }
+            }
+        });
+
+        // update the rider count every 5 seconds
+        setInterval(() => {
+            // Not queued while offline, where these piled up and went out at once
+            if (socket.connected) socket.emit('getRiderCount', { sessId, driverToken: session.driverToken });
+        }, 5000);
+
+        socket.on('riderCount', (counts) => showRiderCount(counts));
+
+        this.#initSaveLoad();
+        socket.on('sessionMessagesCleared', () => {
+            transientMessage('Steps Cleared');
+        });
+    }
+
+    // The script bar, with the driver's Clear Steps and Save
+    #initSaveLoad() {
+        const session = this.#session;
+        const socket = session.socket;
+        const { sessId } = session;
+        this.#scriptPlayer.initControls();
+
+        $('#clear-steps').on('click', () => {
+            if (confirm('Clear Steps - Are you sure?')) {
+                socket.emit('clearSessionMessages', { sessId, driverToken: session.driverToken });
+            }
+        });
+
+        $('#save-session-messages').on('click', () => {
+            socket.emit('getSessionMessages', { sessId, driverToken: session.driverToken });
+        });
+        $('#save-session-messages').show();
+
+        socket.on('connect_error', (msg) => {
+            if (window.console) console.log('socket connect error: %o', msg);
+        });
+
+        socket.on('sessionMessages', (msg) => {
+            if (window.File && window.FileReader && window.FileList && window.Blob) {
+                const element = document.createElement('a');
+                element.setAttribute('href', `data:application/json;charset=utf-8,${encodeURIComponent(msg)}`);
+                element.setAttribute('download', `${sessId}.json`);
+                element.style.display = 'none';
+                document.body.appendChild(element);
+                element.click();
+                document.body.removeChild(element);
+            } else {
+                $('#messages-target').text(msg);
+                $('#status-message').append('<p>The File APIs are not fully supported by your browser.</p>');
+            }
+        });
+    }
+
+    // Sends riders a channel's applies, stops and shocks, and after a reconnect the
+    // channel as this page plays it
+    #sendChannel(channel) {
+        const session = this.#session;
+        const lastSent = this.#lastSent;
+        const $channelCol = $(`#${channel}-channel-column`);
+
+        // helper function to assemble the data we want to send to the server,
+        // including all signal generation parameters
+        const getDataToSend = function () {
+            return {
+                sessId: session.sessId,
+                driverToken: session.driverToken,
+                active: true,
+                volume: parseFloat($channelCol.find('input[name="volume"]').val()),
+                freq: parseFloat($channelCol.find('input[name="frequency"]').val()),
+                amType: $channelCol.find('select[name="am-type"]').val(),
+                amDepth: parseFloat($channelCol.find('input[name="am-depth"]').val()),
+                amFreq: parseFloat($channelCol.find('input[name="am-frequency"]').val()),
+                amType2: proModeField('am2-type', $channelCol.find('select[name="am2-type"]').val()),
+                amDepth2: parseFloat($channelCol.find('input[name="am2-depth"]').val()),
+                amFreq2: parseFloat($channelCol.find('input[name="am2-frequency"]').val()),
+                fmType: $channelCol.find('select[name="fm-type"]').val(),
+                fmDepth: parseFloat($channelCol.find('input[name="fm-depth"]').val()),
+                fmFreq: parseFloat($channelCol.find('input[name="fm-frequency"]').val()),
+                rampTarget: parseFloat($channelCol.find('input[name="ramp-target"]').val()),
+                rampRate: parseFloat($channelCol.find('input[name="ramp-rate"]').val()),
+                freqRampRate: parseFloat($channelCol.find('input[name="freq-ramp-rate"]').val()),
+                tOn: parseFloat(proModeField('ton', $channelCol.find('input[name="ton"]').val())),
+                tOff: parseFloat(proModeField('toff', $channelCol.find('input[name="toff"]').val())),
+                tAtt: parseFloat(proModeField('tatt', $channelCol.find('input[name="tatt"]').val())),
+            };
+        };
+
+        // helper function to assemble the pain function data to send it to the server
+        const getPainDataToSend = function () {
+            return {
+                sessId: session.sessId,
+                driverToken: session.driverToken,
+                volume: 0.01 * parseFloat($('input[name="pain-volume"]').val()),
+                frequency: parseFloat($('input[name="pain-frequency"]').val()),
+                shockDuration: parseFloat($('input[name="pain-duration"]').val()),
+                timeBetweenShocks: parseFloat($('input[name="pain-time-between"]').val()),
+                numberOfShocks: parseInt($('input[name="pain-number"]').val()),
+            };
+        };
+
+        // register event listeners for applying changes, stopping a channel and using
+        // the pain tool (total 6 events, 3 per channel)
+        const channelNotSent = 'riders get these settings once it is back';
+        $(window).on(`applied-${channel}`, () => {
+            const data = getDataToSend();
+            data.active = true;
+            lastSent[channel] = data;
+            session.emitNow(channel, data, channelNotSent);
+            return false;
+        });
+
+        $(window).on(`stopped-${channel}`, () => {
+            const data = getDataToSend();
+            data.active = false;
+            lastSent[channel] = data;
+            session.emitNow(channel, data, channelNotSent);
+            return false;
+        });
+
+        // A ramp's progress, so a resend starts riders where the driver's ramp is
+        $(window).on(`ramped-${channel}`, (e, values) => {
+            if (lastSent[channel]) Object.assign(lastSent[channel], values);
+        });
+
+        // The channel as this page last sent it, with its ramps' progress, after a
+        // reconnect: the fields may hold changes the driver has not applied, which
+        // riders must not get. A channel this page has sent nothing for keeps what the
+        // server has.
+        $(window).on(`resend-${channel}`, () => {
+            if (!lastSent[channel]) return false;
+            const data = { ...lastSent[channel], active: session.playing[channel] };
+            session.emitNow(channel, data, channelNotSent);
+            return false;
+        });
+
+        $(window).on(`pain-${channel}`, () => {
+            const data = getPainDataToSend();
+            session.emitNow(`pain-${channel}`, data);
+            return false;
+        });
+    }
+}
+
+// ---------------------------------------------------------------------------
+
+// The riders' traffic lights as bars, their count, and their emoji responses
+function showRiderCount(counts) {
+    // render traffic light bars, based on the status of the riders
+    if (typeof feature_trafficLight !== 'undefined' && feature_trafficLight) {
+        const total = counts.total;
+        const bars = [
+            { colorClass: 'red', value: counts.R },
+            { colorClass: 'yellow', value: counts.Y },
+            { colorClass: 'green', value: counts.G },
+            { colorClass: 'none', value: counts.N },
+        ];
+
+        bars.forEach((bar) => {
+            const element = document.querySelector(`.traffic-bar.${bar.colorClass}`);
+            if (element) element.style.width = `${total === 0 ? 0 : (bar.value / total) * 100}%`;
+        });
+    }
+
+    // update the rider count on the page
+    $('#rider-count-number').text(counts.total);
+
+    // render emoji responses if present
+    if (typeof feature_emojiResponses !== 'undefined' && feature_emojiResponses && counts.emojis) {
+        const row = document.getElementById('emoji-responses-row');
+        if (row) {
+            row.innerHTML = '';
+            counts.emojis.sort().forEach((emoji) => {
+                const span = document.createElement('span');
+                span.className = 'emoji-response';
+                span.textContent = emoji;
+                row.appendChild(span);
+            });
+
+            // shrink font if needed to fit on one row
+            const count = counts.emojis.length;
+            if (count > 0) {
+                const containerWidth = (row.parentElement || row).offsetWidth;
+                const emWidth = containerWidth / count / 16; // approximate em per emoji
+                if (emWidth < 1.6) {
+                    const size = Math.max(0.8, containerWidth / (count * 16 * 1.6));
+                    row.style.fontSize = `${size}em`;
+                } else {
+                    row.style.fontSize = '1.2em';
+                }
+            }
+        }
+    }
+}

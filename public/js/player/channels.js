@@ -133,7 +133,7 @@ $(document).ready(() => {
     function applyChanges(channelName, osc, ampModulator, freqModulator, ampModulator2, fromSilence = false) {
         const $channelCol = $(`#${channelName}-channel-column`);
 
-        // NOTE: If you change any of these ranges, also change it in in the socket.on in public/js/player/communication.js
+        // NOTE: If you change any of these ranges, also change them in channel-updates.js
         validateRange($channelCol.find('input[name="frequency"]'), 10, 3000);
         validateRange($channelCol.find('input[name="volume"]'), 0, 100);
         validateRange($channelCol.find('input[name="am-depth"]'), 0, 100);
