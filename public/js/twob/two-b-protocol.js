@@ -34,7 +34,7 @@ export const RESPONSES = Object.freeze({
 });
 
 const START_OF_FRAME = 0xAA;
-const MAX_PAYLOAD = 30;
+const MAX_PAYLOAD = 22;
 const STATE_LENGTH = 21;
 
 // SET_POWER carries a normalised amplitude, which the firmware scales linearly
