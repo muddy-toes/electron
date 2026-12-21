@@ -63,3 +63,23 @@ for (const prefix of ['coyote', 'twob']) {
         assert.deepEqual(page.errors, []);
     });
 }
+
+test("an open panel's max keys move its max one step a press, and pass over a keydown with no key", async (t) => {
+    const page = await loadPlayer({ features: { coyote: true } });
+    t.after(() => page.close());
+    const doc = page.window.document;
+    const device = page.module('/js/devices/coyote/coyote.js').coyoteDevice;
+    doc.getElementById('coyote-toggler').click();
+    const content = doc.querySelector('#coyote-panel .coyote-content');
+    if (!content.classList.contains('expanded')) doc.querySelector('#coyote-panel .coyote-header').click();
+
+    const press = (init) => doc.dispatchEvent(new page.window.KeyboardEvent('keydown', { bubbles: true, ...init }));
+    const before = device.settings.maxIntensityA;
+    press({ key: 'b' });
+    assert.equal(device.settings.maxIntensityA, before + 1, 'B moves channel A up a step');
+    press({ key: 'b', repeat: true });
+    press({ key: 'b', repeat: true });
+    assert.equal(device.settings.maxIntensityA, before + 1, "a held key's repeats do not");
+    doc.dispatchEvent(new page.window.Event('keydown', { bubbles: true }));
+    assert.deepEqual(page.errors, [], 'a keydown with no key is passed over');
+});
