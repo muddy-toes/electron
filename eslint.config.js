@@ -60,18 +60,9 @@ const p5Globals = Object.fromEntries([
     'BOLD',
 ].map((name) => [name, 'readonly']));
 
-// Set by the views: socket.io's client, and the page's settings from the server
+// socket.io's client, which the server serves
 const viewGlobals = Object.fromEntries([
     'io',
-    'feature_promode',
-    'feature_trafficLight',
-    'feature_emojiResponses',
-    'feature_coyote',
-    'feature_twobridge',
-    'idleTimeoutHours',
-    'camUrlList',
-    'autoBottleConfig',
-    'emojiPickerConfig',
 ].map((name) => [name, 'readonly']));
 
 
@@ -83,6 +74,7 @@ const moduleScripts = [
     'public/js/automated.js',
     'public/js/automated-session.js',
     'public/js/home.js',
+    'public/js/page-settings.js',
     'public/js/emoji-tab-builder.js',
     'public/js/player/**/*.js',
     'public/js/pro-mode.js',

@@ -1,13 +1,13 @@
 <div id="coyote-panel" class="coyote-panel hidden">
-    <div class="coyote-header" onclick="toggleCoyotePanel()">
+    <div class="coyote-header" data-action="toggle">
         <h3>
             <span class="toggle-icon">&#9658;</span>
             Coyote Device
             <span class="device-summary" id="coyote-summary"></span>
         </h3>
         <div class="coyote-header-buttons">
-            <button class="coyote-resume" id="coyote-resume-btn" onclick="event.stopPropagation(); coyoteResume()" style="display: none;">Resume</button>
-            <button class="coyote-estop" onclick="event.stopPropagation(); coyoteEmergencyStop()">E-STOP</button>
+            <button class="coyote-resume" id="coyote-resume-btn" data-action="resume" style="display: none;">Resume</button>
+            <button class="coyote-estop" data-action="estop">E-STOP</button>
         </div>
     </div>
 
@@ -26,7 +26,7 @@
             <div class="coyote-setting">
                 <label for="coyote-max-a-slider">Channel A (Left) Max Intensity</label>
                 <div class="coyote-setting-row">
-                    <input type="range" id="coyote-max-a-slider" min="0" max="100" value="50" oninput="updateCoyoteSetting('maxIntensityA', this.value)">
+                    <input type="range" id="coyote-max-a-slider" min="0" max="100" value="50" data-setting="maxIntensityA">
                     <span class="value-display" id="coyote-max-a-display">50%</span>
                 </div>
                 <span class="device-hint">V/B for Down/Up &mdash; only when this panel is open</span>
@@ -35,8 +35,7 @@
             <div class="coyote-setting">
                 <label for="coyote-max-b-slider">Channel B (Right) Max Intensity</label>
                 <div class="coyote-setting-row">
-                    <input type="range" id="coyote-max-b-slider" min="0" max="100" value="50"
-                           oninput="updateCoyoteSetting('maxIntensityB', this.value)">
+                    <input type="range" id="coyote-max-b-slider" min="0" max="100" value="50" data-setting="maxIntensityB">
                     <span class="value-display" id="coyote-max-b-display">50%</span>
                 </div>
                 <span class="device-hint">N/M for Down/Up &mdash; only when this panel is open</span>
@@ -56,24 +55,18 @@
                     </div>
                 </div>
                 <div class="coyote-freq-mapping">
-                    <div class="coyote-freq-option" id="coyote-freq-fixed-option" onclick="setFreqMappingMode('fixed')">
-                        <input type="checkbox" id="coyote-freq-fixed-check" onclick="setFreqMappingMode('fixed'); event.stopPropagation();">
-                        <input type="number" id="coyote-freq-low" min="10" max="3000" value="300"
-                               onfocus="setFreqMappingMode('fixed')"
-                               onchange="updateCoyoteSetting('freqBandLow', this.value)">
+                    <div class="coyote-freq-option" id="coyote-freq-fixed-option" data-freq-mode="fixed">
+                        <input type="checkbox" id="coyote-freq-fixed-check">
+                        <input type="number" id="coyote-freq-low" min="10" max="3000" value="300" data-setting="freqBandLow">
                         <span>to</span>
-                        <input type="number" id="coyote-freq-high" min="10" max="3000" value="700"
-                               onfocus="setFreqMappingMode('fixed')"
-                               onchange="updateCoyoteSetting('freqBandHigh', this.value)">
+                        <input type="number" id="coyote-freq-high" min="10" max="3000" value="700" data-setting="freqBandHigh">
                         <span>Hz</span>
                     </div>
                     <div class="coyote-freq-divider">- or -</div>
-                    <div class="coyote-freq-option" id="coyote-freq-centered-option" onclick="setFreqMappingMode('centered')">
-                        <input type="checkbox" id="coyote-freq-centered-check" onclick="setFreqMappingMode('centered'); event.stopPropagation();">
+                    <div class="coyote-freq-option" id="coyote-freq-centered-option" data-freq-mode="centered">
+                        <input type="checkbox" id="coyote-freq-centered-check">
                         <span>Width:</span>
-                        <input type="number" id="coyote-freq-width" min="10" max="2000" value="200"
-                               onfocus="setFreqMappingMode('centered')"
-                               onchange="updateCoyoteSetting('freqCenterWidth', this.value)">
+                        <input type="number" id="coyote-freq-width" min="10" max="2000" value="200" data-setting="freqCenterWidth">
                         <span>Hz</span>
                     </div>
                 </div>
@@ -81,8 +74,7 @@
 
             <div class="coyote-setting">
                 <div class="coyote-checkbox-setting">
-                    <input type="checkbox" id="coyote-soft-ramp" checked
-                           onchange="updateCoyoteSetting('softRampEnabled', this.checked)">
+                    <input type="checkbox" id="coyote-soft-ramp" checked data-setting="softRampEnabled">
                     <label for="coyote-soft-ramp">Soft ramp on connect (5 seconds)</label>
                 </div>
             </div>
@@ -91,8 +83,8 @@
         <div class="coyote-error" id="coyote-error" style="display: none;"></div>
 
         <div class="coyote-scan-buttons" id="coyote-scan-buttons">
-            <button class="coyote-scan-btn" onclick="coyoteScan('v2')">Scan V2 (D-LAB)</button>
-            <button class="coyote-scan-btn" onclick="coyoteScan('v3')">Scan V3 (47L)</button>
+            <button class="coyote-scan-btn" data-action="scan-v2">Scan V2 (D-LAB)</button>
+            <button class="coyote-scan-btn" data-action="scan-v3">Scan V3 (47L)</button>
             <div class="coyote-pairing-hint" id="coyote-pairing-hint">
                 <strong>V3 not showing up?</strong> Turn off Bluetooth on your phone: a Coyote
                 connected to it doesn't show. A Coyote 3 may be listed without a name.
@@ -100,7 +92,7 @@
         </div>
 
         <div class="coyote-disconnect-buttons" id="coyote-disconnect-buttons" style="display: none;">
-            <button class="coyote-disconnect-btn" onclick="coyoteDisconnect()">Disconnect</button>
+            <button class="coyote-disconnect-btn" data-action="disconnect">Disconnect</button>
         </div>
     </div>
 </div>

@@ -3,12 +3,13 @@
 // knobs and supply, min power, Swap A/B, the start ramp, Start output and E-STOP. What
 // every device panel shares (settings, frequency mapping) is DevicePanel, in
 // device-panel.js.
-// The panel's buttons and fields call the functions it puts on window.
+// The panel's buttons and fields are wired by DevicePanel.bindControls().
 
 import { DevicePanel } from '../device-panel.js';
 import { describeError } from '../device-output.js';
 import { isAudioRunning, isPausedWhilePlaying } from '../oscillator-sample.js';
 import { TwoBDevice, twoBDevice } from './device.js';
+import { features } from '../../page-settings.js';
 
 const MODE_LABELS = {
     menu: 'Menu',
@@ -36,11 +37,20 @@ function device() {
 }
 
 function initTwoBUI() {
-    if (typeof feature_twobridge === 'undefined' || !feature_twobridge) return;
+    if (!features.twobridge) return;
     if (!$('twob-panel') || !device()) return;
 
     panel = new DevicePanel('twob', device());
     panel.showSettings();
+    panel.bindControls({
+        enable: enableTwoB,
+        toggle: () => panel.toggle(),
+        start: twoBStart,
+        estop: twoBEmergencyStop,
+        connect: twoBConnect,
+        reconnect: twoBReconnect,
+        disconnect: twoBDisconnect,
+    }, updateTwoBSetting);
     showMinimum();
     showStartRamp();
     device().onStatusChange = render;
@@ -51,10 +61,10 @@ function initTwoBUI() {
     setInterval(render, 200);
 }
 
-// Enable 2B - called from button click
-window.enableTwoB = function () {
+// The header's Enable TwoBridge: shows the panel, or hides it and disconnects
+function enableTwoB() {
     if (!panel) return;
-    if (panel.isShown()) return panel.close(window.twoBDisconnect);
+    if (panel.isShown()) return panel.close(twoBDisconnect);
 
     if (!TwoBDevice.isSupported()) {
         panel.show({ restoreExpanded: false });
@@ -66,7 +76,7 @@ window.enableTwoB = function () {
     }
 
     panel.show();
-};
+}
 
 // Everything from the device's state: run on every status change, and five times a
 // second, as a stall, a lost Bridge or Escape can end output without a click here.
@@ -230,10 +240,6 @@ function resumeAudioIfPaused() {
     getAudioContext().resume().then(render, e => panel.reportError(e));
 }
 
-window.toggleTwoBPanel = function () {
-    if (panel) panel.toggle();
-};
-
 // A failure has set the device's ending, which the panel shows; a cancelled chooser
 // changes nothing.
 async function connectWith(connect) {
@@ -252,47 +258,43 @@ async function connectWith(connect) {
     render();
 }
 
-window.twoBConnect = function () {
+function twoBConnect() {
     return connectWith(() => device().connect());
-};
+}
 
-window.twoBReconnect = function () {
+function twoBReconnect() {
     return connectWith(() => device().reconnect());
-};
+}
 
-window.twoBDisconnect = async function () {
+async function twoBDisconnect() {
     try {
         await device().disconnect();
     } catch (e) {
         console.error('2B disconnect failed:', e);
         panel?.showError(`Disconnect failed: ${describeError(e)}`);
     }
-};
+}
 
-window.twoBEmergencyStop = async function () {
+async function twoBEmergencyStop() {
     await device().emergencyStop();
     render();
-};
+}
 
-window.twoBStart = async function () {
+async function twoBStart() {
     await device().start();
     render();
-};
+}
 
-window.setTwoBSwap = function (swap) {
-    device().swapChannels = !!swap;
-};
-
-window.updateTwoBSetting = function (setting, value) {
-    if (!panel) return;
+// Swap A/B is the device's, not a saved setting
+function updateTwoBSetting(setting, value) {
+    if (setting === 'swapChannels') {
+        device().swapChannels = !!value;
+        return;
+    }
     panel.updateSetting(setting, value);
     if (setting === 'minimumA' || setting === 'minimumB') showMinimum();
     if (setting === 'startRampSeconds') showStartRamp();
-};
-
-window.setTwoBFreqMappingMode = function (mode) {
-    if (panel) panel.setFreqMappingMode(mode);
-};
+}
 
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initTwoBUI);

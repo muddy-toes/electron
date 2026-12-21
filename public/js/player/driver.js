@@ -8,6 +8,7 @@
 import { proModeField } from '../pro-mode.js';
 import { highlightDriveInfo } from './bottle.js';
 import { transientMessage } from './session.js';
+import { camUrlList, features } from '../page-settings.js';
 
 // ---------------------------------------------------------------------------
 
@@ -353,7 +354,7 @@ export class Driver {
 // The riders' traffic lights as bars, their count, and their emoji responses
 function showRiderCount(counts) {
     // render traffic light bars, based on the status of the riders
-    if (typeof feature_trafficLight !== 'undefined' && feature_trafficLight) {
+    if (features.trafficLight) {
         const total = counts.total;
         const bars = [
             { colorClass: 'red', value: counts.R },
@@ -372,7 +373,7 @@ function showRiderCount(counts) {
     $('#rider-count-number').text(counts.total);
 
     // render emoji responses if present
-    if (typeof feature_emojiResponses !== 'undefined' && feature_emojiResponses && counts.emojis) {
+    if (features.emojiResponses && counts.emojis) {
         const row = document.getElementById('emoji-responses-row');
         if (row) {
             row.innerHTML = '';

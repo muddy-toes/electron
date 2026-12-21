@@ -4,6 +4,8 @@
  * is playing as the session has it.
  */
 
+import { idleTimeoutHours } from '../page-settings.js';
+
 // ---------------------------------------------------------------------------
 
 export class Session {
@@ -47,7 +49,7 @@ export class Session {
      * tab, the rider reconnects with a button.
      */
     disconnectWhenIdle() {
-        const IDLE_TIMEOUT_MS = (typeof idleTimeoutHours !== 'undefined' ? idleTimeoutHours : 6) * 60 * 60 * 1000;
+        const IDLE_TIMEOUT_MS = idleTimeoutHours * 60 * 60 * 1000;
         if (this.sessId === 'solo' || !(IDLE_TIMEOUT_MS > 0)) return;
         let idleTimer = null;
         let idleDisconnected = false;

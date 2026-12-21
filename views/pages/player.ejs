@@ -18,15 +18,14 @@
   <% } %>
   <link rel="stylesheet" href="" id='darkmode-stylesheet'>
 
-  <script type="text/javascript">
-    <% Object.keys(features).forEach(function(key) { %>
-      const feature_<%= key %> = <%= features[key] %>;
-    <% }) %>
-    const camUrlList = <%- JSON.stringify(camUrlList) || '[]' %>;
-    const emojiPickerConfig = <%- JSON.stringify(emojiPicker) || '{}' %>;
-    const autoBottleConfig = <%- JSON.stringify(autoBottle) || 'null' %>;
-    const idleTimeoutHours = <%= typeof idleTimeoutHours !== 'undefined' && idleTimeoutHours !== undefined ? idleTimeoutHours : 6 %>;
-  </script>
+  <%# The page's settings, read by js/page-settings.js; JSON, so the page runs no inline script %>
+  <script type="application/json" id="page-settings"><%- JSON.stringify({
+    features,
+    camUrlList: camUrlList || [],
+    emojiPicker: emojiPicker || {},
+    autoBottle: autoBottle || null,
+    idleTimeoutHours: locals.idleTimeoutHours ?? 6,
+  }).replace(/</g, '\\u003c') %></script>
 
   <script src="/js/vendor/jquery-2.2.4.min.js"></script>
   <script src="/js/vendor/jquery-ui-1.12.1.min.js"></script>
@@ -44,10 +43,10 @@
     <h1 class="electron-title"><a href="/">electron</a></h1>
     <div class="app-tools">
       <% if (features['coyote']) { %>
-        <button onclick="enableCoyoteBT()" id="coyote-toggler" class="coyote-toggler" title="Enable Web Bluetooth connection to Coyote devices">Enable Coyote BT</button>
+        <button id="coyote-toggler" class="coyote-toggler" title="Enable Web Bluetooth connection to Coyote devices">Enable Coyote BT</button>
       <% } %>
       <% if (features['twobridge']) { %>
-        <button onclick="enableTwoB()" id="twob-toggler" class="coyote-toggler" title="Connect to a 2B running the TwoBridge replacement firmware over USB. A 2B on its original firmware is not supported.">Enable TwoBridge (2B)</button>
+        <button id="twob-toggler" class="coyote-toggler" title="Connect to a 2B running the TwoBridge replacement firmware over USB. A 2B on its original firmware is not supported.">Enable TwoBridge (2B)</button>
       <% } %>
       <% if (features['promode']) { %>
         <button id="promode-toggler" title="Pro Mode adds additional features useful for SS4 compatibility">Toggle Pro Mode</button>

@@ -1,12 +1,13 @@
 // Coyote UI Management
 // Handles UI bindings and updates for Coyote panel. What every device panel shares
 // (settings, sliders, frequency mapping, keys, errors) is DevicePanel, in device-panel.js.
-// The panel's buttons and fields call the functions it puts on window.
+// The panel's buttons and fields are wired by DevicePanel.bindControls().
 
 import { describeError } from '../device-output.js';
 import { DevicePanel } from '../device-panel.js';
 import { isAudioRunning, isPausedWhilePlaying } from '../oscillator-sample.js';
 import { CoyoteDevice, coyoteDevice } from './coyote.js';
+import { features } from '../../page-settings.js';
 
 let panel = null;
 
@@ -18,10 +19,7 @@ if (document.readyState === 'loading') {
 }
 
 function initCoyoteUI() {
-    // Check if feature is enabled (feature_coyote is set by server-side template)
-    if (typeof feature_coyote === 'undefined' || !feature_coyote) {
-        return;
-    }
+    if (!features.coyote) return;
 
     if (!document.getElementById('coyote-panel') || !coyoteDevice) return;
 
@@ -29,6 +27,15 @@ function initCoyoteUI() {
     // Just set up callbacks and settings, don't show panel yet
     panel = new DevicePanel('coyote', coyoteDevice);
     panel.showSettings();
+    panel.bindControls({
+        enable: enableCoyoteBT,
+        toggle: () => panel.toggle(),
+        resume: coyoteResume,
+        estop: coyoteEmergencyStop,
+        'scan-v2': () => coyoteScan('v2'),
+        'scan-v3': () => coyoteScan('v3'),
+        disconnect: coyoteDisconnect,
+    });
 
     coyoteDevice.onStatusChange = updateStatusUI;
     coyoteDevice.onError = error => panel.reportError(error);
@@ -41,10 +48,10 @@ function initCoyoteUI() {
     setInterval(updateLiveValues, 200);
 }
 
-// Enable Coyote BT - called from button click
-window.enableCoyoteBT = function () {
+// The header's Enable Coyote BT: shows the panel, or hides it and disconnects
+function enableCoyoteBT() {
     if (!panel) return;
-    if (panel.isShown()) return panel.close(window.coyoteDisconnect);
+    if (panel.isShown()) return panel.close(coyoteDisconnect);
 
     // Check browser support
     if (!CoyoteDevice.isSupported()) {
@@ -56,7 +63,7 @@ window.enableCoyoteBT = function () {
     }
 
     panel.show();
-};
+}
 
 // The last status the device reported, which the status line shows when nothing
 // overrides it
@@ -156,12 +163,7 @@ function enableScanButtons(enabled) {
     });
 }
 
-// Global functions for onclick handlers
-window.toggleCoyotePanel = function () {
-    if (panel) panel.toggle();
-};
-
-window.coyoteScan = async function (version) {
+async function coyoteScan(version) {
     if (!panel) return;
     panel.clearError();
 
@@ -180,29 +182,29 @@ window.coyoteScan = async function (version) {
             panel.showError(`Connection failed: ${describeError(e)}`);
         }
     }
-};
+}
 
-window.coyoteDisconnect = async function () {
+async function coyoteDisconnect() {
     try {
         await coyoteDevice.disconnect();
     } catch (e) {
         console.error('Disconnect failed:', e);
     }
-};
+}
 
-window.coyoteEmergencyStop = async function () {
+async function coyoteEmergencyStop() {
     try {
         await coyoteDevice.emergencyStop();
         updateLiveValues();
     } catch (e) {
         console.error('Emergency stop failed:', e);
     }
-};
+}
 
-window.coyoteResume = function () {
+function coyoteResume() {
     coyoteDevice.clearEmergencyStop();
     updateLiveValues();
-};
+}
 
 // The Resume button, and the status line that says why it is there
 function updateResumeButton() {
@@ -216,12 +218,3 @@ function updateResumeButton() {
         resumeBtn.style.display = 'none';
     }
 }
-
-window.updateCoyoteSetting = function (setting, value) {
-    if (panel) panel.updateSetting(setting, value);
-};
-
-// Frequency mapping mode toggle
-window.setFreqMappingMode = function (mode) {
-    if (panel) panel.setFreqMappingMode(mode);
-};

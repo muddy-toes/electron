@@ -5,6 +5,7 @@
  */
 
 import { CHANNEL_LIMITS, RAMP_STEPS_PER_SECOND } from '/shared/limits.js';
+import { features } from '../page-settings.js';
 import { togglePromode } from '../pro-mode.js';
 import { executePain, painRunning } from './channels.js';
 import { transientMessage } from './session.js';
@@ -408,7 +409,7 @@ export class ScriptPlayer {
             if (this.files && this.files[0]) {
                 const filename = this.files[0].name;
                 let filetype = 'electron';
-                if (feature_promode && filename.match(/\.(SmrtStm4|ss4)$/)) {
+                if (features.promode && filename.match(/\.(SmrtStm4|ss4)$/)) {
                     filetype = 'ss4';
                 }
                 const reader = new FileReader();

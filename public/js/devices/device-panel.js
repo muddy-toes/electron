@@ -3,6 +3,8 @@
 // this fills in the settings, follows the sliders and the frequency mapping, opens and
 // closes the panel and shows errors for any device. coyote/ui.js adds what is the
 // Coyote's own: scanning, the status line and its buttons.
+// The markup names what its controls do, and bindControls() wires them: a button's
+// data-action, a field's data-setting, a frequency mapping option's data-freq-mode.
 
 import { describeError } from './device-output.js';
 
@@ -16,6 +18,38 @@ class DevicePanel {
 
     el(name) {
         return document.getElementById(`${this.prefix}-${name}`);
+    }
+
+    /**
+     * Wires the panel's controls, and its Enable button in the page's header (actions.enable).
+     * A [data-action] control runs its action when clicked; a button in the panel's header
+     * does so without also opening or closing the panel. A [data-setting] field sets its
+     * setting: a slider as it moves, a checkbox to whether it is checked, any other once
+     * changed. A [data-freq-mode] option becomes the frequency mapping mode when clicked
+     * or when one of its fields takes the focus.
+     */
+    bindControls(actions, updateSetting = (setting, value) => this.updateSetting(setting, value)) {
+        const panel = this.el('panel');
+        this.el('toggler')?.addEventListener('click', () => actions.enable());
+        for (const control of panel.querySelectorAll('[data-action]')) {
+            const action = actions[control.dataset.action];
+            if (!action) throw new Error(`No action ${control.dataset.action} in the ${this.prefix} panel`);
+            control.addEventListener('click', (event) => {
+                if (control.tagName === 'BUTTON') event.stopPropagation();
+                action();
+            });
+        }
+        for (const field of panel.querySelectorAll('[data-setting]')) {
+            const checkbox = field.type === 'checkbox';
+            field.addEventListener(field.type === 'range' ? 'input' : 'change', () => {
+                updateSetting(field.dataset.setting, checkbox ? field.checked : field.value);
+            });
+        }
+        for (const option of panel.querySelectorAll('[data-freq-mode]')) {
+            const choose = () => this.setFreqMappingMode(option.dataset.freqMode);
+            option.addEventListener('click', choose);
+            option.addEventListener('focusin', choose);
+        }
     }
 
     // Shows the panel, opened if it was left open. Its Enable button stays, as Disable.

@@ -1,4 +1,5 @@
 import EmojiPicker from './emoji-picker.js';
+import { emojiPickerConfig } from './page-settings.js';
 
 const DEFAULT_EMOJI = '\u2754\uFE0F';
 
@@ -13,7 +14,7 @@ $(document).ready(() => {
 
     function buildPickerOptions() {
         // Read server-provided config (set in player.ejs from config.js emojiPicker section)
-        const cfg = (typeof emojiPickerConfig !== 'undefined') ? emojiPickerConfig : {};
+        const cfg = emojiPickerConfig;
 
         const options = {
             onEmojiClick(emoji) {

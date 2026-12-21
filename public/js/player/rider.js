@@ -6,6 +6,7 @@
  */
 
 import { executePain, stopChannel } from './channels.js';
+import { camUrlList, features } from '../page-settings.js';
 
 // How long a rider plays on without the server, through a network blip, before both
 // channels are stopped: the driver can no longer change or stop them.
@@ -106,7 +107,7 @@ export class Rider {
         }
 
         // event listeners for traffic light system
-        if (typeof feature_trafficLight !== 'undefined' && feature_trafficLight) {
+        if (features.trafficLight) {
             $(window).on('traffic-light', () => {
                 const data = {
                     sessId,
@@ -233,7 +234,7 @@ function showFlags(msg) {
     $('#driver-nametag .nametag').text(name);
 
     if (msg['camUrl']) {
-        if (!camUrlList || camUrlList.length === 0) {
+        if (camUrlList.length === 0) {
             const $camLink = $('<a target="_blank"></a>');
             $camLink.attr('href', msg['camUrl']);
             $camLink.text(msg['camUrl']);

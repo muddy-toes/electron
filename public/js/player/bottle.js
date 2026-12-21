@@ -4,6 +4,8 @@
  * driver picks.
  */
 
+import { autoBottleConfig } from '../page-settings.js';
+
 // ---------------------------------------------------------------------------
 
 export class BottleCountdown {
@@ -95,8 +97,7 @@ export class AutoBottle {
         this.clear();
         const intensity = $('#auto-bottle-intensity').val();
         if (
-            intensity === 'off' || typeof autoBottleConfig === 'undefined' ||
-            !autoBottleConfig || !autoBottleConfig[intensity]
+            intensity === 'off' || !autoBottleConfig || !autoBottleConfig[intensity]
         ) {
             $('#auto-bottle-status').text('');
             return;
