@@ -8,15 +8,17 @@ This repository contains both the server (Node.js) and the client (HTML + JS). I
 
 ## Technical details
 
-The application is built using Node.js, Express, and Socket.IO. It provides real-time communication between the driver and listeners through WebSockets. When a driver selects parameters for waveform generation, they are transmitted to all connected listeners via socket events. The server stores session information, authentication tokens for drivers, and the last waveform state in memory to keep everyone synchronized. This ensures that new listeners can join an ongoing session and receive the current waveform data immediately upon connection.
+The application is built using Node.js, Express, and Socket.IO. It provides real-time communication between the driver and listeners through WebSockets. When a driver selects parameters for waveform generation, they are transmitted to all connected listeners via socket events.
+
+The server keeps sessions, driver tokens and each session's last waveform state in a SQLite database. New listeners who join an ongoing session, and listeners who reconnect, get the current waveform straight away, with any ramp moved on to where it has got to. Sessions survive a restart: a driver who comes back within a minute of the server starting gets their session back.
 
 ## Installation
 
-To install and run the application, simply follow these steps:
+You need Node.js 22.22.2+ or 24.15+; 24 is recommended. To install and run the application:
 
 1. Clone the repository
-2. Run npm install to install the necessary dependencies
-3. Start the server with `node index.js`
+2. Run `npm install` to install the necessary dependencies
+3. Start the server with `npm start` (or `node index.js`)
 
 ## Usage
 
@@ -28,14 +30,19 @@ In "solo" mode, users can experiment with waveform generation without sharing it
 
 There is also a feature that allows users to set up an automated session driven by a simple AI.
 
+Listeners can always stop the sound on their own end with their STOP button or Escape; they start following the driver again when they click to ride. If a listener loses the connection to the server for more than 10 seconds, both channels stop until it is back.
+
 ## Configuration
 
 Copy `config.js-dist` to `config.js` and edit it to specify your site preferences.  Options are documented in the file.
 
+Two settings can also come from the environment, which is how a container sets them: `DB_PATH`, the database file, and `TRUST_PROXY`, the proxies in front of the server. See [DEPLOY.md](DEPLOY.md).
+
 ## Upgrading
 
 1. Check config.js-dist for any new settings that should be copied to your config.js file.
-2. Run `npm install`
+2. Check your Node.js version: 22.22.2+ or 24.15+ is needed.
+3. Run `npm install`
 
 If you see a `NODE_MODULE_VERSION` mismatch error for `better-sqlite3` on startup (e.g. "was compiled against a different Node.js version"), run `npm rebuild better-sqlite3` to recompile it for your current Node version.
 
@@ -50,7 +57,7 @@ Electron now supports playback of SS4 files in limited fashion.
 I had to add a second Amplitude Modulation section because SS4 has one.  Rather than only show it while playing an SS4 file, I've just let it be a new part of the interface which can be
 enabled/disabled with the new "pro mode" button at the very top right of the interface.
 
-If you want to update your electron but don't want to enable SmartStim support or the "pro mode" features, you can disable it by setting the "promode" feature flag to false at the top of index.js.
+If you want to update your electron but don't want to enable SmartStim support or the "pro mode" features, you can disable it by setting the `promode` feature flag to false in config.js.
 
 Based on the > 1000 example files I have from the Stimaddict archive, I've decided not to bother supporting certain features that it seems aren't widely used or would make the UI a mess:
 
@@ -148,9 +155,25 @@ emojiPicker: {
 
 For complete picker documentation including theming and reuse outside of electron, see [EMOJI-PICKER.md](EMOJI-PICKER.md).
 
-# DG-Lab Coyote support
+# Devices
 
-Enable `coyote` in config.js to support direct Bluetooth connection to DG-Lab Coyote devices in addition to audio output.
+Besides the audio output, the player can drive an e-stim device directly from the waveform, on the driver's page, a listener's or in solo mode. Both need desktop Chrome or Edge, and both are off by default.
+
+## DG-Lab Coyote
+
+Enable `coyote` in config.js to support direct Bluetooth connection to DG-Lab Coyote V2 and V3 devices (Web Bluetooth).
+
+## TwoBridge (2B)
+
+Enable `twobridge` in config.js to support a 2B connected over USB (Web Serial). It needs a 2B running the TwoBridge replacement firmware; a 2B on its original firmware is refused.
+
+The box's own knobs set the maximum, and the page sends each channel as a share of its knob. Output starts only once the box is in Bridge mode and Start output is pressed; E-STOP or Escape ends it, and so does a pulled cable or a stalled connection.
+
+# Development
+
+- `npm test` runs the tests.
+- `npm run dev` runs the server and restarts it when a server file changes.
+- `npm run lint` checks for undefined and unused names.
 
 ## License
 
