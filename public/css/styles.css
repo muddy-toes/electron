@@ -55,6 +55,11 @@ body {
     text-align: center;
 }
 
+/* The automated session's link, one long word, breaks where it must on a phone */
+#link-text {
+    overflow-wrap: anywhere;
+}
+
 #status-message p {
     margin: 0.3em 0;
 }
@@ -481,6 +486,18 @@ h2 {
     margin: 0 0 4px 306px;
 }
 
+/* On a phone each label over its fields, and the hints under them from the left */
+@media (max-width: 700px) {
+    #automated-session-form .form-row label {
+        flex-basis: 100%;
+        width: auto;
+    }
+
+    #automated-session-form .form-row .detailed-description {
+        margin-left: 0;
+    }
+}
+
 .footnotes {
     background: #FFF;
     border-radius: 5px;
@@ -634,6 +651,19 @@ body #twob-panel {
     grid-template-columns: repeat(4, 1fr);
     margin: 0 auto;
     width: var(--column);
+}
+
+/* Two cards a row where four would squeeze their text, one on a phone */
+@media (max-width: 1040px) {
+    #mode-selector-container {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 700px) {
+    #mode-selector-container {
+        grid-template-columns: 1fr;
+    }
 }
 
 div.mode-selector-box {
@@ -1496,8 +1526,8 @@ ul.public-session-list li {
         width: 100%;
     }
 
-    /* Room under the page for the bar */
-    body {
+    /* Room under the page for the bar, on the page that has it */
+    body:has(#phone-stop-bar) {
         padding-bottom: 80px;
     }
 }
@@ -1630,8 +1660,8 @@ ul.public-session-list li {
         width: 100%;
     }
 
-    /* Room under the page for it */
-    body {
+    /* Room under the page for it, on the page that has it */
+    body:has(#rider-stop) {
         padding-bottom: 80px;
     }
 }

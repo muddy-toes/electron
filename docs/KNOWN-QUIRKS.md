@@ -80,14 +80,3 @@ it shows. A longer driver grace makes this rarer.
 
 **If it changes:** on the new-token path, send the page the session's last settings,
 as on a first load, instead of honouring `resume`.
-
-## Phones show the desktop layout
-
-**What happens.** Phones render the pages at desktop width, zoomed out.
-
-**Why.** The pages' viewport tag is malformed
-(`<meta name="viewport" width=device-width, ...>`), so browsers ignore it.
-
-**If it changes:** writing it as `content="width=device-width, initial-scale=1"` gives
-phones a narrow layout the styles were never tested at. Do it together with a pass
-over the mobile layout.
