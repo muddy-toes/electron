@@ -97,3 +97,165 @@ test('a playlist file of a version not supported plays none of its steps', (t) =
     assert.ok(volumes.length > 0);
     assert.ok(!volumes.includes(90), `played from the unsupported file: ${volumes}`);
 });
+
+// --- playing files ---------------------------------------------------------
+
+const PlaylistDriver = require('../server/playlist-driver.js');
+
+// A session as the playlist driver sees it, with riders that keep what they are sent
+function fakeSession(riderCount = 1) {
+    const sent = [];
+    const flags = {};
+    const state = {
+        riders: Array.from({ length: riderCount }, () => ({ emit: (event, data) => sent.push({ event, data }) })),
+        cleared: 0,
+        getRiderSockets() { return this.riders; },
+        clearLastMessages() { this.cleared++; },
+        setSessionFlag(sessId, key, value) { flags[key] = value; },
+        getSessionFlags() { return { ...flags }; },
+        storeLastMessage() {},
+        forRiders: (message) => ({ ...message }),
+        getVerbose: () => false,
+    };
+    // What the first rider was sent, without the flags
+    const steps = () => sent.filter((s) => s.event !== 'updateFlags' && state.riders.length > 0);
+    return { state, sent, flags, steps };
+}
+
+// Moves the clock in the driver's own steps: Node's fake Date jumps to the end of a
+// tick before running its timers, so a long tick would show every timer the same time
+function advance(t, ms) {
+    for (let i = 0; i < ms / 250; i++) t.mock.timers.tick(250);
+}
+
+// A folder holding one file, so the playlist's order is not left to chance
+function playlistWith(t, name, content) {
+    t.mock.method(console, 'log', () => {});
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'electron-playlist-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    fs.writeFileSync(path.join(dir, name), typeof content === 'string' ? content : JSON.stringify(content));
+    t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
+    const driver = new PlaylistDriver('jukebox001', { directory: dir, channels: ['left', 'right', 'bottle'] });
+    t.after(() => clearInterval(driver.intervalId));
+    return driver;
+}
+
+test('a script\'s steps reach the riders at their times, with the file and its driver as flags', (t) => {
+    const driver = playlistWith(t, 'evening.json', {
+        meta: { version: 2, driverName: 'DJ <Night>' },
+        left: [{ stamp: 0, message: { active: true, volume: 40 } }, { stamp: 1000, message: { active: true, volume: 60 } }],
+        right: [{ stamp: 500, message: { active: true, volume: 30 } }],
+        bottle: [{ stamp: 750, message: { bottleDuration: 20 } }],
+    });
+    const session = fakeSession();
+    driver.run(session.state);
+
+    t.mock.timers.tick(250); // loads the file
+    assert.equal(session.flags.filePlaying, 'evening.json');
+    assert.equal(session.flags.fileDriver, 'DJ Night');
+    assert.equal(session.flags.proMode, false);
+    assert.equal(session.state.cleared, 1);
+
+    t.mock.timers.tick(250);
+    assert.deepEqual(session.steps().map((s) => [s.event, s.data]), [['left', { active: true, volume: 40 }]]);
+    t.mock.timers.tick(1000);
+    assert.deepEqual(session.steps().map((s) => [s.event, s.data]), [
+        ['left', { active: true, volume: 40 }], ['right', { active: true, volume: 30 }], ['bottle', { bottleDuration: 20 }], ['left', { active: true, volume: 60 }],
+    ]);
+
+    // The tick after its last step loads the next file, here the same one, which starts over
+    assert.equal(session.state.cleared, 2);
+    t.mock.timers.tick(250);
+    assert.deepEqual(session.steps().at(-1), { event: 'left', data: { active: true, volume: 40 } });
+});
+
+test('a script of the first version, each stamp counted from the step before, plays at the same times', (t) => {
+    const driver = playlistWith(t, 'old.json', {
+        left: [{ stamp: 500, message: { active: true, volume: 10 } }, { stamp: 500, message: { active: true, volume: 20 } }],
+    });
+    const session = fakeSession();
+    driver.run(session.state);
+    t.mock.timers.tick(250); // loads the file; the first step is at 500, so it starts at 0
+    t.mock.timers.tick(500);
+    assert.deepEqual(session.steps().map((s) => s.data.volume), [10]);
+    t.mock.timers.tick(500);
+    assert.deepEqual(session.steps().map((s) => s.data.volume), [10, 20]);
+});
+
+test('with no riders the script waits; back within a minute it resumes, after longer a new file starts', (t) => {
+    const driver = playlistWith(t, 'long.json', {
+        meta: { version: 2 },
+        left: [{ stamp: 0, message: { active: true, volume: 10 } }, { stamp: 120000, message: { active: true, volume: 90 } }],
+    });
+    const session = fakeSession();
+    driver.run(session.state);
+    t.mock.timers.tick(500);
+    assert.equal(session.steps().length, 1);
+    assert.equal(session.state.cleared, 1);
+
+    const riders = session.state.riders;
+    session.state.riders = [];
+    advance(t, 30000);
+    session.state.riders = riders;
+    t.mock.timers.tick(250);
+    assert.equal(session.state.cleared, 1, 'resumed the same file');
+
+    session.state.riders = [];
+    advance(t, 61000);
+    session.state.riders = riders;
+    t.mock.timers.tick(250);
+    assert.equal(session.state.cleared, 2, 'started a new file');
+});
+
+test('a file that cannot be played is skipped, and the playlist carries on', (t) => {
+    for (const [name, content] of [
+        ['broken.json', '{ not json'],
+        ['null.json', 'null'],
+        ['named.json', { meta: { driverName: 42 }, left: [{ stamp: 0, message: { active: true, volume: 5 } }] }],
+        ['future.json', { meta: { version: 3 }, left: [{ stamp: 0, message: { active: true, volume: 5 } }] }],
+    ]) {
+        t.mock.timers.reset();
+        const driver = playlistWith(t, name, content);
+        const session = fakeSession();
+        driver.run(session.state);
+        assert.doesNotThrow(() => t.mock.timers.tick(2000), name);
+        assert.deepEqual(session.steps(), [], name);
+        clearInterval(driver.intervalId);
+    }
+});
+
+test('an SmartStim 4 file converts to a script: volumes as percentages, ramps toward their end, tracks a second apart', (t) => {
+    const driver = playlistWith(t, 'unused.json', {});
+    const ss4 = `<?xml version="1.0"?>
+        <Session Creator="Someone" Name="Slow" Description="build">
+          <Track Time="2,5">
+            <Subtrack><Vol V="0,4"/><BF V="800"/><VolC V="0,1"/><TOn V="1"/><TOff V="0,5"/><TAtt V="0,2"/><PAM_MD V="0"/><PAM_MF V="0"/></Subtrack>
+            <Subtrack><Vol V="0,2"/><BF V="1200"/><VolC V="-0,1"/><PAM_MD V="-30"/><PAM_MF V="2"/></Subtrack>
+          </Track>
+          <Track Time="1">
+            <Subtrack><Vol V="0,6"/></Subtrack>
+            <Subtrack><BF V="1000"/></Subtrack>
+          </Track>
+        </Session>`;
+    const script = driver.convertSS4ToElectron(ss4);
+    assert.deepEqual(script.meta, { version: 2, driverName: 'Someone', driverComments: 'Slow build' });
+    assert.equal(script.left.length, 2);
+    assert.deepEqual(script.left.map((s) => s.stamp), [0, 3500]);
+
+    const [left, right] = [script.left[0].message, script.right[0].message];
+    assert.equal(Math.round(left.volume), 40);
+    assert.equal(left.freq, 800);
+    assert.equal(left.rampRate, 0.1);
+    assert.equal(left.rampTarget, 100);
+    assert.deepEqual([left.tOn, left.tOff, left.tAtt], [1, 0.5, 0.2]);
+    assert.equal(left.amType, 'none', 'a modulation with no depth or frequency is off');
+
+    assert.equal(right.rampTarget, 0);
+    assert.equal(right.amDepth, 30, 'a negative depth counts as positive');
+    assert.equal(right.amType, 'sine', 'a modulation with a depth and a frequency is a sine');
+
+    // The second track sets what it names; the rest are the defaults
+    assert.equal(Math.round(script.left[1].message.volume), 60);
+    assert.equal(script.right[1].message.freq, 1000);
+    assert.equal(script.right[1].message.volume, undefined);
+});
