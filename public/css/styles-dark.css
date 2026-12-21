@@ -425,3 +425,25 @@ html .ui-button.ui-state-disabled:active {
         color: #ccc;
     }
 }
+
+/* The script analyzer */
+.analyzer-hint,
+#plotPlaceholder {
+    color: #999;
+}
+
+#plotPlaceholder {
+    border-color: rgba(255, 255, 255, 0.15);
+}
+
+#feedbackForm h3 {
+    border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+#tempFeedbackDisplay {
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+#errorMessage {
+    color: #ef5350;
+}

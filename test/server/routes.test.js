@@ -228,7 +228,7 @@ test("every page runs only the site's own scripts, none inline, but the analyzer
         assert.doesNotMatch(html, /\son[a-z]+="/, `${url} has an inline handler`);
     }
     const analyzer = (await get('/analyze/')).headers.get('content-security-policy');
-    assert.match(analyzer, /script-src 'self' 'unsafe-eval' https:\/\/cdn\.tailwindcss\.com/);
+    assert.match(analyzer, /script-src 'self' 'unsafe-eval' https:\/\/cdn\.plot\.ly https:\/\/cdnjs\.cloudflare\.com;/);
 });
 
 test("pages come in the theme picked in the cookie, or else in the system's", async () => {

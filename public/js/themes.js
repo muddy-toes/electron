@@ -17,11 +17,17 @@ function nameToggler() {
     if (button) button.textContent = isDark() ? 'Disable Dark Mode' : 'Enable Dark Mode';
 }
 
+// Tells what draws in the theme's colours itself, as the analyzer's charts, to redraw
+function themeChanged() {
+    nameToggler();
+    document.dispatchEvent(new Event('themechange'));
+}
+
 function toggleTheme() {
     const dark = !isDark();
     document.getElementById('darkmode-stylesheet').media = dark ? 'all' : 'not all';
     setThemeCookie(dark ? 'dark' : 'light', THEME_COOKIE_DAYS);
-    nameToggler();
+    themeChanged();
 }
 
 function setThemeCookie(value, days) {
@@ -33,5 +39,5 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('theme-toggler')?.addEventListener('click', toggleTheme);
     nameToggler();
     // With no theme picked the page follows the system's, as it changes
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', nameToggler);
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeChanged);
 });

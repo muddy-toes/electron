@@ -158,10 +158,10 @@ const PAGE_CSP = {
         frameAncestors: ["'self'"],
     },
 };
-// The script analyzer loads Tailwind, Plotly and html2canvas from their CDNs, and
-// Plotly 1.x compiles code with eval when it loads. The analyzer has no session or
-// socket: only it gets those.
-const ANALYZER_CDNS = ['https://cdn.tailwindcss.com', 'https://cdn.plot.ly', 'https://cdnjs.cloudflare.com'];
+// The script analyzer loads Plotly and html2canvas from their CDNs, and Plotly 1.x
+// compiles code with eval when it loads. The analyzer has no session or socket: only
+// it gets those.
+const ANALYZER_CDNS = ['https://cdn.plot.ly', 'https://cdnjs.cloudflare.com'];
 const ANALYZER_CSP = {
     ...PAGE_CSP,
     directives: { ...PAGE_CSP.directives, scriptSrc: ["'self'", "'unsafe-eval'", ...ANALYZER_CDNS] },

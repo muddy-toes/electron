@@ -23,6 +23,7 @@ const hfoHourSelect = document.getElementById('hfoHour');
 const hfoMinuteSelect = document.getElementById('hfoMinute');
 
 // --- Global State ---
+const PLACEHOLDER_TEXT = plotPlaceholder.textContent;
 let processedData = null;
 let rawMetadata = null;
 let bottleEventTimesMs = [];
@@ -33,6 +34,10 @@ let scriptUsesPromode = false;
 // --- Event Listeners ---
 fileInput.addEventListener('change', handleFileSelect);
 downloadChartButton.addEventListener('click', handleExportClick);
+// The charts take the page's theme, and are drawn again when it changes
+document.addEventListener('themechange', () => {
+    if (processedData) updateAllPlots();
+});
 feedbackFormDiv.addEventListener('change', (event) => {
     if (event.target.name === 'hfoExperience') {
         toggleHfoTimeSection(event.target.value === 'yes');
@@ -88,7 +93,7 @@ function clearError() {
     errorMessageDiv.textContent = '';
     errorMessageDiv.classList.add('hidden');
     if (!processedData) {
-        plotPlaceholder.textContent = 'Please upload a JSON file to view the graphs.';
+        plotPlaceholder.textContent = PLACEHOLDER_TEXT;
         plotPlaceholder.style.color = '';
     }
 }
@@ -222,7 +227,8 @@ function handleExportClick() {
     const feedbackDiv = document.createElement('div');
     feedbackDiv.id = 'tempFeedbackDisplay';
     feedbackDiv.textContent = feedbackText;
-    mainContentDiv.appendChild(feedbackDiv);
+    const cardContent = mainContentDiv.querySelector('.content');
+    cardContent.appendChild(feedbackDiv);
     const elementToCapture = mainContentDiv;
     // Use the stored filename for the download
     const exportFilename = `${currentFilename}.png`;
@@ -231,7 +237,7 @@ function handleExportClick() {
     html2canvas(elementToCapture, {
         allowTaint: false,
         useCORS: true,
-        backgroundColor: '#303030',
+        backgroundColor: getComputedStyle(cardContent).backgroundColor,
         scale: 1.5,
         onrendered(canvas) {
             console.log('Canvas rendered');
@@ -250,11 +256,11 @@ function handleExportClick() {
             console.error('Error using html2canvas:', err);
             showError('Failed to capture view for export. See console for details.');
         }).finally(() => {
-            if (mainContentDiv.contains(feedbackDiv)) {
-                mainContentDiv.removeChild(feedbackDiv);
+            if (cardContent.contains(feedbackDiv)) {
+                cardContent.removeChild(feedbackDiv);
                 console.log('Temporary feedback div removed.');
             }
-            downloadChartButton.textContent = 'Save';
+            downloadChartButton.textContent = 'Save as PNG';
             downloadChartButton.disabled = false;
         });
 }
@@ -618,6 +624,81 @@ function getXAxisTitle() {
 }
 
 
+// The page's theme: the dark stylesheet's media, as themes.js sets it
+function isDarkTheme() {
+    const sheet = document.getElementById('darkmode-stylesheet');
+    return sheet ? window.matchMedia(sheet.media).matches : false;
+}
+
+// Left in the left channel's blues, right in the right's greens, the modulation
+// frequencies in red and yellow: as they were on the dark page, a shade deeper on the
+// light one so they read on white. The frame in the card's colours.
+function chartColors() {
+    if (isDarkTheme()) {
+        return {
+            freq_l: '#00AEEF',
+            targ_l: '#38BDF8',
+            vol_l: '#67E8F9',
+            amdepth_l: '#00AEEF',
+            amdepth2_l: '#00AEEF',
+            fmdepth_l: '#00AEEF',
+            freq_r: '#A5CD39',
+            targ_r: '#BEF264',
+            vol_r: '#84CC16',
+            amdepth_r: '#A5CD39',
+            amdepth2_r: '#A5CD39',
+            fmdepth_r: '#A5CD39',
+            amfreq_l_red: '#dd0000',
+            amfreq2_l_red: '#dd0000',
+            fmfreq_l_red: '#dd0000',
+            amfreq_r_yellow: '#FFFF00',
+            amfreq2_r_yellow: '#FFFF00',
+            fmfreq_r_yellow: '#FFFF00',
+            paper_bgcolor: '#404040',
+            plot_bgcolor: '#151515',
+            legend_bgcolor: 'rgba(48, 48, 48, 0.7)',
+            font_color: '#ccc',
+            grid_color: '#444',
+            line_color: '#555',
+            tick_color: '#ccc',
+            bottle_marker_fill: '#FFFF00',
+            bottle_marker_line: '#FF0000',
+        };
+    }
+    return {
+        freq_l: '#0277BD',
+        targ_l: '#039BE5',
+        vol_l: '#4FC3F7',
+        amdepth_l: '#0277BD',
+        amdepth2_l: '#0277BD',
+        fmdepth_l: '#0277BD',
+        freq_r: '#558B2F',
+        targ_r: '#7CB342',
+        vol_r: '#9CCC65',
+        amdepth_r: '#558B2F',
+        amdepth2_r: '#558B2F',
+        fmdepth_r: '#558B2F',
+        amfreq_l_red: '#D32F2F',
+        amfreq2_l_red: '#D32F2F',
+        fmfreq_l_red: '#D32F2F',
+        amfreq_r_yellow: '#F9A825',
+        amfreq2_r_yellow: '#F9A825',
+        fmfreq_r_yellow: '#F9A825',
+        paper_bgcolor: '#FFFFFF',
+        plot_bgcolor: '#F7F9FA',
+        legend_bgcolor: 'rgba(255, 255, 255, 0.8)',
+        font_color: '#444',
+        grid_color: '#E3E6E8',
+        line_color: '#BDBDBD',
+        tick_color: '#555',
+        bottle_marker_fill: '#FFD600',
+        bottle_marker_line: '#D32F2F',
+    };
+}
+
+// Each chart as wide as the card, and again when the window resizes
+const PLOT_CONFIG = { responsive: true, displaylogo: false };
+
 function updateAllPlots() {
     /* ... Plotting logic remains the same ... */
     if (!processedData || totalDurationMs <= 0) {
@@ -629,35 +710,11 @@ function updateAllPlots() {
     const comments = meta.driverComments || 'No Comments';
     const durationStr = formatMsToHMS(totalDurationMs);
     const scriptVersion = meta.version || 1;
-    const titlePrefix = `Duration: ${durationStr} | ${driverName} - ${comments}, Version ${scriptVersion}`;
-    const plotColors = {
-        freq_l: '#00AEEF',
-        targ_l: '#38BDF8',
-        vol_l: '#67E8F9',
-        amdepth_l: '#00AEEF',
-        amdepth2_l: '#00AEEF',
-        fmdepth_l: '#00AEEF',
-        freq_r: '#A5CD39',
-        targ_r: '#BEF264',
-        vol_r: '#84CC16',
-        amdepth_r: '#A5CD39',
-        amdepth2_r: '#A5CD39',
-        fmdepth_r: '#A5CD39',
-        amfreq_l_red: '#dd0000',
-        amfreq2_l_red: '#dd0000',
-        fmfreq_l_red: '#dd0000',
-        amfreq_r_yellow: '#FFFF00',
-        amfreq2_r_yellow: '#FFFF00',
-        fmfreq_r_yellow: '#FFFF00',
-        paper_bgcolor: '#303030',
-        plot_bgcolor: '#151515',
-        font_color: '#ccc',
-        grid_color: '#444',
-        line_color: '#555',
-        tick_color: '#ccc',
-        bottle_marker_fill: '#FFFF00',
-        bottle_marker_line: '#FF0000',
-    };
+    // On a phone's narrow chart the subtitle takes two lines, or it is cut off at both ends
+    const narrow = plotArea.clientWidth < 640;
+    const titlePrefix = [`Duration: ${durationStr}`, `${driverName} - ${comments}, Version ${scriptVersion}`]
+        .join(narrow ? '<br>' : ' | ');
+    const plotColors = chartColors();
     const tenMinutesInMs = 10 * 60 * 1000;
     const tickVals = [];
     const tickText = [];
@@ -665,8 +722,8 @@ function updateAllPlots() {
         tickVals.push(ms);
         tickText.push(formatMsToHM(ms));
     }
-    const systemFontStack =
-        'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+    // The site's font, as the rest of the page
+    const systemFontStack = 'Cabin, sans-serif';
     const baseLayout = {
         xaxis: {
             title: {
@@ -696,13 +753,13 @@ function updateAllPlots() {
                 color: plotColors.font_color,
                 family: systemFontStack,
             },
-            bgcolor: 'rgba(48, 48, 48, 0.7)',
+            bgcolor: plotColors.legend_bgcolor,
             bordercolor: plotColors.line_color,
         },
         margin: {
             l: 60,
             r: 60,
-            t: 80,
+            t: narrow ? 100 : 80,
             b: 50,
         },
         hovermode: 'x unified',
@@ -851,7 +908,7 @@ function updateAllPlots() {
             },
         },
     };
-    Plotly.react(plotDiv1, traces1, layout1);
+    Plotly.react(plotDiv1, traces1, layout1, PLOT_CONFIG);
     // Plot 2
     const traces2 = [];
     if (processedData.left?.timesMs?.length > 0) {
@@ -1003,7 +1060,7 @@ function updateAllPlots() {
             },
         },
     };
-    Plotly.react(plotDiv2, traces2, layout2);
+    Plotly.react(plotDiv2, traces2, layout2, PLOT_CONFIG);
     // Plot 3
     const traces3 = [];
     if (processedData.left?.timesMs?.length > 0) {
@@ -1102,5 +1159,5 @@ function updateAllPlots() {
             },
         },
     };
-    Plotly.react(plotDiv3, traces3, layout3);
+    Plotly.react(plotDiv3, traces3, layout3, PLOT_CONFIG);
 }

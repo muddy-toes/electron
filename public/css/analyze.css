@@ -1,0 +1,146 @@
+/*
+ * The script analyzer's card: its tools in a row of pills, the charts across the card,
+ * the summary and the feedback under them. Colours that differ between the themes are
+ * in the dark stylesheet; the charts' own follow the theme in analyze.js.
+ */
+
+.hidden {
+    display: none !important;
+}
+
+.analyzer .content {
+    padding: 16px 20px 20px;
+}
+
+.analyzer-tools {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 12px;
+}
+
+.analyzer-hint {
+    color: #777;
+    font-size: 13px;
+    margin: 8px 0 0;
+}
+
+.analyzer-tools .analyzer-hint {
+    margin: 0;
+}
+
+/* The player's bar orders its pills; here they come as written */
+.analyzer-tools .load-file-picker-container {
+    order: 0;
+}
+
+#errorMessage {
+    color: #d32f2f;
+    font-weight: 600;
+    margin-top: 12px;
+}
+
+#plotArea {
+    margin-top: 16px;
+}
+
+#plotPlaceholder {
+    border: 2px dashed rgba(0, 0, 0, 0.15);
+    border-radius: 12px;
+    color: #777;
+    padding: 64px 20px;
+    text-align: center;
+}
+
+#plotArea > .plot-container {
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+/* A chart's box takes room once it is drawn: an empty one, before a file, takes none.
+   Its height is its own, as Plotly's charts fill their box when they redraw. */
+#plotArea > .plot-container.js-plotly-plot {
+    height: 450px;
+    margin-bottom: 16px;
+}
+
+/* The summary: a quote, in the left channel's blue */
+#flavorTextOutput {
+    background: rgba(3, 169, 244, 0.08);
+    border-left: 4px solid #03a9f4;
+    border-radius: 0 8px 8px 0;
+    font-style: italic;
+    line-height: 1.6;
+    padding: 12px 16px;
+}
+
+#feedbackForm h3 {
+    border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+    margin: 20px 0 12px;
+    padding-bottom: 6px;
+}
+
+#feedbackForm .form-row {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    min-height: 32px;
+}
+
+#feedbackForm .form-row > label,
+#feedbackForm .field-label {
+    font-weight: 600;
+    width: 200px;
+}
+
+#feedbackForm #userName {
+    border: 1px solid #bbb;
+    border-radius: 4px;
+    padding: 4px 8px;
+    width: 220px;
+}
+
+#feedbackForm select {
+    border-radius: 4px;
+    padding: 2px 4px;
+    width: auto;
+}
+
+#feedbackForm .radio-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+}
+
+#feedbackForm .radio-group label {
+    align-items: center;
+    width: auto;
+    cursor: pointer;
+    display: inline-flex;
+    gap: 6px;
+}
+
+#feedbackForm .radio-group input {
+    accent-color: #03a9f4;
+    margin: 0;
+    width: auto;
+}
+
+/* Added to the card for an export only: the feedback, in one line */
+#tempFeedbackDisplay {
+    border: 1px dashed rgba(0, 0, 0, 0.3);
+    border-radius: 8px;
+    font-size: 14px;
+    margin-top: 16px;
+    padding: 10px 14px;
+}
+
+/* On a phone each label over its field */
+@media (max-width: 700px) {
+    #feedbackForm .form-row > label,
+    #feedbackForm .field-label {
+        flex-basis: 100%;
+        width: auto;
+    }
+}
