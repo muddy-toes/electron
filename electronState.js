@@ -417,11 +417,24 @@ class ElectronState {
         if (this.config.memoryMonitor) logger("[%s] memoryMonitor: storeLastMessage %o", sessId, process.memoryUsage());
     }
 
-    clearLastMessages(sessId) {
+    // Deletes the session's stored messages, which start over from now. With keepChannels
+    // the last left and right updates are kept, as the first of the new ones: they are
+    // what riders who join or reconnect are sent.
+    clearLastMessages(sessId, { keepChannels = false } = {}) {
         const now = Date.now();
+        const kept = keepChannels
+            ? ['left', 'right'].map((channel) => this.db.prepare(`
+                SELECT channel, message, created_at FROM messages
+                WHERE sess_id = ? AND channel = ? ORDER BY id DESC LIMIT 1
+            `).get(sessId, channel)).filter(Boolean)
+            : [];
         
         // Delete all messages for this session
         this.db.prepare('DELETE FROM messages WHERE sess_id = ?').run(sessId);
+        const insert = this.db.prepare('INSERT INTO messages (sess_id, channel, stamp, message, created_at) VALUES (?, ?, 0, ?, ?)');
+        for (const row of kept) {
+            insert.run(sessId, row.channel, row.message, row.created_at);
+        }
         
         // Reset session start time
         this.db.prepare('UPDATE sessions SET session_start_time = ? WHERE sess_id = ?').run(now, sessId);

@@ -272,7 +272,9 @@ module.exports = function (electronState) {
                 return;
             }
             if (electronState.getVerbose()) logger("[%s] clearLastMessages", msg.sessId);
-            electronState.clearLastMessages(msg.sessId);
+            // The channels as they stand are kept, as when a script ends: riders who join
+            // or reconnect are sent them
+            electronState.clearLastMessages(msg.sessId, { keepChannels: true });
             socket.emit('sessionMessagesCleared', { status: 'ok' });
         });
 
@@ -384,9 +386,12 @@ module.exports = function (electronState) {
             updateRidersFlags(msg.sessId);
             socket.emit('updateFlags', electronState.getSessionFlags(msg.sessId));
 
+            // A script that ended or was cancelled. Its last channel updates are kept: the
+            // driver has just faded the channels out, and a rider who reconnects now has
+            // to be sent that, not nothing, or it plays on at the script's last step.
             if (fileinfo == '') {
                 if (electronState.getVerbose()) logger("[%s] clearLastMessages on setFilePlaying to blank", msg.sessId);
-                electronState.clearLastMessages(msg.sessId);
+                electronState.clearLastMessages(msg.sessId, { keepChannels: true });
             }
         });
 
