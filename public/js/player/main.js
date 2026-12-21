@@ -6,12 +6,15 @@
 
 import { followChannelUpdates } from './channel-updates.js';
 import { AutoBottle, BottleCountdown } from './bottle.js';
+import { initChannels } from './channels.js';
 import { Driver } from './driver.js';
 import { Rider } from './rider.js';
 import { ScriptPlayer } from './script-player.js';
 import { Session } from './session.js';
 
 $(() => {
+    initChannels();
+
     const session = new Session();
     session.trackPlaying();
     session.disconnectWhenIdle();

@@ -1,77 +1,57 @@
-// code that handles most of the UI and also takes care of creating the
-// waveforms according to the parameters selected by the user
-$(document).ready(() => {
-    let currentPainToolChannel;
-    // Whether a pain sequence is running, per channel: one channel's shocks do not hold
-    // up the other's
-    const painInProgress = { left: false, right: false };
-    // The pending shock timeouts of a pain sequence, per channel, so a stop can cancel them
-    const painTimeouts = { left: [], right: [] };
-    const tAtt = { left: 0.1, right: 0.1 };
-    const tOn = { left: 0.1, right: 0.1 };
-    const tOff = { left: 0.0, right: 0.0 };
-    const onOffTimeouts = { left: null, right: null };
-    const onOffPhase = { left: 'on', right: 'on' };
-    // How fast the on/off cycle's off phase silences a channel: quick, without a click
-    const OFF_FADE_SECS = 0.005;
-    // How long a channel takes to fade in when started without an attack time to use
-    const START_FADE_SECS = 0.5;
-    // Each channel's two AM depths as applied (0-1), before they are held to its volume
-    const amDepths = { left: [0, 0], right: [0, 0] };
-    // Whether Apply was used on a channel during its pain sequence, to apply at its end
-    const appliedDuringPain = { left: false, right: false };
-    // Each channel's form as last applied, kept up to date by the ramps, which write
-    // their progress to it: what the channel plays, and what riders were sent
-    const lastApplied = { left: null, right: null };
+/*
+ * The channels' controls and their audio: Apply and STOP, Enter and Escape, the
+ * volume and frequency ramps, the on/off cycle, and the pain tool's shocks. The
+ * oscillators are sketch.js's.
+ */
 
-    function channelFields(channelName) {
-        return $(`#${channelName}-channel-column`).find('input[name], select[name]');
-    }
+let currentPainToolChannel;
+// Whether a pain sequence is running, per channel: one channel's shocks do not hold
+// up the other's
+const painInProgress = { left: false, right: false };
+// The pending shock timeouts of a pain sequence, per channel, so a stop can cancel them
+const painTimeouts = { left: [], right: [] };
+const tAtt = { left: 0.1, right: 0.1 };
+const tOn = { left: 0.1, right: 0.1 };
+const tOff = { left: 0.0, right: 0.0 };
+const onOffTimeouts = { left: null, right: null };
+const onOffPhase = { left: 'on', right: 'on' };
+// How fast the on/off cycle's off phase silences a channel: quick, without a click
+const OFF_FADE_SECS = 0.005;
+// How long a channel takes to fade in when started without an attack time to use
+const START_FADE_SECS = 0.5;
+// Each channel's two AM depths as applied (0-1), before they are held to its volume
+const amDepths = { left: [0, 0], right: [0, 0] };
+// Whether Apply was used on a channel during its pain sequence, to apply at its end
+const appliedDuringPain = { left: false, right: false };
+// Each channel's form as last applied, kept up to date by the ramps, which write
+// their progress to it: what the channel plays, and what riders were sent
+const lastApplied = { left: null, right: null };
 
-    function formValues(channelName) {
-        const values = {};
-        channelFields(channelName).each(function () {
-            values[this.name] = $(this).val();
-        });
-        return values;
-    }
+// object to store the latest ramp information that was applied
+const rampInfo = {
+    left: {
+        target: 50,
+        rate: 0,
+    },
+    right: {
+        target: 50,
+        rate: 0,
+    },
+};
 
-    function setFormValues(channelName, values) {
-        channelFields(channelName).each(function () {
-            if (values[this.name] !== undefined) $(this).val(values[this.name]);
-        });
-    }
+const freqRampInfo = {
+    left: {
+        rate: 0,
+    },
+    right: {
+        rate: 0,
+    },
+};
 
-    function noteRamped(channelName, name, value) {
-        if (lastApplied[channelName]) lastApplied[channelName][name] = value;
-    }
+// ---------------------------------------------------------------------------
 
-    // A field left empty, or holding what is not a number, takes its last applied value,
-    // or its first. As NaN it reached Web Audio, which throws: Apply stopped part way,
-    // nothing was sent, and with Enter the other channel was not applied either; riders
-    // read the empty field as 0, a ramp target as silence.
-    function repairFields(channelName) {
-        const applied = lastApplied[channelName];
-        $(`#${channelName}-channel-column`).find('input[name]').each(function () {
-            if (Number.isFinite(parseFloat(this.value))) return;
-            const before = applied ? applied[this.name] : undefined;
-            this.value = Number.isFinite(parseFloat(before)) ? before : this.defaultValue;
-        });
-    }
-
-    // Applies the channel as last applied, leaving edits not applied yet in the form
-    function reapplyLastApplied(channelName) {
-        const applied = lastApplied[channelName];
-        if (!applied) {
-            window.applyChanges(channelName, true);
-            return;
-        }
-        const edited = formValues(channelName);
-        setFormValues(channelName, applied);
-        window.applyChanges(channelName, true);
-        setFormValues(channelName, edited);
-    }
-
+/** Sets up the channels' controls and starts the ramps; once the page is ready */
+export function initChannels() {
     // init all the different UI elements
     initSpinners();
     initSliders();
@@ -100,17 +80,6 @@ $(document).ready(() => {
         });
     });
 
-    function addListenerToApply(channelName, osc, ampModulator, freqModulator, ampModulator2) {
-        const $channelCol = $(`#${channelName}-channel-column`);
-
-        $channelCol.find('.apply-btn').click(() => {
-            // window.applyChanges, which holds the change back during a pain sequence
-            window.applyChanges(channelName);
-            // send event to communication module can capture it
-            $(window).trigger(`applied-${channelName}`);
-        });
-    }
-
     // Escape stops both channels, wherever focus is. Enter applies both, from the channel
     // controls or with nothing focused: in the session settings, a dialog or a device
     // panel, and on any button, Enter is that element's own, and it used to send both
@@ -122,299 +91,6 @@ $(document).ready(() => {
             $('.channel-column .apply-btn').click();
         }
     });
-
-    function enterApplies(target) {
-        const $target = $(target);
-        if ($target.closest('.ui-dialog').length > 0) return false;
-        if ($target.is('button, a, select, textarea, [role=button], [role=combobox]')) return false;
-        return !$target.is('input') || $target.closest('.channel-column').length > 0;
-    }
-
-    function applyChanges(channelName, osc, ampModulator, freqModulator, ampModulator2, fromSilence = false) {
-        const $channelCol = $(`#${channelName}-channel-column`);
-
-        // NOTE: If you change any of these ranges, also change them in channel-updates.js
-        validateRange($channelCol.find('input[name="frequency"]'), 10, 3000);
-        validateRange($channelCol.find('input[name="volume"]'), 0, 100);
-        validateRange($channelCol.find('input[name="am-depth"]'), 0, 100);
-        validateRange($channelCol.find('input[name="am-frequency"]'), 0, 100);
-        validateRange($channelCol.find('input[name="am2-depth"]'), 0, 100);
-        validateRange($channelCol.find('input[name="am2-frequency"]'), 0, 100);
-        validateRange($channelCol.find('input[name="fm-depth"]'), 0, 1000);
-        validateRange($channelCol.find('input[name="fm-frequency"]'), 0, 100);
-        validateRange($channelCol.find('input[name="ramp-rate"]'), 0, 10);
-        validateRange($channelCol.find('input[name="ramp-target"]'), 0, 100);
-        // Riders, and the server catching them up, hold it to -10..10: the driver's -40..40
-        // played a faster ramp than every rider's
-        validateRange($channelCol.find('input[name="freq-ramp-rate"]'), -10, 10);
-        validateRange($channelCol.find('input[name="toff"]'), 0, 60);
-        validateRange($channelCol.find('input[name="ton"]'), 0, 60);
-        // The ton/tatt/toff inputs only exist when promode is enabled on the server.
-        // Without them fall back to the neutral continuous-signal values.
-        tOn[channelName] = numberOr(proModeField('ton', $channelCol.find('input[name=ton]').val()), 0.1);
-        validateRange($channelCol.find('input[name="tatt"]'), 0, tOn[channelName]);
-
-        tAtt[channelName] = numberOr(proModeField('tatt', $channelCol.find('input[name=tatt]').val()), 0.1);
-        tOff[channelName] = numberOr(proModeField('toff', $channelCol.find('input[name=toff]').val()), 0);
-
-        const frequency = parseFloat($channelCol.find('input[name="frequency"]').val());
-        const volume = 0.01 * parseFloat($channelCol.find('input[name="volume"]').val());
-
-        let amDepth = 0.01 * parseFloat($channelCol.find('input[name="am-depth"]').val());
-        const amFrequency = parseFloat($channelCol.find('input[name="am-frequency"]').val());
-        const amType = $channelCol.find('select[name="am-type"]').val();
-        let amDepth2 = 0.01 * parseFloat($channelCol.find('input[name="am2-depth"]').val());
-        const amFrequency2 = parseFloat($channelCol.find('input[name="am2-frequency"]').val());
-        const amType2 = proModeField('am2-type', $channelCol.find('select[name="am2-type"]').val());
-
-        const fmDepth = parseFloat($channelCol.find('input[name="fm-depth"]').val());
-        const fmFrequency = parseFloat($channelCol.find('input[name="fm-frequency"]').val());
-        const fmType = $channelCol.find('select[name="fm-type"]').val();
-
-        rampInfo[channelName].rate = parseFloat($channelCol.find('input[name="ramp-rate"]').val());
-        rampInfo[channelName].target = parseFloat($channelCol.find('input[name="ramp-target"]').val());
-
-        freqRampInfo[channelName].rate = parseFloat($channelCol.find('input[name="freq-ramp-rate"]').val());
-
-        const amActive = amFrequency > 0 && amDepth > 0 && amType !== 'none';
-        const amActive2 = amFrequency2 > 0 && amDepth2 > 0 && amType2 !== 'none';
-
-        if (amActive && amActive2) {
-            amDepth /= 2;
-            amDepth2 /= 2;
-        }
-
-        // A channel starting from stopped is silent until its envelope's attack, which
-        // fades it in: its volume and AM are set at once. A playing one ramps to them.
-        const starting = !osc.started || fromSilence;
-        const volumeSecs = starting ? 0 : START_FADE_SECS;
-        rampVolume(osc, volume, volumeSecs);
-        amDepths[channelName] = [amActive ? amDepth : 0, amActive2 ? amDepth2 : 0];
-        holdAmToVolume(channelName, volume, volumeSecs);
-
-        // handle A.M.
-        if (amActive) {
-            // A.M. is on
-            ampModulator.freq(amFrequency);
-            ampModulator.setType(amType);
-            // ampModulator.phase(0); // This does not appear to reset the phase, possibly a bug in p5.Oscillator.
-            // Restart the oscillator. Will stop the oscillator first if already started.
-            // This restart allows the driver to reset the phase by clicking Apply, even if no changes were made.
-            // If Apply button is eventually removed, it would still be nice to have phase reset button(s) for amplitude and frequency modulators.
-            ampModulator.start();
-            osc.amp(ampModulator);
-        }
-
-        // second A.M.
-        if (amActive2) {
-            // A.M. is on
-            ampModulator2.freq(amFrequency2);
-            ampModulator2.setType(amType2);
-            // ampModulator.phase(0); // This does not appear to reset the phase, possibly a bug in p5.Oscillator.
-            // Restart the oscillator. Will stop the oscillator first if already started.
-            // This restart allows the driver to reset the phase by clicking Apply, even if no changes were made.
-            // If Apply button is eventually removed, it would still be nice to have phase reset button(s) for amplitude and frequency modulators.
-            ampModulator2.start();
-            osc.amp(ampModulator2);
-        }
-
-
-        // handle F.M.
-        if (fmFrequency > 0 && fmDepth > 0 && fmType !== 'none') {
-            // F.M. is on
-            freqModulator.freq(fmFrequency);
-            freqModulator.amp(fmDepth);
-            freqModulator.setType(fmType);
-            freqModulator.start(); // See comments regarding ampModulator.start() above.
-            osc.freq(frequency);
-            osc.freq(freqModulator);
-        } else {
-            // F.M. is off
-            osc.freq(frequency);
-            freqModulator.amp(0);
-        }
-
-        osc.start();
-        onOffCycle_On(channelName, starting);
-    }
-
-    // The on/off cycle shapes the channel's envelope, which scales all it plays, AM
-    // included; the volume and its ramps are left alone.
-    function onOffCycle_On(ch, fromSilence = false) {
-        onOffPhase[ch] = 'on';
-        const osc = ch === 'left' ? leftOsc : rightOsc;
-        // Attack: rise from where the envelope is (silent after an off phase), or from
-        // silence on a start, to full over tAtt, then hold it for the rest of tOn.
-        // Without an on time the channel just fades in.
-        const attackSecs = tOn[ch] > 0 ? tAtt[ch] : START_FADE_SECS;
-        rampGain(osc.envelope.gain, 1, attackSecs, fromSilence ? 0 : osc.envelope.gain.value);
-        clearTimeout(onOffTimeouts[ch]);
-        onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(() => {
-            onOffCycle_Off(ch);
-        }, tOn[ch] * 1000);
-    }
-
-    function onOffCycle_Off(ch) {
-        onOffPhase[ch] = 'off';
-        const osc = ch === 'left' ? leftOsc : rightOsc;
-        // Off: fall silent over 5 ms and stay silent for tOff
-        rampGain(osc.envelope.gain, 0, OFF_FADE_SECS);
-        clearTimeout(onOffTimeouts[ch]);
-        onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(() => {
-            onOffCycle_On(ch);
-        }, tOff[ch] * 1000);
-    }
-
-    // The cycle runs with both an on and an off time. Without an off time it would only
-    // repeat the attack; without an on time it had no on phase, and with an off time the
-    // channel fell silent for good.
-    function noOnOffCycle(ch) {
-        return !(tOn[ch] > 0 && tOff[ch] > 0);
-    }
-
-    // Sets a channel's AM depths for its volume (0-1), over seconds: as applied, unless
-    // together they are deeper than the volume, then scaled down to it. The modulators
-    // are added to the volume, so a deeper AM took the gain below zero, and at volume 0
-    // the AM alone still played: a pause or a script's end faded out to the AM.
-    function holdAmToVolume(ch, volume, seconds) {
-        const [depth, depth2] = amDepths[ch];
-        const total = depth + depth2;
-        const scale = total > volume ? Math.max(0, volume) / total : 1;
-        const [mod, mod2] = ch === 'left' ? [modL, modL2] : [modR, modR2];
-        rampGain(mod.output.gain, depth * scale, seconds);
-        rampGain(mod2.output.gain, depth2 * scale, seconds);
-    }
-
-    function numberOr(value, fallback) {
-        const n = parseFloat(value);
-        return isNaN(n) ? fallback : n;
-    }
-
-    function validateRange(field, min, max) {
-        const value = parseFloat(field.val());
-        if (value < min) {
-            field.val(min);
-        } else if (value > max) {
-            field.val(max);
-        }
-    }
-
-
-    function initSpinners() {
-        $('.spinner-volume').spinner(electronConfig.dataTypes['volume']);
-        $('.spinner-frequency').spinner(electronConfig.dataTypes['frequency']);
-        $('.spinner-change-rate').spinner(electronConfig.dataTypes['change-rate']);
-        // The volume ramp shares the AM and FM fields' spinner, up to 100, but is held to
-        // 10 on the driver's page and every rider's: its spinner stops there too
-        $('input[name=ramp-rate]').spinner('option', 'max', 10);
-        $('.spinner-on-off').spinner(electronConfig.dataTypes['on-off']);
-
-        $('input[name=tatt], input[name=ton]').change((e) => {
-            const $tgt = $(e.currentTarget);
-            const $col = $tgt.parents('.channel-column').first();
-            if (window.console) console.log('target %o col %o', $tgt, $col);
-            const ton_val = parseFloat($col.find('input[name=ton]').val());
-            const $tatt = $col.find('input[name=tatt]');
-            const tatt_val = parseFloat($tatt.val());
-            if (tatt_val > ton_val) {
-                $tatt.val(ton_val);
-            }
-        });
-
-        $('.ui-spinner-button').click(function () {
-            $(this).siblings('input').change();
-        });
-    }
-
-    function initSliders() {
-        $('.slider-wrapper').each(function () {
-            const targetFieldName = $(this).data('target-field');
-            const sliderType = $(this).data('slider-type');
-            const targetField = $(this).parent().parent().find(`input[name="${targetFieldName}"]`);
-            const sliderOptions = jQuery.extend(
-                electronConfig.dataTypes[sliderType],
-                {
-                    value: targetField.val(),
-                    slide(event, ui) {
-                        targetField.val(ui.value);
-                    },
-                },
-            );
-
-            const currentSlider = $(this).slider(sliderOptions);
-
-            targetField.change(() => {
-                currentSlider.slider('value', targetField.val());
-            });
-        });
-    }
-
-
-    function initStopButtons() {
-        $('#left-channel-column .stop-btn').click(() => {
-            stopChannel('left');
-            // send event to communication module can capture it
-            $(window).trigger('stopped-left');
-        });
-
-        $('#right-channel-column .stop-btn').click(() => {
-            stopChannel('right');
-            // send event to communication module can capture it
-            $(window).trigger('stopped-right');
-        });
-    }
-
-
-    function initPainTool(channelName) {
-        const dialog = $('#pain-dialog').dialog({
-            autoOpen: false,
-            width: 600,
-            modal: true,
-            buttons: {
-                'Start Shocks'() {
-                    executePain(currentPainToolChannel, {
-                        volume: 0.01 * parseFloat($('input[name="pain-volume"]').val()),
-                        frequency: parseFloat($('input[name="pain-frequency"]').val()),
-                        timeBetweenShocks: parseFloat($('input[name="pain-time-between"]').val()),
-                        shockDuration: parseFloat($('input[name="pain-duration"]').val()),
-                        numberOfShocks: parseInt($('input[name="pain-number"]').val()),
-                    });
-                    $(window).trigger(`pain-${currentPainToolChannel}`);
-                    dialog.dialog('close');
-                },
-                Cancel() {
-                    dialog.dialog('close');
-                },
-            },
-        });
-
-        $(`#${channelName}-channel-column .pain-btn`).click(() => {
-            dialog.dialog('open');
-            currentPainToolChannel = channelName;
-        });
-    }
-
-
-    // object to store the latest ramp information that was applied
-    const rampInfo = {
-        left: {
-            target: 50,
-            rate: 0,
-        },
-        right: {
-            target: 50,
-            rate: 0,
-        },
-    };
-
-    const freqRampInfo = {
-        left: {
-            rate: 0,
-        },
-        right: {
-            rate: 0,
-        },
-    };
 
     // monitor volume ramps every 100 ms
     setInterval(() => {
@@ -428,244 +104,571 @@ $(document).ready(() => {
             }
         });
     }, 100);
+}
 
-    // A channel's volume and frequency ramps, a 100 ms step on
-    function stepRamps(channelName) {
-        const osc = channelName === 'left' ? leftOsc : rightOsc;
-        const $channelCol = $(`#${channelName}-channel-column`);
+// A channel's volume and frequency ramps, a 100 ms step on
+function stepRamps(channelName) {
+    const osc = channelName === 'left' ? leftOsc : rightOsc;
+    const $channelCol = $(`#${channelName}-channel-column`);
 
-        const rampRate = rampInfo[channelName].rate;
-        const rampTarget = rampInfo[channelName].target;
-        let volume = parseFloat($channelCol.find('input[name="volume"]').val());
-        // A field emptied while the ramp runs waits for a number, rather than play NaN
-        if (rampRate > 0 && Number.isFinite(volume) && Number.isFinite(rampTarget)) {
-            if (rampTarget > volume) {
-                volume = volume + rampRate / 10; // 10 times every second
-                volume = Math.min(rampTarget, volume);
-            } else {
-                volume = volume - rampRate / 10; // 10 times every second
-                volume = Math.max(rampTarget, volume);
-            }
-
-            volume = volume.toFixed(3);
-            $channelCol.find('input[name="volume"]').val(volume);
-            $channelCol.find('input[name="volume"]').change();
-            noteRamped(channelName, 'volume', volume);
-            // Where the ramp has got to, for what a reconnecting driver resends
-            const ramped = { volume: parseFloat(volume) };
-
-            // At the target to the field's 0.001: a target such as 7.000000000000001,
-            // from a script's 0.07 times 100, was never reached exactly, and the ramp
-            // ran on for good, pulling back every volume the driver typed
-            if (Math.abs(Number(volume) - rampTarget) < 0.0005) {
-                // ramp finished executing
-                $channelCol.find('input[name="ramp-rate"]').val(0);
-                noteRamped(channelName, 'ramp-rate', 0);
-                rampInfo[channelName].rate = 0;
-                ramped.rampRate = 0;
-            }
-            $(window).trigger(`ramped-${channelName}`, [ramped]);
-
-            // Over the 100 ms to the next step. The on/off cycle shapes the envelope,
-            // so the volume reaches the channel in either phase.
-            rampVolume(osc, volume / 100, 0.1);
-            holdAmToVolume(channelName, volume / 100, 0.1);
+    const rampRate = rampInfo[channelName].rate;
+    const rampTarget = rampInfo[channelName].target;
+    let volume = parseFloat($channelCol.find('input[name="volume"]').val());
+    // A field emptied while the ramp runs waits for a number, rather than play NaN
+    if (rampRate > 0 && Number.isFinite(volume) && Number.isFinite(rampTarget)) {
+        if (rampTarget > volume) {
+            volume = volume + rampRate / 10; // 10 times every second
+            volume = Math.min(rampTarget, volume);
+        } else {
+            volume = volume - rampRate / 10; // 10 times every second
+            volume = Math.max(rampTarget, volume);
         }
 
-        // A pain sequence sets its own frequency
-        const freqRampRate = freqRampInfo[channelName].rate;
-        if (!isNaN(freqRampRate) && freqRampRate !== 0 && !painInProgress[channelName]) {
-            let freq = parseFloat($channelCol.find('input[name="frequency"]').val());
-            // Held to the range a channel takes, 10-3000 Hz, and the ramp ends there:
-            // with no lower bound a falling ramp went below 0 Hz
-            const unbounded = freq + freqRampRate;
-            freq = Math.min(electronConfig.dataTypes.frequency.max, Math.max(10, unbounded));
-            const ramped = { freq: parseFloat(freq.toFixed(1)) };
-            if (freq !== unbounded) {
-                $channelCol.find('input[name="freq-ramp-rate"]').val(0);
-                noteRamped(channelName, 'freq-ramp-rate', 0);
-                freqRampInfo[channelName].rate = 0;
-                ramped.freqRampRate = 0;
-            }
+        volume = volume.toFixed(3);
+        $channelCol.find('input[name="volume"]').val(volume);
+        $channelCol.find('input[name="volume"]').change();
+        noteRamped(channelName, 'volume', volume);
+        // Where the ramp has got to, for what a reconnecting driver resends
+        const ramped = { volume: parseFloat(volume) };
 
-            $channelCol.find('input[name="frequency"]').val(freq.toFixed(1));
-            noteRamped(channelName, 'frequency', freq.toFixed(1));
-            $channelCol.find('input[name="frequency"]').change();
-            $(window).trigger(`ramped-${channelName}`, [ramped]);
-
-            // Sets the base frequency only: an FM modulator stays connected to it
-            if (!isNaN(freq)) {
-                osc.freq(freq);
-            }
+        // At the target to the field's 0.001: a target such as 7.000000000000001,
+        // from a script's 0.07 times 100, was never reached exactly, and the ramp
+        // ran on for good, pulling back every volume the driver typed
+        if (Math.abs(Number(volume) - rampTarget) < 0.0005) {
+            // ramp finished executing
+            $channelCol.find('input[name="ramp-rate"]').val(0);
+            noteRamped(channelName, 'ramp-rate', 0);
+            rampInfo[channelName].rate = 0;
+            ramped.rampRate = 0;
         }
+        $(window).trigger(`ramped-${channelName}`, [ramped]);
+
+        // Over the 100 ms to the next step. The on/off cycle shapes the envelope,
+        // so the volume reaches the channel in either phase.
+        rampVolume(osc, volume / 100, 0.1);
+        holdAmToVolume(channelName, volume / 100, 0.1);
     }
 
-
-    // couple of global functions that get executed
-    // when clicking buttons or pressing return or escape
-    // fromSilence: the channel restarts its envelope from silence, as a start does, its
-    // volume set at once; as a pain sequence ends, so its last shock does not fade out
-    window.applyChanges = function (channelName, fromSilence = false) {
-        repairFields(channelName);
-        lastApplied[channelName] = formValues(channelName);
-        // During a pain sequence the oscillator is the sequence's: restarting the on/off
-        // cycle and the channel's frequency fought its shocks. The channel's settings are
-        // applied once it ends.
-        if (painInProgress[channelName]) {
-            appliedDuringPain[channelName] = true;
-            return;
+    // A pain sequence sets its own frequency
+    const freqRampRate = freqRampInfo[channelName].rate;
+    if (!isNaN(freqRampRate) && freqRampRate !== 0 && !painInProgress[channelName]) {
+        let freq = parseFloat($channelCol.find('input[name="frequency"]').val());
+        // Held to the range a channel takes, 10-3000 Hz, and the ramp ends there:
+        // with no lower bound a falling ramp went below 0 Hz
+        const unbounded = freq + freqRampRate;
+        freq = Math.min(electronConfig.dataTypes.frequency.max, Math.max(10, unbounded));
+        const ramped = { freq: parseFloat(freq.toFixed(1)) };
+        if (freq !== unbounded) {
+            $channelCol.find('input[name="freq-ramp-rate"]').val(0);
+            noteRamped(channelName, 'freq-ramp-rate', 0);
+            freqRampInfo[channelName].rate = 0;
+            ramped.freqRampRate = 0;
         }
-        if (channelName === 'left') {
-            applyChanges('left', leftOsc, modL, fModL, modL2, fromSilence);
-        } else if (channelName === 'right') {
-            applyChanges('right', rightOsc, modR, fModR, modR2, fromSilence);
+
+        $channelCol.find('input[name="frequency"]').val(freq.toFixed(1));
+        noteRamped(channelName, 'frequency', freq.toFixed(1));
+        $channelCol.find('input[name="frequency"]').change();
+        $(window).trigger(`ramped-${channelName}`, [ramped]);
+
+        // Sets the base frequency only: an FM modulator stays connected to it
+        if (!isNaN(freq)) {
+            osc.freq(freq);
         }
-    };
+    }
+}
 
+function channelFields(channelName) {
+    return $(`#${channelName}-channel-column`).find('input[name], select[name]');
+}
 
-    // Cancels a pain sequence still running on this channel: its remaining shocks, and
-    // the restore at its end that would start the channel again
-    function cancelPain(channelName) {
-        if (painTimeouts[channelName].length === 0) return;
+function formValues(channelName) {
+    const values = {};
+    channelFields(channelName).each(function () {
+        values[this.name] = $(this).val();
+    });
+    return values;
+}
 
-        painTimeouts[channelName].forEach(clearTimeout);
-        painTimeouts[channelName] = [];
-        painInProgress[channelName] = false;
-        appliedDuringPain[channelName] = false;
+function setFormValues(channelName, values) {
+    channelFields(channelName).each(function () {
+        if (values[this.name] !== undefined) $(this).val(values[this.name]);
+    });
+}
+
+function noteRamped(channelName, name, value) {
+    if (lastApplied[channelName]) lastApplied[channelName][name] = value;
+}
+
+// A field left empty, or holding what is not a number, takes its last applied value,
+// or its first. As NaN it reached Web Audio, which throws: Apply stopped part way,
+// nothing was sent, and with Enter the other channel was not applied either; riders
+// read the empty field as 0, a ramp target as silence.
+function repairFields(channelName) {
+    const applied = lastApplied[channelName];
+    $(`#${channelName}-channel-column`).find('input[name]').each(function () {
+        if (Number.isFinite(parseFloat(this.value))) return;
+        const before = applied ? applied[this.name] : undefined;
+        this.value = Number.isFinite(parseFloat(before)) ? before : this.defaultValue;
+    });
+}
+
+// Applies the channel as last applied, leaving edits not applied yet in the form
+function reapplyLastApplied(channelName) {
+    const applied = lastApplied[channelName];
+    if (!applied) {
+        applyChanges(channelName, true);
+        return;
+    }
+    const edited = formValues(channelName);
+    setFormValues(channelName, applied);
+    applyChanges(channelName, true);
+    setFormValues(channelName, edited);
+}
+
+function addListenerToApply(channelName, osc, ampModulator, freqModulator, ampModulator2) {
+    const $channelCol = $(`#${channelName}-channel-column`);
+
+    $channelCol.find('.apply-btn').click(() => {
+        // applyChanges, which holds the change back during a pain sequence
+        applyChanges(channelName);
+        // send event to communication module can capture it
+        $(window).trigger(`applied-${channelName}`);
+    });
+}
+
+function enterApplies(target) {
+    const $target = $(target);
+    if ($target.closest('.ui-dialog').length > 0) return false;
+    if ($target.is('button, a, select, textarea, [role=button], [role=combobox]')) return false;
+    return !$target.is('input') || $target.closest('.channel-column').length > 0;
+}
+
+function applyToChannel(channelName, osc, ampModulator, freqModulator, ampModulator2, fromSilence = false) {
+    const $channelCol = $(`#${channelName}-channel-column`);
+
+    // NOTE: If you change any of these ranges, also change them in channel-updates.js
+    validateRange($channelCol.find('input[name="frequency"]'), 10, 3000);
+    validateRange($channelCol.find('input[name="volume"]'), 0, 100);
+    validateRange($channelCol.find('input[name="am-depth"]'), 0, 100);
+    validateRange($channelCol.find('input[name="am-frequency"]'), 0, 100);
+    validateRange($channelCol.find('input[name="am2-depth"]'), 0, 100);
+    validateRange($channelCol.find('input[name="am2-frequency"]'), 0, 100);
+    validateRange($channelCol.find('input[name="fm-depth"]'), 0, 1000);
+    validateRange($channelCol.find('input[name="fm-frequency"]'), 0, 100);
+    validateRange($channelCol.find('input[name="ramp-rate"]'), 0, 10);
+    validateRange($channelCol.find('input[name="ramp-target"]'), 0, 100);
+    // Riders, and the server catching them up, hold it to -10..10: the driver's -40..40
+    // played a faster ramp than every rider's
+    validateRange($channelCol.find('input[name="freq-ramp-rate"]'), -10, 10);
+    validateRange($channelCol.find('input[name="toff"]'), 0, 60);
+    validateRange($channelCol.find('input[name="ton"]'), 0, 60);
+    // The ton/tatt/toff inputs only exist when promode is enabled on the server.
+    // Without them fall back to the neutral continuous-signal values.
+    tOn[channelName] = numberOr(proModeField('ton', $channelCol.find('input[name=ton]').val()), 0.1);
+    validateRange($channelCol.find('input[name="tatt"]'), 0, tOn[channelName]);
+
+    tAtt[channelName] = numberOr(proModeField('tatt', $channelCol.find('input[name=tatt]').val()), 0.1);
+    tOff[channelName] = numberOr(proModeField('toff', $channelCol.find('input[name=toff]').val()), 0);
+
+    const frequency = parseFloat($channelCol.find('input[name="frequency"]').val());
+    const volume = 0.01 * parseFloat($channelCol.find('input[name="volume"]').val());
+
+    let amDepth = 0.01 * parseFloat($channelCol.find('input[name="am-depth"]').val());
+    const amFrequency = parseFloat($channelCol.find('input[name="am-frequency"]').val());
+    const amType = $channelCol.find('select[name="am-type"]').val();
+    let amDepth2 = 0.01 * parseFloat($channelCol.find('input[name="am2-depth"]').val());
+    const amFrequency2 = parseFloat($channelCol.find('input[name="am2-frequency"]').val());
+    const amType2 = proModeField('am2-type', $channelCol.find('select[name="am2-type"]').val());
+
+    const fmDepth = parseFloat($channelCol.find('input[name="fm-depth"]').val());
+    const fmFrequency = parseFloat($channelCol.find('input[name="fm-frequency"]').val());
+    const fmType = $channelCol.find('select[name="fm-type"]').val();
+
+    rampInfo[channelName].rate = parseFloat($channelCol.find('input[name="ramp-rate"]').val());
+    rampInfo[channelName].target = parseFloat($channelCol.find('input[name="ramp-target"]').val());
+
+    freqRampInfo[channelName].rate = parseFloat($channelCol.find('input[name="freq-ramp-rate"]').val());
+
+    const amActive = amFrequency > 0 && amDepth > 0 && amType !== 'none';
+    const amActive2 = amFrequency2 > 0 && amDepth2 > 0 && amType2 !== 'none';
+
+    if (amActive && amActive2) {
+        amDepth /= 2;
+        amDepth2 /= 2;
     }
 
-    // The pain tool's ranges are its dialog's, and the server's: volume as a fraction,
-    // 0-100 shocks, durations in seconds.
-    const PAIN_LIMITS = {
-        volume: [0, 1],
-        frequency: [10, 3000],
-        numberOfShocks: [0, 100],
-        shockDuration: [0, 100],
-        timeBetweenShocks: [0, 100],
-    };
+    // A channel starting from stopped is silent until its envelope's attack, which
+    // fades it in: its volume and AM are set at once. A playing one ramps to them.
+    const starting = !osc.started || fromSilence;
+    const volumeSecs = starting ? 0 : START_FADE_SECS;
+    rampVolume(osc, volume, volumeSecs);
+    amDepths[channelName] = [amActive ? amDepth : 0, amActive2 ? amDepth2 : 0];
+    holdAmToVolume(channelName, volume, volumeSecs);
 
-    // A pain sequence's parameters in range, or null when one is missing or not a
-    // number. They come from the dialog, whose spinners take any number typed, from a
-    // script file, or from the driver through the server.
-    function painParametersOf(parameters) {
-        const out = {};
-        for (const [key, [min, max]] of Object.entries(PAIN_LIMITS)) {
-            const value = parameters ? parseFloat(parameters[key]) : NaN;
-            if (!Number.isFinite(value)) return null;
-            out[key] = Math.min(max, Math.max(min, value));
-        }
-        out.numberOfShocks = Math.round(out.numberOfShocks);
-        return out;
+    // handle A.M.
+    if (amActive) {
+        // A.M. is on
+        ampModulator.freq(amFrequency);
+        ampModulator.setType(amType);
+        // ampModulator.phase(0); // This does not appear to reset the phase, possibly a bug in p5.Oscillator.
+        // Restart the oscillator. Will stop the oscillator first if already started.
+        // This restart allows the driver to reset the phase by clicking Apply, even if no changes were made.
+        // If Apply button is eventually removed, it would still be nice to have phase reset button(s) for amplitude and frequency modulators.
+        ampModulator.start();
+        osc.amp(ampModulator);
     }
 
-    window.stopChannel = function (channelName) {
-        cancelPain(channelName);
-        if (channelName === 'left') {
-            fadeOutAndStop(leftOsc);
-            clearTimeout(onOffTimeouts['left']);
-            rampInfo.left.rate = 0;
-            freqRampInfo.left.rate = 0;
-        } else if (channelName === 'right') {
-            fadeOutAndStop(rightOsc);
-            clearTimeout(onOffTimeouts['right']);
-            rampInfo.right.rate = 0;
-            freqRampInfo.right.rate = 0;
+    // second A.M.
+    if (amActive2) {
+        // A.M. is on
+        ampModulator2.freq(amFrequency2);
+        ampModulator2.setType(amType2);
+        // ampModulator.phase(0); // This does not appear to reset the phase, possibly a bug in p5.Oscillator.
+        // Restart the oscillator. Will stop the oscillator first if already started.
+        // This restart allows the driver to reset the phase by clicking Apply, even if no changes were made.
+        // If Apply button is eventually removed, it would still be nice to have phase reset button(s) for amplitude and frequency modulators.
+        ampModulator2.start();
+        osc.amp(ampModulator2);
+    }
+
+    // handle F.M.
+    if (fmFrequency > 0 && fmDepth > 0 && fmType !== 'none') {
+        // F.M. is on
+        freqModulator.freq(fmFrequency);
+        freqModulator.amp(fmDepth);
+        freqModulator.setType(fmType);
+        freqModulator.start(); // See comments regarding ampModulator.start() above.
+        osc.freq(frequency);
+        osc.freq(freqModulator);
+    } else {
+        // F.M. is off
+        osc.freq(frequency);
+        freqModulator.amp(0);
+    }
+
+    osc.start();
+    onOffCycle_On(channelName, starting);
+}
+
+// The on/off cycle shapes the channel's envelope, which scales all it plays, AM
+// included; the volume and its ramps are left alone.
+function onOffCycle_On(ch, fromSilence = false) {
+    onOffPhase[ch] = 'on';
+    const osc = ch === 'left' ? leftOsc : rightOsc;
+    // Attack: rise from where the envelope is (silent after an off phase), or from
+    // silence on a start, to full over tAtt, then hold it for the rest of tOn.
+    // Without an on time the channel just fades in.
+    const attackSecs = tOn[ch] > 0 ? tAtt[ch] : START_FADE_SECS;
+    rampGain(osc.envelope.gain, 1, attackSecs, fromSilence ? 0 : osc.envelope.gain.value);
+    clearTimeout(onOffTimeouts[ch]);
+    onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(() => {
+        onOffCycle_Off(ch);
+    }, tOn[ch] * 1000);
+}
+
+function onOffCycle_Off(ch) {
+    onOffPhase[ch] = 'off';
+    const osc = ch === 'left' ? leftOsc : rightOsc;
+    // Off: fall silent over 5 ms and stay silent for tOff
+    rampGain(osc.envelope.gain, 0, OFF_FADE_SECS);
+    clearTimeout(onOffTimeouts[ch]);
+    onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(() => {
+        onOffCycle_On(ch);
+    }, tOff[ch] * 1000);
+}
+
+// The cycle runs with both an on and an off time. Without an off time it would only
+// repeat the attack; without an on time it had no on phase, and with an off time the
+// channel fell silent for good.
+function noOnOffCycle(ch) {
+    return !(tOn[ch] > 0 && tOff[ch] > 0);
+}
+
+// Sets a channel's AM depths for its volume (0-1), over seconds: as applied, unless
+// together they are deeper than the volume, then scaled down to it. The modulators
+// are added to the volume, so a deeper AM took the gain below zero, and at volume 0
+// the AM alone still played: a pause or a script's end faded out to the AM.
+function holdAmToVolume(ch, volume, seconds) {
+    const [depth, depth2] = amDepths[ch];
+    const total = depth + depth2;
+    const scale = total > volume ? Math.max(0, volume) / total : 1;
+    const [mod, mod2] = ch === 'left' ? [modL, modL2] : [modR, modR2];
+    rampGain(mod.output.gain, depth * scale, seconds);
+    rampGain(mod2.output.gain, depth2 * scale, seconds);
+}
+
+function numberOr(value, fallback) {
+    const n = parseFloat(value);
+    return isNaN(n) ? fallback : n;
+}
+
+function validateRange(field, min, max) {
+    const value = parseFloat(field.val());
+    if (value < min) {
+        field.val(min);
+    } else if (value > max) {
+        field.val(max);
+    }
+}
+
+function initSpinners() {
+    $('.spinner-volume').spinner(electronConfig.dataTypes['volume']);
+    $('.spinner-frequency').spinner(electronConfig.dataTypes['frequency']);
+    $('.spinner-change-rate').spinner(electronConfig.dataTypes['change-rate']);
+    // The volume ramp shares the AM and FM fields' spinner, up to 100, but is held to
+    // 10 on the driver's page and every rider's: its spinner stops there too
+    $('input[name=ramp-rate]').spinner('option', 'max', 10);
+    $('.spinner-on-off').spinner(electronConfig.dataTypes['on-off']);
+
+    $('input[name=tatt], input[name=ton]').change((e) => {
+        const $tgt = $(e.currentTarget);
+        const $col = $tgt.parents('.channel-column').first();
+        if (window.console) console.log('target %o col %o', $tgt, $col);
+        const ton_val = parseFloat($col.find('input[name=ton]').val());
+        const $tatt = $col.find('input[name=tatt]');
+        const tatt_val = parseFloat($tatt.val());
+        if (tatt_val > ton_val) {
+            $tatt.val(ton_val);
         }
-    };
+    });
+
+    $('.ui-spinner-button').click(function () {
+        $(this).siblings('input').change();
+    });
+}
+
+function initSliders() {
+    $('.slider-wrapper').each(function () {
+        const targetFieldName = $(this).data('target-field');
+        const sliderType = $(this).data('slider-type');
+        const targetField = $(this).parent().parent().find(`input[name="${targetFieldName}"]`);
+        const sliderOptions = jQuery.extend(
+            electronConfig.dataTypes[sliderType],
+            {
+                value: targetField.val(),
+                slide(event, ui) {
+                    targetField.val(ui.value);
+                },
+            },
+        );
+
+        const currentSlider = $(this).slider(sliderOptions);
+
+        targetField.change(() => {
+            currentSlider.slider('value', targetField.val());
+        });
+    });
+}
+
+function initStopButtons() {
+    $('#left-channel-column .stop-btn').click(() => {
+        stopChannel('left');
+        // send event to communication module can capture it
+        $(window).trigger('stopped-left');
+    });
+
+    $('#right-channel-column .stop-btn').click(() => {
+        stopChannel('right');
+        // send event to communication module can capture it
+        $(window).trigger('stopped-right');
+    });
+}
+
+function initPainTool(channelName) {
+    const dialog = $('#pain-dialog').dialog({
+        autoOpen: false,
+        width: 600,
+        modal: true,
+        buttons: {
+            'Start Shocks'() {
+                executePain(currentPainToolChannel, {
+                    volume: 0.01 * parseFloat($('input[name="pain-volume"]').val()),
+                    frequency: parseFloat($('input[name="pain-frequency"]').val()),
+                    timeBetweenShocks: parseFloat($('input[name="pain-time-between"]').val()),
+                    shockDuration: parseFloat($('input[name="pain-duration"]').val()),
+                    numberOfShocks: parseInt($('input[name="pain-number"]').val()),
+                });
+                $(window).trigger(`pain-${currentPainToolChannel}`);
+                dialog.dialog('close');
+            },
+            Cancel() {
+                dialog.dialog('close');
+            },
+        },
+    });
+
+    $(`#${channelName}-channel-column .pain-btn`).click(() => {
+        dialog.dialog('open');
+        currentPainToolChannel = channelName;
+    });
+}
 
 
-    // Whether a pain sequence is running on the channel
-    window.painRunning = function (channelName) {
-        return painInProgress[channelName] === true;
-    };
+/**
+ * Applies a channel's controls to its audio: the Apply button, Enter, and every
+ * channel update and script step. fromSilence: the channel restarts its envelope from
+ * silence, as a start does, its volume set at once; as a pain sequence ends, so its
+ * last shock does not fade out.
+ */
+export function applyChanges(channelName, fromSilence = false) {
+    repairFields(channelName);
+    lastApplied[channelName] = formValues(channelName);
+    // During a pain sequence the oscillator is the sequence's: restarting the on/off
+    // cycle and the channel's frequency fought its shocks. The channel's settings are
+    // applied once it ends.
+    if (painInProgress[channelName]) {
+        appliedDuringPain[channelName] = true;
+        return;
+    }
+    if (channelName === 'left') {
+        applyToChannel('left', leftOsc, modL, fModL, modL2, fromSilence);
+    } else if (channelName === 'right') {
+        applyToChannel('right', rightOsc, modR, fModR, modR2, fromSilence);
+    }
+}
 
-    // quick and dirty function that handles the generation of the shocks for
-    // the pain tool
-    window.executePain = function (channelName, requested) {
-        if (painInProgress[channelName] !== false) {
-            return;
-        }
+// Cancels a pain sequence still running on this channel: its remaining shocks, and
+// the restore at its end that would start the channel again
+function cancelPain(channelName) {
+    if (painTimeouts[channelName].length === 0) return;
 
-        const parameters = painParametersOf(requested);
-        if (!parameters) {
-            return;
-        }
+    painTimeouts[channelName].forEach(clearTimeout);
+    painTimeouts[channelName] = [];
+    painInProgress[channelName] = false;
+    appliedDuringPain[channelName] = false;
+}
 
-        // No shocks, nothing to do. The restore below only runs after the last shock, so
-        // starting a sequence without one would leave the channel silent and pain blocked.
-        if (!(parameters.numberOfShocks >= 1)) {
-            return;
-        }
+// The pain tool's ranges are its dialog's, and the server's: volume as a fraction,
+// 0-100 shocks, durations in seconds.
+const PAIN_LIMITS = {
+    volume: [0, 1],
+    frequency: [10, 3000],
+    numberOfShocks: [0, 100],
+    shockDuration: [0, 100],
+    timeBetweenShocks: [0, 100],
+};
 
-        let osc;
-        if (channelName === 'left') {
-            osc = leftOsc;
-            rampInfo.left.rate = 0;
-        } else if (channelName === 'right') {
-            osc = rightOsc;
-            rampInfo.right.rate = 0;
-        }
+// A pain sequence's parameters in range, or null when one is missing or not a
+// number. They come from the dialog, whose spinners take any number typed, from a
+// script file, or from the driver through the server.
+function painParametersOf(parameters) {
+    const out = {};
+    for (const [key, [min, max]] of Object.entries(PAIN_LIMITS)) {
+        const value = parameters ? parseFloat(parameters[key]) : NaN;
+        if (!Number.isFinite(value)) return null;
+        out[key] = Math.min(max, Math.max(min, value));
+    }
+    out.numberOfShocks = Math.round(out.numberOfShocks);
+    return out;
+}
 
-        // Clear tOn/tOff timeout to prevent interference during pain
-        clearTimeout(onOffTimeouts[channelName]);
-        onOffTimeouts[channelName] = null;
+/** Stops a channel: STOP, Escape, a channel update, and a rider stopping */
+/** Whether a pain sequence is running on the channel */
+export function painRunning(channelName) {
+    return painInProgress[channelName] === true;
+}
 
-        const wasRunning = osc.started;
+export function stopChannel(channelName) {
+    cancelPain(channelName);
+    if (channelName === 'left') {
+        fadeOutAndStop(leftOsc);
+        clearTimeout(onOffTimeouts['left']);
+        rampInfo.left.rate = 0;
+        freqRampInfo.left.rate = 0;
+    } else if (channelName === 'right') {
+        fadeOutAndStop(rightOsc);
+        clearTimeout(onOffTimeouts['right']);
+        rampInfo.right.rate = 0;
+        freqRampInfo.right.rate = 0;
+    }
+}
 
-        // The shocks alone: silent between them, and at full strength in them. Each gain
-        // is set now, dropping what was scheduled on it: p5's amp(v, 0) left an attack
-        // or fade still to come in place, which filled the gaps between shocks. The
-        // envelope is held open, so an off phase does not swallow them, and the AM,
-        // added to the volume, is taken out.
-        setGainNow(osc.output.gain, 0);
-        setGainNow(osc.envelope.gain, 1);
-        const [mod, mod2] = channelName === 'left' ? [modL, modL2] : [modR, modR2];
-        setGainNow(mod.output.gain, 0);
-        setGainNow(mod2.output.gain, 0);
-        // The FM, too, swept the shocks' frequency, below 0 Hz with a depth over it
-        const fMod = channelName === 'left' ? fModL : fModR;
-        setGainNow(fMod.output.gain, 0);
-        osc.freq(parameters.frequency);
-        osc.start();
-        painInProgress[channelName] = true;
-        appliedDuringPain[channelName] = false;
+// quick and dirty function that handles the generation of the shocks for
+// the pain tool
+export function executePain(channelName, requested) {
+    if (painInProgress[channelName] !== false) {
+        return;
+    }
 
-        let timer = 0;
+    const parameters = painParametersOf(requested);
+    if (!parameters) {
+        return;
+    }
 
-        // for each shock we set a timeout increasing the volume to the specified value
-        // and then another one setting it to 0, in order to create the sharp shock
-        // effect
-        for (let i = 0; i < parameters.numberOfShocks; i++) {
-            timer += parameters.timeBetweenShocks * 1000;
+    // No shocks, nothing to do. The restore below only runs after the last shock, so
+    // starting a sequence without one would leave the channel silent and pain blocked.
+    if (!(parameters.numberOfShocks >= 1)) {
+        return;
+    }
+
+    let osc;
+    if (channelName === 'left') {
+        osc = leftOsc;
+        rampInfo.left.rate = 0;
+    } else if (channelName === 'right') {
+        osc = rightOsc;
+        rampInfo.right.rate = 0;
+    }
+
+    // Clear tOn/tOff timeout to prevent interference during pain
+    clearTimeout(onOffTimeouts[channelName]);
+    onOffTimeouts[channelName] = null;
+
+    const wasRunning = osc.started;
+
+    // The shocks alone: silent between them, and at full strength in them. Each gain
+    // is set now, dropping what was scheduled on it: p5's amp(v, 0) left an attack
+    // or fade still to come in place, which filled the gaps between shocks. The
+    // envelope is held open, so an off phase does not swallow them, and the AM,
+    // added to the volume, is taken out.
+    setGainNow(osc.output.gain, 0);
+    setGainNow(osc.envelope.gain, 1);
+    const [mod, mod2] = channelName === 'left' ? [modL, modL2] : [modR, modR2];
+    setGainNow(mod.output.gain, 0);
+    setGainNow(mod2.output.gain, 0);
+    // The FM, too, swept the shocks' frequency, below 0 Hz with a depth over it
+    const fMod = channelName === 'left' ? fModL : fModR;
+    setGainNow(fMod.output.gain, 0);
+    osc.freq(parameters.frequency);
+    osc.start();
+    painInProgress[channelName] = true;
+    appliedDuringPain[channelName] = false;
+
+    let timer = 0;
+
+    // for each shock we set a timeout increasing the volume to the specified value
+    // and then another one setting it to 0, in order to create the sharp shock
+    // effect
+    for (let i = 0; i < parameters.numberOfShocks; i++) {
+        timer += parameters.timeBetweenShocks * 1000;
+        painTimeouts[channelName].push(setTimeout(() => {
+            setGainNow(osc.output.gain, parameters.volume);
+        }, timer));
+        timer += parameters.shockDuration * 1000;
+        if (i === parameters.numberOfShocks - 1) {
+            // last shock, let's restore the previous parameters. A channel the
+            // driver started during the sequence plays on too: stopped here, it
+            // stopped on every rider while the session had it playing.
             painTimeouts[channelName].push(setTimeout(() => {
-                setGainNow(osc.output.gain, parameters.volume);
+                painTimeouts[channelName] = [];
+                painInProgress[channelName] = false;
+                const applied = appliedDuringPain[channelName];
+                appliedDuringPain[channelName] = false;
+                if (wasRunning || applied) {
+                    // Cut at the shock's end and faded in as from a start: ramped
+                    // from where it was, the last shock faded out over half a second.
+                    // The Apply sets the on/off cycle from the channel's settings: as
+                    // last applied, which riders have, not edits the driver has yet
+                    // to apply, which played on the driver's page alone.
+                    reapplyLastApplied(channelName);
+                } else {
+                    fadeOutAndStop(osc);
+                }
             }, timer));
-            timer += parameters.shockDuration * 1000;
-            if (i === parameters.numberOfShocks - 1) {
-                // last shock, let's restore the previous parameters. A channel the
-                // driver started during the sequence plays on too: stopped here, it
-                // stopped on every rider while the session had it playing.
-                painTimeouts[channelName].push(setTimeout(() => {
-                    painTimeouts[channelName] = [];
-                    painInProgress[channelName] = false;
-                    const applied = appliedDuringPain[channelName];
-                    appliedDuringPain[channelName] = false;
-                    if (wasRunning || applied) {
-                        // Cut at the shock's end and faded in as from a start: ramped
-                        // from where it was, the last shock faded out over half a second.
-                        // The Apply sets the on/off cycle from the channel's settings: as
-                        // last applied, which riders have, not edits the driver has yet
-                        // to apply, which played on the driver's page alone.
-                        reapplyLastApplied(channelName);
-                    } else {
-                        fadeOutAndStop(osc);
-                    }
-                }, timer));
-            } else {
-                painTimeouts[channelName].push(setTimeout(() => {
-                    setGainNow(osc.output.gain, 0);
-                }, timer));
-            }
+        } else {
+            painTimeouts[channelName].push(setTimeout(() => {
+                setGainNow(osc.output.gain, 0);
+            }, timer));
         }
-    };
-});
+    }
+}

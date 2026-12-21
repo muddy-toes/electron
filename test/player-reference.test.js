@@ -131,7 +131,7 @@ async function driverSession() {
         set('right', { volume: 20, frequency: 1200, 'ramp-target': 40, 'ramp-rate': 10 });
         $('#right-channel-column .apply-btn').click();
     });
-    await step('pain on the right', 2000, () => win.executePain('right', {
+    await step('pain on the right', 2000, () => page.module('/js/player/channels.js').executePain('right', {
         volume: 0.4,
         frequency: 900,
         numberOfShocks: 2,

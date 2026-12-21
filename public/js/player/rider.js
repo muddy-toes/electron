@@ -5,6 +5,8 @@
  * ends or the server is out of reach for long.
  */
 
+import { executePain, stopChannel } from './channels.js';
+
 // How long a rider plays on without the server, through a network blip, before both
 // channels are stopped: the driver can no longer change or stop them.
 const LINK_LOST_STOP_MS = 10000;

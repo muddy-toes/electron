@@ -4,6 +4,7 @@
  * plays one the same way, for themselves.
  */
 
+import { executePain, painRunning } from './channels.js';
 import { transientMessage } from './session.js';
 import { convertSS4ToElectron } from './ss4.js';
 
@@ -196,7 +197,7 @@ export class ScriptPlayer {
                     // with it, here and for riders, by its STOP: it shocked on through a
                     // Pause or a Cancel, and its channel came back at its old volume
                     // after. Play fades a stopped channel in from silence.
-                    if (stop_pain && window.painRunning && window.painRunning(ch)) {
+                    if (stop_pain && painRunning(ch)) {
                         $channelCol.find('.stop-btn').click();
                         return;
                     }

@@ -98,10 +98,6 @@ const sharedGlobals = Object.fromEntries([
     'drawVuGauges',
     'drawVuMeter',
     'drawWaveform',
-    // player/channels.js
-    'applyChanges',
-    'executePain',
-    'stopChannel',
     // pro-mode.js
     'loadPromode',
     'proModeField',
@@ -158,6 +154,7 @@ const moduleScripts = [
     'public/js/emoji-response.js',
     'public/js/devices/twob/**/*.js',
     'public/js/player/main.js',
+    'public/js/player/channels.js',
     'public/js/player/session.js',
     'public/js/player/ss4.js',
     'public/js/player/bottle.js',

@@ -218,9 +218,9 @@ function takeModuleScripts(html) {
     return { html: rest.replace('</body>', `<script src="${RUN_MODULES}"></script>\n</body>`), entries };
 }
 
-// The modules from each entry on, read from public/ and linked in context
-async function linkModules(context, entries) {
-    const modules = new Map();
+// The modules from each entry on, read from public/ and linked in context, into `modules`,
+// by URL
+async function linkModules(context, entries, modules) {
     const load = (url) => {
         if (!modules.has(url)) {
             const file = path.join(PUBLIC, decodeURIComponent(new URL(url).pathname));
@@ -257,12 +257,13 @@ async function loadPlayer({ mode = 'play', sessId = 'reference1', features = {},
     virtualConsole.on('jsdomError', (e) => errors.push(e.stack || String(e)));
     virtualConsole.on('error', (...args) => errors.push(args.map(String).join(' ')));
 
+    const modules = new Map();
     const { html, entries } = takeModuleScripts(renderPlayer({ ...DEFAULT_FEATURES, ...features }));
     // The module scripts' place: linked first, then run as the page reaches it. A module
     // body runs as evaluate() is called, so they run in order and before the next script.
     const runModules = requestInterceptor(async (request) => {
         if (new URL(request.url).pathname !== RUN_MODULES) return undefined;
-        const roots = await linkModules(dom.getInternalVMContext(), entries);
+        const roots = await linkModules(dom.getInternalVMContext(), entries, modules);
         dom.window.__runModules = () => {
             for (const module of roots) {
                 module.evaluate().catch((e) => errors.push(e.stack || String(e)));
@@ -365,6 +366,8 @@ async function loadPlayer({ mode = 'play', sessId = 'reference1', features = {},
         lines,
         errors,
         audio: () => win.eval('getAudioContext()'),
+        // A page module's exports, by its path: module('/js/player/channels.js')
+        module: (pathname) => modules.get(`${ORIGIN}${pathname}`)?.namespace,
         close: () => win.close(),
     };
 }

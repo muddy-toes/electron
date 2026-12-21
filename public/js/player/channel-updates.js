@@ -4,6 +4,8 @@
  * channel's controls, in the ranges the controls take, and start or stop the channel.
  */
 
+import { applyChanges, stopChannel } from './channels.js';
+
 // helper function to keep values in the correct ranges
 function clamp(a, b, c) {
     return Math.max(b, Math.min(c, a));
