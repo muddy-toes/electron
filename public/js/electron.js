@@ -259,7 +259,6 @@ $(document).ready(function () {
             const $tgt = $(e.currentTarget);
             const $col = $tgt.parents('.channel-column').first();
             if (window.console) console.log("target %o col %o", $tgt, $col);
-            const ch = $col.attr('id').match(/left/) ? 'left' : 'right';
             const ton_val = parseFloat($col.find('input[name=ton]').val());
             const $tatt = $col.find('input[name=tatt]');
             let tatt_val = parseFloat($tatt.val());
