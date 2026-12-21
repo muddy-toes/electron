@@ -204,6 +204,9 @@ document.addEventListener('keydown', function(e) {
     const key = DEVICE_PANEL_KEYS[e.key.toLowerCase()];
     if (!key) return;
 
+    // A shortcut, such as Cmd+M to minimize, is the browser's or the system's
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
     // Skip if focus is in an input/textarea/select
     const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
