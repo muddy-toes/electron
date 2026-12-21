@@ -70,11 +70,6 @@ div.color-header {
     background: #558b2f;
 }
 
-#left-channel-column,
-#right-channel-column {
-    background: #000;
-}
-
 #left-channel-column .content,
 #right-channel-column .content {
     background: #404040;
