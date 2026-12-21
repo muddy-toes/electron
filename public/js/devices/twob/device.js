@@ -157,7 +157,7 @@ class TwoBDevice extends DeviceOutput {
             transport = await opening();
         } catch (e) {
             if (e.name === 'NotFoundError') {
-                throw new Error('No device selected');
+                throw new Error('No device selected', { cause: e });
             }
             // The port would not open: another tab or program may hold it.
             this.ending = endingOf(e, this.ending?.cable ?? null);

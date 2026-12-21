@@ -423,7 +423,9 @@ $(() => {
                         channel_pos[ch],
                         script[ch][channel_pos[ch]]['stamp'],
                     );
-                } catch (e) {}
+                } catch (e) {
+                    // past the script's last step there is no next stamp to show
+                }
             }
         });
         scriptTimer = msecs;
@@ -762,7 +764,7 @@ $(() => {
                                 scriptVersion = parseInt(script['meta']['version']) || 1;
                             }
                             if (script['meta']['driverName']) {
-                                fileDriver = script['meta']['driverName'].replace(/[^A-Za-z0-9' !@.\^\&\-]/g, '');
+                                fileDriver = script['meta']['driverName'].replace(/[^A-Za-z0-9' !@.^&-]/g, '');
                                 transient_message(`Loaded file is by driver "${fileDriver}"`);
                             }
                             if (script['meta']['driverComments']) {
@@ -1152,7 +1154,7 @@ $(() => {
                 }
             }
 
-            const name = (msg['driverName'] || 'Anonymous').replace(/[^A-Za-z0-9' !@.\^\&\-]/g, '');
+            const name = (msg['driverName'] || 'Anonymous').replace(/[^A-Za-z0-9' !@.^&-]/g, '');
             $('#driver-nametag .nametag').text(name);
 
             if (msg['camUrl']) {
@@ -1276,7 +1278,7 @@ $(() => {
             });
 
             $('.set-settings').on('click', () => {
-                const name = $('#driver-name').val().replace(/[^A-Za-z0-9' !@.\^\&\-]/g, '');
+                const name = $('#driver-name').val().replace(/[^A-Za-z0-9' !@.^&-]/g, '');
                 const comments = $('#driver-comments').val().slice(0, 100);
                 const url = $('#driver-cam-url').val();
                 if (camUrlList.length == 0) {

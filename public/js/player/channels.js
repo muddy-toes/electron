@@ -315,10 +315,9 @@ $(document).ready(() => {
             if (window.console) console.log('target %o col %o', $tgt, $col);
             const ton_val = parseFloat($col.find('input[name=ton]').val());
             const $tatt = $col.find('input[name=tatt]');
-            let tatt_val = parseFloat($tatt.val());
+            const tatt_val = parseFloat($tatt.val());
             if (tatt_val > ton_val) {
                 $tatt.val(ton_val);
-                tatt_val = ton_val;
             }
         });
 

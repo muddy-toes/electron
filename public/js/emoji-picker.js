@@ -368,8 +368,8 @@ export default class EmojiPicker {
         }));
         const customExtra = [];
         for (let i = 0; i < this.options.customTabs.length; i++) {
-            var tab = this.options.customTabs[i];
-            for (var j = 0; j < tab.emoji.length; j++) {
+            const tab = this.options.customTabs[i];
+            for (let j = 0; j < tab.emoji.length; j++) {
                 if (!filteredSet.has(tab.emoji[j])) {
                     // Look up in search index for tokens
                     const indexed = searchIndex.find((e) => {

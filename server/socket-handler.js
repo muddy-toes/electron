@@ -390,7 +390,7 @@ module.exports = function (electronState) {
                 name = '';
             }
             else {
-                name = name.replace(/[^A-Za-z0-9' !@.\^\&\-]/g, '').slice(0, 100);
+                name = name.replace(/[^A-Za-z0-9' !@.^&-]/g, '').slice(0, 100);
             }
 
             if (name === '') {
@@ -453,7 +453,7 @@ module.exports = function (electronState) {
                 fileinfo = '';
             }
             else {
-                fileinfo = fileinfo.replace(/[^A-Za-z0-9' !@.\^\&\-]/g, '');
+                fileinfo = fileinfo.replace(/[^A-Za-z0-9' !@.^&-]/g, '');
             }
 
             let filedriver = msg.fileDriver;
@@ -461,7 +461,7 @@ module.exports = function (electronState) {
                 filedriver = '';
             }
             else {
-                filedriver = filedriver.replace(/[^A-Za-z0-9' !@.\^\&\-]/g, '');
+                filedriver = filedriver.replace(/[^A-Za-z0-9' !@.^&-]/g, '');
             }
 
             if (electronState.getVerbose()) {

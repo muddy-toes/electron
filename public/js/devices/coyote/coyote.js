@@ -120,11 +120,11 @@ class CoyoteDevice extends DeviceOutput {
                 optionalServices: [config.SERVICE_UUID],
             });
         } catch (e) {
-            if (this.scanning !== scan) throw new Error(CoyoteDevice.cancelled);
+            if (this.scanning !== scan) throw new Error(CoyoteDevice.cancelled, { cause: e });
             this.scanning = null;
             this.updateStatus('disconnected');
             if (e.name === 'NotFoundError') {
-                throw new Error('No device selected');
+                throw new Error('No device selected', { cause: e });
             }
             throw e;
         }
@@ -225,7 +225,7 @@ class CoyoteDevice extends DeviceOutput {
             // Cancelled: the disconnect has reset the device already, and there is no
             // failure to show
             if (this.current !== attempt) {
-                throw new Error(CoyoteDevice.cancelled);
+                throw new Error(CoyoteDevice.cancelled, { cause: e });
             }
             // A step can fail on a dropped link before the drop's event arrives. Past
             // gatt.connect(), a link found down is a drop all the same.

@@ -299,7 +299,7 @@ class PlaylistDriver {
                         scriptVersion = parseInt(script['meta']['version']) || 1;
                     }
                     if (script['meta']['driverName']) {
-                        fileDriver = script['meta']['driverName'].replace(/[^A-Za-z0-9' !@.\^\&\-]/g, '');
+                        fileDriver = script['meta']['driverName'].replace(/[^A-Za-z0-9' !@.^&-]/g, '');
                     }
                     /*if (script['meta']['driverComments']) {
                     }*/
@@ -364,7 +364,7 @@ class PlaylistDriver {
                 const usesPromode = scriptUsesPromode(script);
                 electronState.setSessionFlag(sessId, 'proMode', usesPromode);
 
-                const fileinfo = path.basename(filepath).replace(/[^A-Za-z0-9' !@.\^\&\-]/g, '');
+                const fileinfo = path.basename(filepath).replace(/[^A-Za-z0-9' !@.^&-]/g, '');
                 electronState.setSessionFlag(sessId, 'filePlaying', fileinfo);
                 electronState.setSessionFlag(sessId, 'fileDriver', fileDriver);
                 const flags = electronState.getSessionFlags(sessId);

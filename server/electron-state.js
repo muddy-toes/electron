@@ -310,7 +310,7 @@ class ElectronState {
         return publicSessions.map(session => {
             const sessId = session.sess_id;
             const ridercount = this.riders[sessId]?.length || 0;
-            let name = sessId;
+            let name;
             try {
                 name = session.driver_name ? JSON.parse(session.driver_name) : sessId;
             } catch (_e) {
