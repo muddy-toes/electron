@@ -141,10 +141,16 @@ app.get('/healthz', function (req, res) {
     }
 });
 
+// The footnotes file is named relative to views/, as config.js-dist says; the home page,
+// in views/pages, would look for it beside itself
+const footnotesFile = config.indexFootnotesFile
+    ? path.resolve(__dirname, '..', 'views', config.indexFootnotesFile)
+    : config.indexFootnotesFile;
+
 // home page
 app.get('/', function (req, res) {
     logger("[] %s GET /", remote_ip(req));
-    res.render('index', { publicSessions: electronState.getPublicSessions(), indexFootnotesFile: config.indexFootnotesFile });
+    res.render('pages/index', { publicSessions: electronState.getPublicSessions(), indexFootnotesFile: footnotesFile });
 });
 
 // actually start new automated driver
@@ -209,7 +215,7 @@ app.post('/start-automated-driver', function (req, res) {
 
     if (config.verbose) logger("[%s] Starting AutomatedDriver with config: %o", sessId, sessionConfig);
     if (electronState.startAutomatedDriver(sessId, sessionConfig)) {
-        res.render('automated', { sessId: sessId, sessDuration: sessionConfig.sessionDuration });
+        res.render('pages/automated', { sessId: sessId, sessDuration: sessionConfig.sessionDuration });
     } else {
         res.status(500).send('Failed to start automated driver');
     }
@@ -218,7 +224,7 @@ app.post('/start-automated-driver', function (req, res) {
 // set parameters for new automated driver
 app.get('/config-automated-driver', function (req, res) {
     logger('[] %s GET /config-automated-driver', remote_ip(req));
-    res.render('cfgautomated');
+    res.render('pages/cfgautomated');
 });
 
 // player page
@@ -230,7 +236,7 @@ app.get('/player/:mode/:sessId', function (req, res) {
         // joining or driving a session
         // A session not started yet has no flags: {}, which || did not replace
         const flags = { driverName: 'Anonymous', ...electronState.getSessionFlags(sessId) };
-        res.render('player', {
+        res.render('pages/player', {
             automatedSession: sessId.match(/^AUTO/) ? true : false,
             flags: flags,
             features: config.features,
@@ -245,7 +251,7 @@ app.get('/player/:mode/:sessId', function (req, res) {
     } else if (mode === 'play' && sessId === 'solo') {
         logger('[] User playing solo');
         // solo play
-        res.render('player', {
+        res.render('pages/player', {
             automatedSession: false,
             flags: { driverName: 'Yourself' },
             features: config.features,

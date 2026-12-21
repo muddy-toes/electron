@@ -195,10 +195,10 @@
   </div>
 
   <% if (features['coyote']) { %>
-  <%- include('coyote-panel.ejs'); %>
+  <%- include('../partials/coyote-panel.ejs'); %>
   <% } %>
   <% if (features['twobridge']) { %>
-  <%- include('twob-panel.ejs'); %>
+  <%- include('../partials/twob-panel.ejs'); %>
   <% } %>
 
   <div class='save-load-bar' style='display: none'>
@@ -278,7 +278,7 @@
           <button class="stop-btn">STOP [Esc]</button>
           <div style="clear:both;"></div>
         </div>
-        <%- include('channel-controls.ejs'); %>
+        <%- include('../partials/channel-controls.ejs'); %>
       </div>
 
       <div id="right-channel-column" class="channel-column">
@@ -287,7 +287,7 @@
           <button class="stop-btn">STOP [Esc]</button>
           <div style="clear:both;"></div>
         </div>
-        <%- include('channel-controls.ejs'); %>
+        <%- include('../partials/channel-controls.ejs'); %>
       </div>
     </div>
     <div id="nocontrols" style="display:none">
