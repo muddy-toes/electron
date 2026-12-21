@@ -320,8 +320,20 @@ app.get('/player/:mode/:sessId', (req, res) => {
 // of the remote driving functionality
 io.on('connection', socketHandler(electronState));
 
-// The emoji tab builder was a page of its own before it had a folder
-app.get('/emoji-tab-builder.html', (req, res) => res.redirect(301, '/emoji-tab-builder/'));
+// The script analyzer and the emoji tab builder, at the addresses they had as folders
+// of public/ (without the slash too: Express's routes ignore it). Their files' old
+// addresses lead to them.
+app.get('/analyze/', (req, res) => res.render('pages/analyze'));
+app.get('/emoji-tab-builder/', (req, res) => res.render('pages/emoji-tab-builder'));
+for (
+    const [from, to] of [
+        ['/analyze/index.html', '/analyze/'],
+        ['/emoji-tab-builder.html', '/emoji-tab-builder/'],
+        ['/emoji-tab-builder/index.html', '/emoji-tab-builder/'],
+    ]
+) {
+    app.get(from, (req, res) => res.redirect(301, to));
+}
 
 // init the server!
 app.use(express.static(path.join(__dirname, '..', 'public')));

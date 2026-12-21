@@ -216,10 +216,21 @@ test("every page runs only the site's own scripts, none inline, but the analyzer
     assert.match(analyzer, /script-src 'self' 'unsafe-eval' https:\/\/cdn\.tailwindcss\.com/);
 });
 
-test("the emoji tab builder's old address leads to its folder", async () => {
-    const res = await get('/emoji-tab-builder.html');
-    assert.equal(res.status, 301);
-    assert.equal(res.headers.get('location'), '/emoji-tab-builder/');
+test("the analyzer's and the emoji tab builder's old addresses lead to them", async () => {
+    for (
+        const [from, to] of [
+            ['/emoji-tab-builder.html', '/emoji-tab-builder/'],
+            ['/emoji-tab-builder/index.html', '/emoji-tab-builder/'],
+            ['/analyze/index.html', '/analyze/'],
+        ]
+    ) {
+        const res = await get(from);
+        assert.equal(res.status, 301, from);
+        assert.equal(res.headers.get('location'), to, from);
+    }
+    for (const url of ['/analyze', '/emoji-tab-builder']) {
+        assert.equal((await get(url)).status, 200, url);
+    }
 });
 
 test('the automated driver form renders', async () => {

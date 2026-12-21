@@ -1,0 +1,13 @@
+<%# Atop the page: what the session is, the rider's button to start their audio, and their STOP %>
+<div id="status-message">
+  Welcome to electron! You are currently playing in «solo mode».
+  <p class='lastBottle'></p>
+</div>
+
+<div style="display:none;" id="initialize-audio">
+  <a href="#">Click here to start audio output for this session</a>
+</div>
+
+<div style="display:none;" id="rider-stop">
+  <button class="rider-stop-btn" title="Stops the audio on this page, and any device following it. The driver's changes are ignored until you start again.">STOP [Esc]</button>
+</div>

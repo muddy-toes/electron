@@ -2,28 +2,11 @@
 <html>
 
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0>
-
-  <link href="/fonts/fonts.css" rel="stylesheet">
-  <link href="/css/vendor/jquery-ui-1.12.1/jquery-ui.css" rel="stylesheet">
-  <link rel="stylesheet" href="/css/styles.css">
-  <link rel="stylesheet" href="" id='darkmode-stylesheet'>
-
-  <script src="/js/vendor/jquery-2.2.4.min.js"></script>
-  <script src="/js/vendor/jquery-ui-1.12.1.min.js"></script>
-  <script type="module" src="/js/themes.js"></script>
-
-  <title>e l e c t r o n</title>
+  <%- include('../partials/head', { scripts: ['/js/vendor/jquery-ui-1.12.1.min.js'] }) %>
 </head>
 
 <body>
-  <header class="app-bar">
-    <h1 class="electron-title"><a href="/">electron</a></h1>
-    <div class="app-tools">
-      <button id="theme-toggler">Toggle Theme</button>
-    </div>
-  </header>
+  <%- include('../partials/app-bar') %>
 
   <div id="main-container" class="narrow">
     <div id="left-channel-column" style="margin:0;width:100%">

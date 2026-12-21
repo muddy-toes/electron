@@ -1,0 +1,26 @@
+<%#
+  The bar atop every page: the site's name, a link home on every page but the home
+  page (home: true), and its tools. The player's (playerTools: true) add the device
+  panels' Enable buttons and Pro Mode, as its features have them.
+%>
+<header class="app-bar">
+  <% if (locals.home) { %>
+  <h1 class="electron-title">electron</h1>
+  <% } else { %>
+  <h1 class="electron-title"><a href="/">electron</a></h1>
+  <% } %>
+  <div class="app-tools">
+    <% if (locals.playerTools) { %>
+      <% if (features['coyote']) { %>
+        <button id="coyote-toggler" class="coyote-toggler" title="Enable Web Bluetooth connection to Coyote devices">Enable Coyote BT</button>
+      <% } %>
+      <% if (features['twobridge']) { %>
+        <button id="twob-toggler" class="coyote-toggler" title="Connect to a 2B running the TwoBridge replacement firmware over USB. A 2B on its original firmware is not supported.">Enable TwoBridge (2B)</button>
+      <% } %>
+      <% if (features['promode']) { %>
+        <button id="promode-toggler" title="Pro Mode adds additional features useful for SS4 compatibility">Toggle Pro Mode</button>
+      <% } %>
+    <% } %>
+    <button id="theme-toggler">Toggle Theme</button>
+  </div>
+</header>

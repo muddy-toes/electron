@@ -2,28 +2,11 @@
 <html>
 
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0>
-
-  <link href="/fonts/fonts.css" rel="stylesheet">
-  <link href="/css/vendor/jquery-ui-1.12.1/jquery-ui.css" rel="stylesheet">
-  <link rel="stylesheet" href="/css/styles.css">
-  <link rel="stylesheet" href="" id='darkmode-stylesheet'>
-
-  <script src="/js/vendor/jquery-2.2.4.min.js"></script>
-  <script type="module" src="/js/home.js"></script>
-  <script type="module" src="/js/themes.js"></script>
-
-  <title>e l e c t r o n</title>
+  <%- include('../partials/head', { modules: ['/js/home.js'] }) %>
 </head>
 
 <body>
-  <header class="app-bar">
-    <h1 class="electron-title">electron</h1>
-    <div class="app-tools">
-      <button id="theme-toggler">Toggle Theme</button>
-    </div>
-  </header>
+  <%- include('../partials/app-bar', { home: true }) %>
   <div style="width: 100%; text-align: center;">
     <div id="mode-selector-container">
       <div id="join-session" class="mode-selector-box">

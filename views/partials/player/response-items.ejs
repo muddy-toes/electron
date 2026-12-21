@@ -1,0 +1,23 @@
+<%# The rider's traffic light, and beside it the emoji box. A playlist session's riders answer no one. %>
+<% if (playlistSession) { %>
+<div id="response-items" style="display: none;"></div>
+<% } else if (features['trafficLight']) { %>
+<div id="response-items" style="display: none;">
+  <div class="traffic-light-explanation">
+    <p>Use this tool to indicate the driver how you are feeling.</p>
+    <ul>
+      <li>GREEN means you are enjoying yourself.</li>
+      <li>YELLOW means you are getting close to your limits / need a break.</li>
+      <li>RED means you need the power to be dialed down / stop.</li>
+    </ul>
+  </div>
+  <div id="traffic-light" class="traffic-light-container">
+    <button class="green" title="Green" data-traffic-light="G"></button>
+    <button class="yellow" title="Yellow" data-traffic-light="Y"></button>
+    <button class="red" title="Red" data-traffic-light="R"></button>
+  </div>
+  <% if (features['emojiResponses']) { %>
+  <%- include('emoji-response-box') %>
+  <% } %>
+</div>
+<% } %>
