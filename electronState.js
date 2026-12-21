@@ -407,10 +407,11 @@ class ElectronState {
         }
         
         // Store message
+        // created_at to the millisecond: the column's default is whole seconds
         this.db.prepare(`
-            INSERT INTO messages (sess_id, channel, stamp, message) 
-            VALUES (?, ?, ?, ?)
-        `).run(sessId, channel, stamp_offset, JSON.stringify(m));
+            INSERT INTO messages (sess_id, channel, stamp, message, created_at) 
+            VALUES (?, ?, ?, ?, ?)
+        `).run(sessId, channel, stamp_offset, JSON.stringify(m), now);
         
         if (this.config.memoryMonitor) logger("[%s] memoryMonitor: storeLastMessage %o", sessId, process.memoryUsage());
     }
@@ -495,7 +496,7 @@ class ElectronState {
 
     getLastMessage(sessId, channel) {
         const result = this.db.prepare(`
-            SELECT stamp, message 
+            SELECT stamp, message, created_at 
             FROM messages 
             WHERE sess_id = ? AND channel = ? 
             ORDER BY id DESC 
@@ -506,7 +507,8 @@ class ElectronState {
         
         return {
             stamp: result.stamp,
-            message: JSON.parse(result.message)
+            message: JSON.parse(result.message),
+            at: result.created_at
         };
     }
 

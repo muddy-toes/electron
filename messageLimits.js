@@ -69,7 +69,50 @@ function cleanBottleSeconds(value) {
     return Number.isFinite(secs) && secs > 0 ? clamp(secs, BOTTLE_SECONDS) : BOTTLE_DEFAULT_SECONDS;
 }
 
+// The ranges the player clamps a channel's ramps to, and how often its ramps step: the
+// volume by rampRate / 10 and the frequency by freqRampRate, 10 times a second.
+const RAMP_RATE = [0, 10];
+const FREQ_RAMP_RATE = [-10, 10];
+const FREQUENCY = [10, 3000];
+const RAMP_STEPS_PER_SECOND = 10;
+
+// A stored channel update as it stands ms later: its volume and frequency moved along
+// their ramps as far as a player would have taken them, and a ramp that has finished
+// stopped. Sent as stored, a rider joining or reconnecting minutes after a fade to
+// silence started it again from the volume the fade began at.
+// Only a playing channel ramps: a player stops a channel's ramps with the channel, but
+// keeps the ramp's fields, which are stored with the STOP.
+// A player steps once every 100 ms, and keeps the frequency to 0.1 Hz at every step, so
+// it moves by the ramp rate rounded to 0.1: a rate under 0.05 does not move it at all.
+// A playlist's steps are stored as its file has them, numbers as text included.
+function channelMessageAfter(msg, ms) {
+    const out = { ...msg };
+    if (!out.active) return out;
+    const steps = Math.floor(Math.max(0, ms) / 1000 * RAMP_STEPS_PER_SECOND);
+    if (steps === 0) return out;
+
+    const volume = toNumber(out.volume);
+    const target = toNumber(out.rampTarget);
+    const rate = clamp(toNumber(out.rampRate) ?? 0, RAMP_RATE);
+    if (rate > 0 && volume !== null && target !== null) {
+        const step = rate / RAMP_STEPS_PER_SECOND * steps;
+        out.volume = target > volume ? Math.min(target, volume + step) : Math.max(target, volume - step);
+        if (out.volume === target) out.rampRate = 0;
+    }
+
+    const freq = toNumber(out.freq);
+    const freqRate = clamp(toNumber(out.freqRampRate) ?? 0, FREQ_RAMP_RATE);
+    if (freqRate !== 0 && freq !== null) {
+        const tenths = (value) => Math.round(value * 10) / 10;
+        const unbounded = tenths(tenths(freq + freqRate) + tenths(freqRate) * (steps - 1));
+        out.freq = clamp(unbounded, FREQUENCY);
+        if (out.freq !== unbounded) out.freqRampRate = 0;
+    }
+    return out;
+}
+
 module.exports = {
+    channelMessageAfter,
     cleanChannelMessage,
     cleanPainMessage,
     cleanBottleSeconds,
