@@ -71,6 +71,12 @@ function isPausedWhilePlaying() {
     return !isAudioRunning() && (leftStarted || rightStarted);
 }
 
+// The share of a channel's level its envelope lets through now: the on/off cycle's off
+// phase and a start's fade in. 1 for an oscillator without one.
+function envelopeOf(osc) {
+    return osc.envelope ? osc.envelope.gain.value : 1;
+}
+
 // Both channels as they sound now. While the audio is not running nothing sounds, so
 // the sample is silence, with `audible` false.
 // The modulators are read as floats: p5's default waveform() reads bytes and maps 128,
@@ -97,8 +103,9 @@ function sampleOscillators() {
     if (typeof leftOsc !== 'undefined' && leftOsc.started) {
         const amplL = typeof wavLa !== 'undefined' ? wavLa.waveform('float')[0] : 0;
         const amplL2 = typeof wavLa2 !== 'undefined' ? wavLa2.waveform('float')[0] : 0;
-        sample.leftBaseAmp = leftOsc.getAmp();
-        sample.leftAmp = Math.min(Math.abs(sample.leftBaseAmp + amplL + amplL2), 1);
+        const envelopeL = envelopeOf(leftOsc);
+        sample.leftBaseAmp = leftOsc.getAmp() * envelopeL;
+        sample.leftAmp = Math.min(Math.abs(leftOsc.getAmp() + amplL + amplL2) * envelopeL, 1);
 
         const freqL = typeof wavLf !== 'undefined' ? wavLf.waveform('float')[0] : 0;
         sample.leftBaseFreq = leftOsc.getFreq();
@@ -108,8 +115,9 @@ function sampleOscillators() {
     if (typeof rightOsc !== 'undefined' && rightOsc.started) {
         const amplR = typeof wavRa !== 'undefined' ? wavRa.waveform('float')[0] : 0;
         const amplR2 = typeof wavRa2 !== 'undefined' ? wavRa2.waveform('float')[0] : 0;
-        sample.rightBaseAmp = rightOsc.getAmp();
-        sample.rightAmp = Math.min(Math.abs(sample.rightBaseAmp + amplR + amplR2), 1);
+        const envelopeR = envelopeOf(rightOsc);
+        sample.rightBaseAmp = rightOsc.getAmp() * envelopeR;
+        sample.rightAmp = Math.min(Math.abs(rightOsc.getAmp() + amplR + amplR2) * envelopeR, 1);
 
         const freqR = typeof wavRf !== 'undefined' ? wavRf.waveform('float')[0] : 0;
         sample.rightBaseFreq = rightOsc.getFreq();

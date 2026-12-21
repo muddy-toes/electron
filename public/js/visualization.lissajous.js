@@ -74,8 +74,8 @@ function drawLissajous() {
     plotLength = Math.min(amplL.length, amplL2.length, amplR.length, amplR2.length);
     beginShape();
     for (let iLR = 0; iLR < plotLength; iLR++) {
-        let ml = Math.abs(leftOsc.getAmp() + amplL[iLR] + amplL2[iLR]);
-        let mr = Math.abs(rightOsc.getAmp() + amplR[iLR] + amplR2[iLR]);
+        let ml = Math.abs(leftOsc.getAmp() + amplL[iLR] + amplL2[iLR]) * leftOsc.envelope.gain.value;
+        let mr = Math.abs(rightOsc.getAmp() + amplR[iLR] + amplR2[iLR]) * rightOsc.envelope.gain.value;
         let al = Math.min(ml, 1);
         let ar = Math.min(mr, 1);
         if (ml > 1 || mr > 1) {

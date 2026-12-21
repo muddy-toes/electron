@@ -18,14 +18,14 @@ function drawVuGauges() {
         // NOTE: Total amplitude (volume + AM depth) can be greater than 1,
         // resulting in clipping and distortion of the tone.
         // However, we clamp the VU Meter to a maximum of 1.
-        leftMax = Math.abs(leftOsc.getAmp() + amplL[0] + amplL2[0]);
+        leftMax = Math.abs(leftOsc.getAmp() + amplL[0] + amplL2[0]) * leftOsc.envelope.gain.value;
     }
 
     if (rightOsc.started) {
         const amplR = wavRa.waveform();
         const amplR2 = wavRa2.waveform();
         const freqR = wavRf.waveform('float');
-        rightMax = Math.abs(rightOsc.getAmp() + amplR[0] + amplR2[0]);
+        rightMax = Math.abs(rightOsc.getAmp() + amplR[0] + amplR2[0]) * rightOsc.envelope.gain.value;
     }
 
     targetLevelL = map(leftMax, 0, 1, 0, 100);

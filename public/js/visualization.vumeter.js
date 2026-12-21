@@ -40,7 +40,7 @@ function drawVuMeter() {
         // NOTE: Total amplitude (volume + AM depth) can be greater than 1,
         // resulting in clipping and distortion of the tone.
         // However, we clamp the VU Meter to a maximum of 1.
-        let leftMax = Math.abs(leftOsc.getAmp() + amplL[0] + amplL2[0]);
+        let leftMax = Math.abs(leftOsc.getAmp() + amplL[0] + amplL2[0]) * leftOsc.envelope.gain.value;
         let leftAmpl = Math.min(leftMax, 1);
         leftFreq = leftOsc.getFreq() + freqL[0];
 
@@ -57,7 +57,7 @@ function drawVuMeter() {
         let amplR = wavRa.waveform();
         let amplR2 = wavRa2.waveform();
         let freqR = wavRf.waveform('float');
-        let rightMax = Math.abs(rightOsc.getAmp() + amplR[0] + amplR2[0]);
+        let rightMax = Math.abs(rightOsc.getAmp() + amplR[0] + amplR2[0]) * rightOsc.envelope.gain.value;
         let rightAmpl = Math.min(rightMax, 1);
         rightFreq = rightOsc.getFreq() + freqR[0];
 
