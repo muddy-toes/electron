@@ -10,7 +10,7 @@
     "ejs": "^3.1",
     "express": "^5.3",
     "express-rate-limit": "^7.0",
-    "helmet": "^8.3",
+    "helmet": "^9.0.0",
     "jsdom": "^26.1",
     "proxy-addr": "^2.0.8",
     "socket.io": "^4.8.4"
