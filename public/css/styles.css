@@ -515,9 +515,12 @@ h2 {
     padding: 25px;
 }
 
-/* The sketch is drawn at a fixed width: centred in the card */
+/* The sketch is drawn at a fixed width: centred in the card, and scaled down to the
+   card where the window is narrower */
 #sketch-holder canvas {
+    height: auto !important;
     margin: 0 auto;
+    max-width: 100% !important;
 }
 
 /* Style the tab */
@@ -1389,7 +1392,7 @@ ul.public-session-list li {
 }
 
 /* ---------------------------------------------------------------------------------
-   On a wide screen: no channel tabs, no STOP bar (both are a phone's)
+   On a wide screen: no channel tabs, no STOP bar
    --------------------------------------------------------------------------------- */
 
 .channel-tabs,
@@ -1398,22 +1401,12 @@ ul.public-session-list li {
 }
 
 /* ---------------------------------------------------------------------------------
-   On a phone: one column the screen's width, the channels as tabs, labels above their
-   fields, and a STOP for both always at the screen's foot
+   Where two channels don't fit side by side: one at a time, as tabs, and a STOP for
+   both always at the window's foot. Two need 2 × 446 px and the gap, in a column 90 %
+   of the window wide: a window of 1010 px, and some room for longer values.
    --------------------------------------------------------------------------------- */
 
-@media (max-width: 700px) {
-    /* The page's width less 10 px each side: 100vw would count a desktop's scrollbar
-       too, and run over it */
-    :root {
-        --column: calc(100% - 20px);
-        --gap: 10px;
-    }
-
-    .app-bar {
-        margin-top: 10px;
-    }
-
+@media (max-width: 1040px) {
     /* The channels: tabs above, the picked one under them */
     #controls {
         flex-direction: column;
@@ -1472,6 +1465,55 @@ ul.public-session-list li {
         display: none;
     }
 
+    /* STOP for both channels, always in reach: a tab hides a channel's own */
+    #phone-stop-bar {
+        background: rgba(0, 0, 0, 0.55);
+        bottom: 0;
+        box-sizing: border-box;
+        display: block;
+        left: 0;
+        margin: 0;
+        padding: 10px;
+        position: fixed;
+        right: 0;
+        width: auto;
+        z-index: 900;
+    }
+
+    #phone-stop-bar .stop-all-btn {
+        background: #d50000;
+        border: 0;
+        border-radius: 24px;
+        color: #FFF;
+        cursor: pointer;
+        font: 700 18px Cabin, sans-serif;
+        padding: 12px;
+        width: 100%;
+    }
+
+    /* Room under the page for the bar */
+    body {
+        padding-bottom: 80px;
+    }
+}
+
+/* ---------------------------------------------------------------------------------
+   On a phone: one column the screen's width, labels above their fields
+   --------------------------------------------------------------------------------- */
+
+@media (max-width: 700px) {
+    /* The page's width less 10 px each side: 100vw would count a desktop's scrollbar
+       too, and run over it */
+    :root {
+        --column: calc(100% - 20px);
+        --gap: 10px;
+    }
+
+    .app-bar {
+        margin-top: 10px;
+    }
+
+
     /* A channel's rows: the label on its own line, the field and unit under it */
     .channel-column .content {
         padding: 2px 10px 14px;
@@ -1508,7 +1550,7 @@ ul.public-session-list li {
         flex: 1 1 100%;
     }
 
-    .session-strip .bar-item {
+    .drive-strips .bar-item {
         flex-wrap: wrap;
         row-gap: 2px;
     }
@@ -1522,18 +1564,13 @@ ul.public-session-list li {
         grid-column: 1 / -1;
     }
 
-    /* The visualizations: the sketch, drawn at a fixed width, scaled to the screen's */
+    /* The visualizations: less padding around the sketch */
     #sketch-holder-wrapper {
         padding: 10px;
     }
 
     #sketch-holder {
         padding: 8px;
-    }
-
-    #sketch-holder canvas {
-        height: auto !important;
-        max-width: 100% !important;
     }
 
     /* The rider's: Ride Info in one column, the cam under the rest; the traffic light
@@ -1562,8 +1599,7 @@ ul.public-session-list li {
         max-width: calc(100vw - 20px);
     }
 
-    /* STOP, always in reach: the driver's for both channels, the rider's own */
-    #phone-stop-bar,
+    /* The rider's own STOP, always in reach */
     #rider-stop {
         background: rgba(0, 0, 0, 0.55);
         bottom: 0;
@@ -1577,11 +1613,6 @@ ul.public-session-list li {
         z-index: 900;
     }
 
-    #phone-stop-bar {
-        display: block;
-    }
-
-    #phone-stop-bar .stop-all-btn,
     #rider-stop .rider-stop-btn {
         background: #d50000;
         border: 0;
@@ -1593,7 +1624,7 @@ ul.public-session-list li {
         width: 100%;
     }
 
-    /* Room under the page for the bar */
+    /* Room under the page for it */
     body {
         padding-bottom: 80px;
     }

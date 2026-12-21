@@ -419,7 +419,7 @@ html .ui-button.ui-state-disabled:active {
     fill: #e0c0a0;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 1040px) {
     .channel-tab {
         background: #303030;
         color: #ccc;
