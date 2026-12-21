@@ -150,14 +150,30 @@ test('a player URL with an unknown mode or a session ID the server would refuse 
     }
 });
 
-test('the page scripts, styles and vendored libraries are served', async () => {
+test('the page scripts, styles, images and standalone pages are served', async () => {
     for (
-        const url of ['/js/player/communication.js', '/js/vendor/jquery-2.2.4.min.js', '/css/styles.css', '/bottle.png']
+        const url of [
+            '/js/player/communication.js',
+            '/js/vendor/jquery-2.2.4.min.js',
+            '/css/styles.css',
+            '/img/bottle.png',
+            '/img/external-link-icon.png',
+            '/favicon.ico',
+            '/robots.txt',
+            '/analyze/',
+            '/emoji-tab-builder/',
+        ]
     ) {
         const res = await get(url);
         assert.equal(res.status, 200, url);
     }
     assert.equal((await get('/js/no-such-file.js')).status, 404);
+});
+
+test("the emoji tab builder's old address leads to its folder", async () => {
+    const res = await get('/emoji-tab-builder.html');
+    assert.equal(res.status, 301);
+    assert.equal(res.headers.get('location'), '/emoji-tab-builder/');
 });
 
 test('the automated driver form renders', async () => {

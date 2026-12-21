@@ -156,8 +156,8 @@ module.exports = {
     // accumulating on long-running sessions.  Set to 0 to disable.
     idleTimeoutHours: 6,
 
-    // If you'd like to use a different bottle image, specify the filename here.  The file goes in the public/ folder.
-//    bottleImage: 'bottle.png',
+    // If you'd like to use a different bottle image, specify its path here, from the public/ folder.
+//    bottleImage: 'img/bottle.png',
 
     // If you want electron to save the json for every closed session before deleting it, uncomment this and set it to a path
     // for the files.  If you have a lot of sessions, you'll probably want to clear this out periodically.

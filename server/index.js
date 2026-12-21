@@ -258,7 +258,7 @@ app.get('/player/:mode/:sessId', (req, res) => {
             flags,
             features: config.features,
             camUrlList: config.camUrlList,
-            bottleImage: config.bottleImage || 'bottle.png',
+            bottleImage: config.bottleImage || 'img/bottle.png',
             playlistSession: config.playlistSession !== undefined && config.playlistSession.sessId == sessId,
             emojiPicker: config.emojiPicker || {},
             autoBottle: config.autoBottle || null,
@@ -273,7 +273,7 @@ app.get('/player/:mode/:sessId', (req, res) => {
             flags: { driverName: 'Yourself' },
             features: config.features,
             camUrlList: [],
-            bottleImage: config.bottleImage || 'bottle.png',
+            bottleImage: config.bottleImage || 'img/bottle.png',
             playlistSession: false,
             emojiPicker: config.emojiPicker || {},
             autoBottle: config.autoBottle || null,
@@ -290,6 +290,9 @@ app.get('/player/:mode/:sessId', (req, res) => {
 // assign callbacks to handle sockets, which is the core
 // of the remote driving functionality
 io.on('connection', socketHandler(electronState));
+
+// The emoji tab builder was a page of its own before it had a folder
+app.get('/emoji-tab-builder.html', (req, res) => res.redirect(301, '/emoji-tab-builder/'));
 
 // init the server!
 app.use(express.static(path.join(__dirname, '..', 'public')));
