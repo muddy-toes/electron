@@ -53,7 +53,13 @@
 
     <%- include('../partials/player/response-items') %>
 
-    <div id="controls">
+    <%# On a phone one channel at a time (js/player/phone-layout.js): a tab for each, with a
+        dot while it plays %>
+    <div id="controls" data-active="left">
+      <div class="channel-tabs" role="tablist" aria-label="Channels">
+        <button type="button" role="tab" class="channel-tab" data-channel="left" aria-controls="left-channel-column" aria-selected="true">Left<span class="playing-dot" title="Playing"></span></button>
+        <button type="button" role="tab" class="channel-tab" data-channel="right" aria-controls="right-channel-column" aria-selected="false">Right<span class="playing-dot" title="Playing"></span></button>
+      </div>
       <%- include('../partials/player/channel-column', { side: 'left', title: 'Left Channel' }) %>
 
       <%- include('../partials/player/channel-column', { side: 'right', title: 'Right Channel' }) %>
@@ -66,6 +72,12 @@
   </div>
 
   <%- include('../partials/player/visualizations') %>
+
+  <%# On a phone, where there is no Escape and a tab hides a channel's STOP: one STOP for
+      both, always at the screen's foot %>
+  <div id="phone-stop-bar">
+    <button type="button" class="stop-all-btn">STOP both channels</button>
+  </div>
 
   <div class='version-info'>Version: <%= version %></div>
 

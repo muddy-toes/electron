@@ -6,7 +6,9 @@
   - modules: module scripts, after the theme toggler
 %>
 <meta charset="utf-8">
-<meta name="viewport" width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0>
+<%# A phone draws the page at its own width. Zooming stays allowed: blocking it locks out
+    those who need it, and iOS ignores the block. %>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 
 <link href="/fonts/fonts.css" rel="stylesheet">
 <link href="/css/vendor/jquery-ui-1.14.1/jquery-ui.css" rel="stylesheet">

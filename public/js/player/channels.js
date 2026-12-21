@@ -8,6 +8,7 @@ import { CHANNEL_LIMITS, CONTROLS, PAIN_LIMITS } from '/shared/limits.js';
 import { loadPromode, proModeField } from '../pro-mode.js';
 import { makeSelectMenus } from '../select-menus.js';
 import { initControlGroups, refreshControlGroups } from './control-groups.js';
+import { showPlaying } from './phone-layout.js';
 import {
     fadeOutAndStop,
     fModL,
@@ -552,6 +553,7 @@ export function refreshControls(channelName) {
 export function applyChanges(channelName, fromSilence = false) {
     repairFields(channelName);
     refreshControls(channelName);
+    showPlaying(channelName, true);
     lastApplied[channelName] = formValues(channelName);
     // During a pain sequence the oscillator is the sequence's: restarting the on/off
     // cycle and the channel's frequency fought its shocks. The channel's settings are
@@ -601,6 +603,7 @@ export function painRunning(channelName) {
 
 export function stopChannel(channelName) {
     cancelPain(channelName);
+    showPlaying(channelName, false);
     if (channelName === 'left') {
         fadeOutAndStop(leftOsc);
         clearTimeout(onOffTimeouts['left']);

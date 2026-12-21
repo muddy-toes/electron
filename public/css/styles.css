@@ -866,7 +866,7 @@ div.mode-selector-box p {
   display: grid;
   gap: 12px 40px;
   /* Two columns, one under the other when there is no room for both */
-  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
   .fields {
     .field {
       align-items: center;
@@ -999,9 +999,10 @@ div.mode-selector-box p {
 }
 
 /* A strip's labels in the headings' font (an h3's, as Session Settings), their values
-   plain beside them */
+   plain beside them; a label on one line, its value wrapping under it if it must */
 .bar-label {
     font-weight: 700;
+    white-space: nowrap;
 }
 
 .drive-strips strong {
@@ -1385,4 +1386,215 @@ ul.public-session-list li {
     line-height: 20px;
     padding: 10px 20px;
     cursor: pointer;
+}
+
+/* ---------------------------------------------------------------------------------
+   On a wide screen: no channel tabs, no STOP bar (both are a phone's)
+   --------------------------------------------------------------------------------- */
+
+.channel-tabs,
+#phone-stop-bar {
+    display: none;
+}
+
+/* ---------------------------------------------------------------------------------
+   On a phone: one column the screen's width, the channels as tabs, labels above their
+   fields, and a STOP for both always at the screen's foot
+   --------------------------------------------------------------------------------- */
+
+@media (max-width: 700px) {
+    /* The page's width less 10 px each side: 100vw would count a desktop's scrollbar
+       too, and run over it */
+    :root {
+        --column: calc(100% - 20px);
+        --gap: 10px;
+    }
+
+    .app-bar {
+        margin-top: 10px;
+    }
+
+    /* The channels: tabs above, the picked one under them */
+    #controls {
+        flex-direction: column;
+        gap: 0;
+    }
+
+    .channel-tabs {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 8px;
+    }
+
+    .channel-tab {
+        align-items: center;
+        background: #FFF;
+        border: 0;
+        border-radius: 20px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+        color: #444;
+        cursor: pointer;
+        display: flex;
+        flex: 1;
+        font: 700 16px Cabin, sans-serif;
+        gap: 8px;
+        justify-content: center;
+        padding: 10px;
+    }
+
+    .channel-tab[data-channel="left"][aria-selected="true"] {
+        background: #03a9f4;
+        color: #000;
+    }
+
+    .channel-tab[data-channel="right"][aria-selected="true"] {
+        background: #8bc34a;
+        color: #000;
+    }
+
+    /* A dot on a tab while its channel plays */
+    .channel-tab .playing-dot {
+        background: #e53935;
+        border-radius: 50%;
+        box-shadow: 0 0 0 2px #FFF;
+        display: none;
+        height: 10px;
+        width: 10px;
+    }
+
+    #controls[data-left-playing="true"] .channel-tab[data-channel="left"] .playing-dot,
+    #controls[data-right-playing="true"] .channel-tab[data-channel="right"] .playing-dot {
+        display: inline-block;
+    }
+
+    #controls[data-active="left"] #right-channel-column,
+    #controls[data-active="right"] #left-channel-column {
+        display: none;
+    }
+
+    /* A channel's rows: the label on its own line, the field and unit under it */
+    .channel-column .content {
+        padding: 2px 10px 14px;
+    }
+
+    .channel-column .control-group {
+        padding: 2px 10px 8px;
+    }
+
+    .channel-column .content .form-row:not(.volOnOff) {
+        flex-wrap: wrap;
+        row-gap: 4px;
+    }
+
+    .channel-column .content .form-row label {
+        flex-basis: 100%;
+        width: auto;
+    }
+
+    .channel-column .content .form-row.volOnOff {
+        grid-template-columns: 1fr 44px;
+    }
+
+    .channel-column .content .form-row.volOnOff label {
+        grid-column: 1 / -1;
+    }
+
+    /* The driver's card: the strips full width, a settings field's label above it */
+    #session-panel.driving {
+        padding: 8px 10px;
+    }
+
+    .drive-strips .strip {
+        flex: 1 1 100%;
+    }
+
+    .session-strip .bar-item {
+        flex-wrap: wrap;
+        row-gap: 2px;
+    }
+
+    .controls-container .fields .field {
+        grid-template-columns: 1fr auto;
+        row-gap: 4px;
+    }
+
+    .controls-container .fields .field label {
+        grid-column: 1 / -1;
+    }
+
+    /* The visualizations: the sketch, drawn at a fixed width, scaled to the screen's */
+    #sketch-holder-wrapper {
+        padding: 10px;
+    }
+
+    #sketch-holder {
+        padding: 8px;
+    }
+
+    #sketch-holder canvas {
+        height: auto !important;
+        max-width: 100% !important;
+    }
+
+    /* The rider's: Ride Info in one column, the cam under the rest; the traffic light
+       under its explanation */
+    #ride-info {
+        grid-template-columns: 1fr;
+    }
+
+    #ride-info > #cam-url {
+        grid-column: 1;
+        grid-row: auto;
+    }
+
+    #response-items {
+        flex-wrap: wrap;
+        justify-content: center;
+        padding: 12px;
+    }
+
+    .traffic-light-explanation {
+        flex-basis: 100%;
+    }
+
+    /* A dialog no wider than the screen */
+    .ui-dialog {
+        max-width: calc(100vw - 20px);
+    }
+
+    /* STOP, always in reach: the driver's for both channels, the rider's own */
+    #phone-stop-bar,
+    #rider-stop {
+        background: rgba(0, 0, 0, 0.55);
+        bottom: 0;
+        box-sizing: border-box;
+        left: 0;
+        margin: 0;
+        padding: 10px;
+        position: fixed;
+        right: 0;
+        width: auto;
+        z-index: 900;
+    }
+
+    #phone-stop-bar {
+        display: block;
+    }
+
+    #phone-stop-bar .stop-all-btn,
+    #rider-stop .rider-stop-btn {
+        background: #d50000;
+        border: 0;
+        border-radius: 24px;
+        color: #FFF;
+        cursor: pointer;
+        font: 700 18px Cabin, sans-serif;
+        padding: 12px;
+        width: 100%;
+    }
+
+    /* Room under the page for the bar */
+    body {
+        padding-bottom: 80px;
+    }
 }

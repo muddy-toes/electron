@@ -418,3 +418,10 @@ html .ui-button.ui-state-disabled:active {
 .twob-panel .twob-dial text {
     fill: #e0c0a0;
 }
+
+@media (max-width: 700px) {
+    .channel-tab {
+        background: #303030;
+        color: #ccc;
+    }
+}

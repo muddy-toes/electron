@@ -167,6 +167,7 @@ export class Rider {
         $('button.apply-btn').remove();
         $('button.pain-btn').remove();
         $('button.stop-btn').remove();
+        $('#phone-stop-bar').remove(); // a rider has their own STOP
         $('#drive-info').remove();
         $('#promode-toggler').remove();
     }
