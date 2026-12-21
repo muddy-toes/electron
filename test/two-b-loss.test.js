@@ -132,3 +132,17 @@ test('stopOutput resolves no-link once the session has ended', async () => {
     await sink.disconnect();
     assert.equal(await sink.stopOutput(), TWO_B_STOPS.noLink);
 });
+
+test('a disconnect while the box is answering PING ends the connect as connection-lost', async () => {
+    const [{ TwoB, TWO_B_ERRORS, TWO_B_STOPS }, protocol] = await modules;
+    const port = fakePort(protocol);
+    port.boxMode = 0;
+    const sink = new TwoB(port, command => command);
+    // The PING is out, its PONG not yet in
+    const connecting = sink.connect();
+    const disconnecting = sink.disconnect();
+
+    await assert.rejects(connecting, { message: TWO_B_ERRORS.connectionLost });
+    await disconnecting;
+    assert.equal(await sink.stopOutput(), TWO_B_STOPS.noLink);
+});
