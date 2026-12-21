@@ -231,6 +231,12 @@ class FakeAudioContext {
         this.onstatechange = null;
     }
 
+    // p5.sound 1.x loads its worklet processors at start, and holds the sketch's setup()
+    // until they have loaded; none of them is used here
+    get audioWorklet() {
+        return { addModule: () => Promise.resolve() };
+    }
+
     get currentTime() {
         return this._time;
     }

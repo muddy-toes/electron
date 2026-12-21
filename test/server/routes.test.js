@@ -205,7 +205,8 @@ test("every page runs only the site's own scripts, none inline, but the analyzer
     ) {
         const res = await get(url);
         const csp = res.headers.get('content-security-policy');
-        assert.match(csp, /(^|;)script-src 'self';/, url);
+        // blob: for p5.sound's audio worklets
+        assert.match(csp, /(^|;)script-src 'self' blob:;/, url);
         assert.match(csp, /script-src-attr 'none'/, url);
         // A script with no src would not run: only the JSON settings block may be inline
         const html = await res.text();

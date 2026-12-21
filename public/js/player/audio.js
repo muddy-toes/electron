@@ -4,6 +4,11 @@
  * visualizations and the device outputs read.
  */
 
+// p5.sound's audio context. p5's global getAudioContext() is only there once p5 has
+// started the sketch, after the page has loaded and p5.sound's worklets with it; a
+// session's first settings can arrive before that.
+const audioContext = p5.prototype.getAudioContext();
+
 function getModulationOscillator() {
     const newOscillator = new p5.Oscillator('sine');
     newOscillator.disconnect();
@@ -18,7 +23,7 @@ function getModulationOscillator() {
 // gain.value is the value the audio last played: a value set since, in the same task,
 // does not show in it yet, so a ramp from such a value has to be given it as `from`.
 export function rampGain(gain, value, seconds, from = gain.value) {
-    const now = getAudioContext().currentTime;
+    const now = audioContext.currentTime;
     gain.cancelScheduledValues(now);
     gain.setValueAtTime(from, now);
     gain.linearRampToValueAtTime(value, now + seconds);
@@ -26,7 +31,7 @@ export function rampGain(gain, value, seconds, from = gain.value) {
 
 // Sets a gain to `value` now, dropping whatever was scheduled on it
 export function setGainNow(gain, value) {
-    const now = getAudioContext().currentTime;
+    const now = audioContext.currentTime;
     gain.cancelScheduledValues(now);
     gain.setValueAtTime(value, now);
 }
@@ -41,9 +46,8 @@ export function rampVolume(osc, volume, seconds) {
 // the volume and its ramps. The AM modulators are added to the volume's gain, so with the
 // cycle on the volume's gain, its off phase silenced the volume but not the AM.
 // Every start() connects p5's new oscillator to osc.output, which stays connected here.
-// p5's getAudioContext() is not there yet when this file runs; the oscillator's is.
 function addEnvelope(osc) {
-    const envelope = osc.output.context.createGain();
+    const envelope = audioContext.createGain();
     // Closed while the channel is stopped, as after fadeOutAndStop
     envelope.gain.value = 0;
     osc.output.disconnect();

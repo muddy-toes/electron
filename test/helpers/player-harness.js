@@ -311,6 +311,8 @@ async function loadPlayer({ mode = 'play', sessId = 'reference1', features = {},
             win.AudioParam = FakeAudioParam;
             win.AudioNode = FakeAudioNode;
             win.OscillatorNode = FakeOscillator;
+            // There, as in a browser: p5.sound polyfills worklets on a page without it
+            win.AudioWorkletNode = class {};
             win.io = () => socket;
             // p5.sound's bundled Tone.js clock ticks from a worker; nothing here uses it
             win.URL.createObjectURL = () => 'blob:fake';
@@ -347,6 +349,10 @@ async function loadPlayer({ mode = 'play', sessId = 'reference1', features = {},
     }
 
     await new Promise((resolve) => win.addEventListener('load', resolve));
+    // p5 1.x starts the sketch a few promise steps after the load, once p5.sound's worklet
+    // modules have loaded, and only then calls setup(), which makes the analysers
+    await new Promise((resolve) => setImmediate(resolve));
+    if (!win.p5?.instance?._setupDone) errors.push("p5 did not run the sketch's setup()");
     label = labeller(modules.get(`${ORIGIN}/js/player/audio.js`)?.namespace);
     clock.advance(0);
     socket.receive('connect');

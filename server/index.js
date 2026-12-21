@@ -128,13 +128,16 @@ app.use(express.urlencoded({ extended: false }));
 
 // Security headers via helmet, with a Content-Security-Policy: the pages run only the
 // site's own scripts, none inline. Inline styles stay allowed, as the markup sets
-// style attributes. p5.sound runs its clock in a worker from a blob: URL. Requests are
-// not upgraded to https, as a server on a home network is reached over http.
+// style attributes. p5.sound runs its clock in a worker from a blob: URL, and loads its
+// audio worklets from blob: URLs, which script-src governs: blocked, p5 never runs the
+// sketch's setup(), and the visualizations and devices get no analysers. Only script
+// already running can make a blob: URL. Requests are not upgraded to https, as a server
+// on a home network is reached over http.
 const PAGE_CSP = {
     useDefaults: false,
     directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
+        scriptSrc: ["'self'", 'blob:'],
         scriptSrcAttr: ["'none'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'data:', 'blob:'],
