@@ -538,6 +538,31 @@ h2 {
     float: none;
 }
 
+/* The FAQ's questions, each answer close under its own and more room before the next,
+   so they read as pairs */
+.faq-list {
+    margin: 16px 0 0;
+    padding-left: 1.6em;
+}
+
+.faq-list > li {
+    line-height: 1.5;
+    margin-bottom: 18px;
+    padding-left: 4px;
+}
+
+.faq-list > li:last-child {
+    margin-bottom: 0;
+}
+
+.faq-list > li::marker {
+    font-weight: 700;
+}
+
+.faq-list p {
+    margin: 4px 0 0;
+}
+
 /* A note beside the FAQ's heading, as a folded group's summary beside its name */
 .footnotes h2 .faq-note {
     font-size: 14px;
