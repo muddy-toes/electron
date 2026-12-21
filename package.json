@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
+    "lint": "eslint .",
     "test": "node --test --test-timeout=10000 test/"
   },
   "dependencies": {
@@ -19,6 +20,10 @@
     "jsdom": "^31.3.0",
     "proxy-addr": "^2.0.8",
     "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0"
   },
   "allowScripts": {
     "better-sqlite3": true
