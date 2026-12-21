@@ -250,6 +250,30 @@ test('a rider who joins during or after a ramp is sent the channel where the ram
     assert.equal(after.freqRampRate, 0);
 });
 
+test('when a script ends, a rider who reconnects is still sent the channels as the driver left them', (t) => {
+    const server = startServer(t);
+    const { driver, token } = drive(server, 'scripted01');
+    driver.receive('setFilePlaying', { sessId: 'scripted01', driverToken: token, filePlaying: 'a script', fileDriver: 'someone' });
+    driver.receive('left', { sessId: 'scripted01', driverToken: token, active: true, volume: 80 });
+    driver.receive('left', { sessId: 'scripted01', driverToken: token, active: false, volume: 80 });
+    driver.receive('setFilePlaying', { sessId: 'scripted01', driverToken: token, filePlaying: '', fileDriver: '' });
+
+    const [rider] = ride(server, 'scripted01');
+    rider.receive('requestLast', { sessId: 'scripted01' });
+    assert.deepEqual(rider.sentNamed('left').map((m) => m.active), [false]);
+});
+
+test('when the driver clears the session\'s steps, a rider who joins is still sent the channels', (t) => {
+    const server = startServer(t);
+    const { driver, token } = drive(server, 'clearing01');
+    driver.receive('left', { sessId: 'clearing01', driverToken: token, active: true, volume: 40 });
+    driver.receive('clearSessionMessages', { sessId: 'clearing01', driverToken: token });
+
+    const [rider] = ride(server, 'clearing01');
+    rider.receive('requestLast', { sessId: 'clearing01' });
+    assert.deepEqual(rider.sentNamed('left').map((m) => m.volume), [40]);
+});
+
 test('a channel update reaches riders with the fields the player reads, and no others', (t) => {
     const server = startServer(t);
     const { driver, token } = drive(server, 'channels01');
