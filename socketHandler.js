@@ -1,5 +1,6 @@
 const { logger, generateToken, validSessId } = require('./utils');
 const { channelMessageAfter, cleanChannelMessage, cleanPainMessage, cleanBottleSeconds } = require('./messageLimits');
+const proxyaddr = require('proxy-addr');
 
 // Events a socket may send: a burst of EVENT_BURST, refilled at EVENT_RATE a second. A
 // driver applying changes, a script playing or a rider tapping emoji stays far below
@@ -40,7 +41,18 @@ function allowance(burst, rate) {
     };
 }
 
+// As Express compiles its trust proxy setting
+function compileTrust(value) {
+    if (value === true) return () => true;
+    if (typeof value === 'number') return (address, hop) => hop < value;
+    if (typeof value === 'string') value = value.split(',').map((v) => v.trim());
+    return proxyaddr.compile(value || []);
+}
+
 module.exports = function (electronState) {
+    const trustProxySet = !!electronState.config?.security?.trustProxy;
+    const trustProxy = compileTrust(electronState.config?.security?.trustProxy);
+    let warnedUntrustedProxy = false;
     // When each address started its recent sessions, oldest first
     const sessionStarts = new Map();
 
@@ -64,6 +76,16 @@ module.exports = function (electronState) {
     return function (socket) {
         if (electronState.getVerbose()) logger('[] Socket connected from %s', remote_ip());
 
+        // Behind a proxy that is not trusted, every client has the proxy's address: the
+        // session cap counts them all as one. Said once, with what the headers show, to
+        // tell how many proxies to trust.
+        const forwardedFor = socket.handshake.headers['x-forwarded-for'];
+        if (forwardedFor && !trustProxySet && !warnedUntrustedProxy) {
+            warnedUntrustedProxy = true;
+            logger('[] A connection came through a proxy (x-forwarded-for: %s, from %s), but TRUST_PROXY is not set, so every client counts as %s. Set it to the number of proxies in front of the server; see DEPLOY.md.',
+                forwardedFor, socket.handshake.address, socket.handshake.address);
+        }
+
         const events = allowance(EVENT_BURST, EVENT_RATE);
         const joins = allowance(JOIN_BURST, JOIN_RATE);
         let eventsDropped = 0;
@@ -72,19 +94,13 @@ module.exports = function (electronState) {
             return socket.handshake.headers['x-forwarded-for'] || socket.handshake.address;
         }
 
-        // The client's address, for counting what it does. A client writes what it likes
-        // into x-forwarded-for, and each proxy appends the address it was reached from:
-        // only as many entries from the right as there are trusted proxies are the
-        // proxies' own. As Express's trust proxy: no proxy trusted, the connection's own
-        // address; a number of hops, that many from the right; true, the leftmost.
+        // The client's address, for counting what it does, read as Express reads req.ip.
+        // A client writes what it likes into x-forwarded-for, and each proxy appends the
+        // address it was reached from: only the entries security.trustProxy says are
+        // trusted proxies' count. Without it, the connection's own address.
         function remote_address() {
-            const trusted = electronState.config?.security?.trustProxy;
-            const header = socket.handshake.headers['x-forwarded-for'];
-            if (!trusted || typeof header !== 'string') return socket.handshake.address;
-            const hops = [...header.split(',').map((a) => a.trim()).filter(Boolean), socket.handshake.address];
-            if (trusted === true) return hops[0];
-            const count = Number.isInteger(trusted) && trusted > 0 ? trusted : 1;
-            return hops[Math.max(0, hops.length - 1 - count)];
+            const request = { headers: socket.handshake.headers, socket: { remoteAddress: socket.handshake.address } };
+            return proxyaddr(request, trustProxy);
         }
 
         // socket.io does not catch what a handler throws, and an uncaught error ends the

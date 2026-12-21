@@ -389,3 +389,12 @@ test('behind a trusted proxy, sessions are counted by the address the proxy saw,
     assert.ok(startFrom(server, 'another001', '10.0.0.1', '203.0.113.8'));
 });
 
+test('a trusted proxy named by address counts sessions by the address it saw', (t) => {
+    t.mock.method(console, 'log', () => {});
+    const server = startServer(t, { security: { trustProxy: 'loopback' } });
+    const started = Array.from({ length: 12 }, (_, i) => startFrom(server, `named${String(i).padStart(5, '0')}`, '127.0.0.1', `192.0.2.${i}, 203.0.113.9`));
+    assert.equal(started.filter(Boolean).length, 10);
+    // A connection from elsewhere is not the proxy, and what it writes is not read
+    assert.ok(startFrom(server, 'direct0001', '198.51.100.4', '203.0.113.9'));
+});
+
