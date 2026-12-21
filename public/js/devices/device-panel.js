@@ -188,7 +188,7 @@ DevicePanel.panels = [];
 DevicePanel.freqFields = {
     freqBandLow: 'freq-low',
     freqBandHigh: 'freq-high',
-    freqCenterWidth: 'freq-width'
+    freqCenterWidth: 'freq-width',
 };
 
 // Keyboard shortcuts for max intensity: V/B = Channel A down/up, N/M = Channel B down/up,
@@ -198,10 +198,10 @@ const DEVICE_PANEL_KEYS = {
     v: { setting: 'maxIntensityA', delta: -1 },
     b: { setting: 'maxIntensityA', delta: 1 },
     n: { setting: 'maxIntensityB', delta: -1 },
-    m: { setting: 'maxIntensityB', delta: 1 }
+    m: { setting: 'maxIntensityB', delta: 1 },
 };
 
-document.addEventListener('keydown', function(e) {
+document.addEventListener('keydown', function (e) {
     // A keydown can come without a key, as Chrome's autofill sends one
     const key = typeof e.key === 'string' && DEVICE_PANEL_KEYS[e.key.toLowerCase()];
     if (!key) return;

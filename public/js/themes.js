@@ -1,22 +1,22 @@
 let lightTheme = true;
 function toggleTheme() {
-    const darkmodeStylesheet = document.getElementById("darkmode-stylesheet");
+    const darkmodeStylesheet = document.getElementById('darkmode-stylesheet');
 
     if (lightTheme) {
         lightTheme = false;
-        darkmodeStylesheet.href = "/css/styles-dark.css";
-        setThemeCookie("dark", 30); // Save the user's choice in a cookie
+        darkmodeStylesheet.href = '/css/styles-dark.css';
+        setThemeCookie('dark', 30); // Save the user's choice in a cookie
     } else {
         lightTheme = true;
-        darkmodeStylesheet.href = "";
-        setThemeCookie("light", 30); // Save the user's choice in a cookie
+        darkmodeStylesheet.href = '';
+        setThemeCookie('light', 30); // Save the user's choice in a cookie
     }
 }
 
 function loadTheme() {
     const savedTheme = getThemeCookie();
     if (savedTheme) {
-        if (savedTheme === "dark") {
+        if (savedTheme === 'dark') {
             lightTheme = true;
         } else {
             lightTheme = false;
@@ -27,16 +27,16 @@ function loadTheme() {
 
 
 function setThemeCookie(value, days) {
-    const name = "theme";
+    const name = 'theme';
     const d = new Date();
     d.setTime(d.getTime() + (days * 24 * 60 * 60 * 1000));
-    const expires = "expires=" + d.toUTCString();
-    document.cookie = name + "=" + value + ";" + expires + ";path=/";
+    const expires = 'expires=' + d.toUTCString();
+    document.cookie = name + '=' + value + ';' + expires + ';path=/';
 }
 
 function getThemeCookie() {
-    const name = "theme";
-    const nameEQ = name + "=";
+    const name = 'theme';
+    const nameEQ = name + '=';
     const ca = document.cookie.split(';');
     for (let i = 0; i < ca.length; i++) {
         let c = ca[i];
@@ -46,4 +46,4 @@ function getThemeCookie() {
     return null;
 }
 
-document.addEventListener("DOMContentLoaded", loadTheme);
+document.addEventListener('DOMContentLoaded', loadTheme);

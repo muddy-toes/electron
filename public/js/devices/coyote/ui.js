@@ -2,7 +2,7 @@
 // Handles UI bindings and updates for Coyote panel. What every device panel shares
 // (settings, sliders, frequency mapping, keys, errors) is DevicePanel, in device-panel.js.
 
-(function() {
+(function () {
     let panel = null;
 
     // Initialize when DOM is ready
@@ -37,7 +37,7 @@
     }
 
     // Enable Coyote BT - called from button click
-    window.enableCoyoteBT = function() {
+    window.enableCoyoteBT = function () {
         if (!panel) return;
         if (panel.isShown()) return panel.close(window.coyoteDisconnect);
 
@@ -80,7 +80,7 @@
                 disconnected: 'Status: Disconnected',
                 scanning: 'Status: Scanning...',
                 connecting: 'Status: Connecting...',
-                connected: 'Status: Connected to ' + (lastDeviceName || 'device')
+                connected: 'Status: Connected to ' + (lastDeviceName || 'device'),
             }[lastStatus];
         }
 
@@ -138,7 +138,8 @@
         // What keeps it silent goes first, so a closed panel shows it too
         const state = window.coyoteDevice.getState();
         const silent = window.coyoteDevice.eStopped ? '· E-STOPPED ' : isPausedWhilePlaying() ? '· audio paused ' : '';
-        summary.textContent = silent + '· A ' + state.intensityA + '/' + state.maxA + ' · B ' + state.intensityB + '/' + state.maxA;
+        summary.textContent = silent + '· A ' + state.intensityA + '/' + state.maxA + ' · B ' + state.intensityB + '/' +
+            state.maxA;
         // Escape can E-STOP without a click here
         updateResumeButton();
     }
@@ -152,11 +153,11 @@
     }
 
     // Global functions for onclick handlers
-    window.toggleCoyotePanel = function() {
+    window.toggleCoyotePanel = function () {
         if (panel) panel.toggle();
     };
 
-    window.coyoteScan = async function(version) {
+    window.coyoteScan = async function (version) {
         if (!panel) return;
         panel.clearError();
 
@@ -177,7 +178,7 @@
         }
     };
 
-    window.coyoteDisconnect = async function() {
+    window.coyoteDisconnect = async function () {
         try {
             await window.coyoteDevice.disconnect();
         } catch (e) {
@@ -185,7 +186,7 @@
         }
     };
 
-    window.coyoteEmergencyStop = async function() {
+    window.coyoteEmergencyStop = async function () {
         try {
             await window.coyoteDevice.emergencyStop();
             updateLiveValues();
@@ -194,7 +195,7 @@
         }
     };
 
-    window.coyoteResume = function() {
+    window.coyoteResume = function () {
         window.coyoteDevice.clearEmergencyStop();
         updateLiveValues();
     };
@@ -212,12 +213,12 @@
         }
     }
 
-    window.updateCoyoteSetting = function(setting, value) {
+    window.updateCoyoteSetting = function (setting, value) {
         if (panel) panel.updateSetting(setting, value);
     };
 
     // Frequency mapping mode toggle
-    window.setFreqMappingMode = function(mode) {
+    window.setFreqMappingMode = function (mode) {
         if (panel) panel.setFreqMappingMode(mode);
     };
 })();

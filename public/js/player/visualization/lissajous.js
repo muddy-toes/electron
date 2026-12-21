@@ -1,6 +1,5 @@
 // Utility function for determining common frequency plot limits for left and right channels
 function getFrequencyLimits() {
-
     let leftMin = leftOsc.getFreq();
     let leftMax = leftOsc.getFreq();
     let rightMin = rightOsc.getFreq();

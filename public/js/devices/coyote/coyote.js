@@ -9,8 +9,8 @@ class CoyoteDevice extends DeviceOutput {
         this.device = null;
         this.server = null;
         this.service = null;
-        this.version = null;  // 'v2' or 'v3'
-        this.eStopped = false;  // E-stop state - when true, send loop outputs zero
+        this.version = null; // 'v2' or 'v3'
+        this.eStopped = false; // E-stop state - when true, send loop outputs zero
 
         // The connect under way, or the one that made the link, and the number of the
         // last one started. Only the current attempt may touch the link or the status.
@@ -61,22 +61,22 @@ class CoyoteDevice extends DeviceOutput {
     // Default settings
     static get defaultSettings() {
         return {
-            maxIntensityA: 0,        // 0-100 percentage
+            maxIntensityA: 0, // 0-100 percentage
             maxIntensityB: 0,
-            freqBandLow: 300,         // Hz
-            freqBandHigh: 700,        // Hz
+            freqBandLow: 300, // Hz
+            freqBandHigh: 700, // Hz
             freqMappingMode: 'fixed', // 'fixed' or 'centered'
-            freqCenterWidth: 200,     // Hz (total width, so +/- half this from center)
+            freqCenterWidth: 200, // Hz (total width, so +/- half this from center)
             softRampEnabled: true,
-            softRampDuration: 5000,   // ms
-            panelCollapsed: true
+            softRampDuration: 5000, // ms
+            panelCollapsed: true,
         };
     }
 
     // Check if Web Bluetooth is supported
     static isSupported() {
         return typeof navigator !== 'undefined' &&
-               typeof navigator.bluetooth !== 'undefined';
+            typeof navigator.bluetooth !== 'undefined';
     }
 
     // Scan for V2 devices
@@ -117,7 +117,7 @@ class CoyoteDevice extends DeviceOutput {
             }
             device = await navigator.bluetooth.requestDevice({
                 filters,
-                optionalServices: [config.SERVICE_UUID]
+                optionalServices: [config.SERVICE_UUID],
             });
         } catch (e) {
             if (this.scanning !== scan) throw new Error(CoyoteDevice.cancelled);
@@ -176,7 +176,7 @@ class CoyoteDevice extends DeviceOutput {
             // This page is closing the link itself: its event is not a drop
             closing: false,
             eStopped,
-            connectedAt: null
+            connectedAt: null,
         };
         this.current = attempt;
 
@@ -186,8 +186,11 @@ class CoyoteDevice extends DeviceOutput {
         this.updateStatus('connecting');
 
         try {
-            const link = await withTimeout(this.openLink(attempt, config), CoyoteDevice.connectTimeout,
-                'The Coyote did not answer within ' + CoyoteDevice.connectTimeout / 1000 + ' seconds');
+            const link = await withTimeout(
+                this.openLink(attempt, config),
+                CoyoteDevice.connectTimeout,
+                'The Coyote did not answer within ' + CoyoteDevice.connectTimeout / 1000 + ' seconds',
+            );
 
             if (this.current !== attempt) {
                 throw new Error(CoyoteDevice.cancelled);
@@ -218,7 +221,6 @@ class CoyoteDevice extends DeviceOutput {
 
             // Start send loop
             this.startClock();
-
         } catch (e) {
             // Cancelled: the disconnect has reset the device already, and there is no
             // failure to show
@@ -278,8 +280,11 @@ class CoyoteDevice extends DeviceOutput {
     // The service and characteristics, and for a V3 its setup command written
     async fetchLink(attempt, server, config) {
         const link = { server, service: null, charIntensity: null, charWaveA: null, charWaveB: null, charWrite: null };
-        const service = link.service = await this.connectStep(attempt, 'finding the Coyote service',
-            () => server.getPrimaryService(config.SERVICE_UUID));
+        const service = link.service = await this.connectStep(
+            attempt,
+            'finding the Coyote service',
+            () => server.getPrimaryService(config.SERVICE_UUID),
+        );
 
         if (config === COYOTE_V2) {
             await this.connectStep(attempt, 'finding its characteristics', async () => {
@@ -288,17 +293,23 @@ class CoyoteDevice extends DeviceOutput {
                 link.charWaveB = await service.getCharacteristic(config.CHAR_WAVE_B);
             });
         } else {
-            const charWrite = link.charWrite = await this.connectStep(attempt, 'finding its characteristics',
-                () => service.getCharacteristic(config.CHAR_WRITE));
+            const charWrite = link.charWrite = await this.connectStep(
+                attempt,
+                'finding its characteristics',
+                () => service.getCharacteristic(config.CHAR_WRITE),
+            );
 
             // Send BF initialization command with maximum device soft limits.
             // Intensity control is handled in software via mapAmplitudeToIntensity().
             // BF soft limits persist across power cycles on the device, so we always
             // reset to maximum on connect to avoid leaving a restrictive limit behind.
             const bfCmd = this.v3Protocol.encodeBFCommand(
-                200, 200,  // Always max - software controls actual intensity
-                160, 160,  // Frequency balance
-                0, 0       // Intensity balance
+                200,
+                200, // Always max - software controls actual intensity
+                160,
+                160, // Frequency balance
+                0,
+                0, // Intensity balance
             );
             await this.connectStep(attempt, 'writing the setup command', () => charWrite.writeValue(bfCmd));
         }
@@ -352,7 +363,9 @@ class CoyoteDevice extends DeviceOutput {
             // system pairs. It finds out at its next step, or before it reports connected.
             attempt.drop = { at: this.attemptTime(attempt), step: attempt.step };
             attempt.drops++;
-            console.warn('Coyote connect: disconnect event at ' + Math.round(attempt.drop.at) + ' ms, while ' + attempt.step);
+            console.warn(
+                'Coyote connect: disconnect event at ' + Math.round(attempt.drop.at) + ' ms, while ' + attempt.step,
+            );
             return;
         }
         this.checkLinkLost();
@@ -451,7 +464,7 @@ class CoyoteDevice extends DeviceOutput {
     // Start soft ramp
     startSoftRamp() {
         super.startSoftRamp();
-        this.eStopped = false;  // Clear e-stop when starting ramp
+        this.eStopped = false; // Clear e-stop when starting ramp
         this.currentIntensityA = 0;
         this.currentIntensityB = 0;
     }
@@ -485,15 +498,23 @@ class CoyoteDevice extends DeviceOutput {
             if (this.version === 'v2') {
                 if (!packetDue) return;
 
-                this.currentIntensityA = mapAmplitudeToIntensity(output.ampA, this.settings.maxIntensityA, COYOTE_V2.MAX_INTENSITY);
-                this.currentIntensityB = mapAmplitudeToIntensity(output.ampB, this.settings.maxIntensityB, COYOTE_V2.MAX_INTENSITY);
+                this.currentIntensityA = mapAmplitudeToIntensity(
+                    output.ampA,
+                    this.settings.maxIntensityA,
+                    COYOTE_V2.MAX_INTENSITY,
+                );
+                this.currentIntensityB = mapAmplitudeToIntensity(
+                    output.ampB,
+                    this.settings.maxIntensityB,
+                    COYOTE_V2.MAX_INTENSITY,
+                );
                 this.writer.send({ v2: [this.currentIntensityA, this.currentIntensityB, periodA, periodB] });
             } else {
                 this.v3Slots.push({
                     ampA: output.ampA,
                     ampB: output.ampB,
                     periodA,
-                    periodB
+                    periodB,
                 });
                 if (this.v3Slots.length < SAMPLES_PER_PACKET) return;
 
@@ -503,7 +524,9 @@ class CoyoteDevice extends DeviceOutput {
             }
         } catch (e) {
             console.error('Coyote sample error:', e);
-            this.reportError(new Error('Could not read the audio for the Coyote (' + describeError(e) + ')', { cause: e }));
+            this.reportError(
+                new Error('Could not read the audio for the Coyote (' + describeError(e) + ')', { cause: e }),
+            );
 
             // A sample that throws goes out as silence, as the 2B's does, so the device
             // never plays on from the last level: the samples gathered go, and each
@@ -535,9 +558,12 @@ class CoyoteDevice extends DeviceOutput {
         this.currentIntensityB = Math.round(b.strength * b.waves[b.waves.length - 1] / 100);
 
         return this.v3Protocol.encodeB0Command(
-            a.strength, b.strength,
-            slots.map(slot => slot.periodA), a.waves,
-            slots.map(slot => slot.periodB), b.waves
+            a.strength,
+            b.strength,
+            slots.map(slot => slot.periodA),
+            a.waves,
+            slots.map(slot => slot.periodB),
+            b.waves,
         );
     }
 
@@ -547,7 +573,7 @@ class CoyoteDevice extends DeviceOutput {
         if (peak <= 0) return { strength: 0, waves: amps.map(() => 0) };
         return {
             strength: mapAmplitudeToIntensity(peak, maxPercent, COYOTE_V3.MAX_INTENSITY),
-            waves: amps.map(amp => Math.round(Math.max(amp, 0) / peak * 100))
+            waves: amps.map(amp => Math.round(Math.max(amp, 0) / peak * 100)),
         };
     }
 
@@ -603,7 +629,7 @@ class CoyoteDevice extends DeviceOutput {
             intensityA: this.currentIntensityA,
             intensityB: this.currentIntensityB,
             maxA: this.version === 'v2' ? COYOTE_V2.MAX_INTENSITY : COYOTE_V3.MAX_INTENSITY,
-            ramping: this.ramping
+            ramping: this.ramping,
         };
     }
 }

@@ -62,7 +62,9 @@ for (const events of ['sync', 'async']) {
     test(`connected is false before the drop event fires (${events})`, async () => {
         const { bt, device } = await connectedFake({ events });
         let seen = null;
-        device.addEventListener('gattserverdisconnected', () => { seen = device.gatt.connected; });
+        device.addEventListener('gattserverdisconnected', () => {
+            seen = device.gatt.connected;
+        });
         assert.equal(device.gatt.connected, true);
         bt.drop();
         assert.equal(device.gatt.connected, false);
@@ -104,7 +106,11 @@ test('a lateAbort hold delivers its AbortError only when asked', async () => {
     const device = await bt.requestDevice({});
     const held = bt.hold('connect', { lateAbort: true });
     let outcome = null;
-    device.gatt.connect().then(() => { outcome = 'resolved'; }, e => { outcome = e.name; });
+    device.gatt.connect().then(() => {
+        outcome = 'resolved';
+    }, e => {
+        outcome = e.name;
+    });
     await held.called;
     device.gatt.disconnect();
     await settle();
@@ -226,7 +232,7 @@ test('records writes and gatt.disconnect() calls', async () => {
     assert.equal(bt.disconnectCalls, 2);
     assert.deepEqual(bt.writes.map(write => [write.method, write.bytes]), [
         ['writeValue', [1, 2]],
-        ['writeValueWithoutResponse', [3]]
+        ['writeValueWithoutResponse', [3]],
     ]);
     assert.equal(bt.packets().length, 1);
 });

@@ -108,8 +108,12 @@ module.exports = function (electronState) {
         const forwardedFor = socket.handshake.headers['x-forwarded-for'];
         if (forwardedFor && !trustProxySet && !warnedUntrustedProxy) {
             warnedUntrustedProxy = true;
-            logger('[] A connection came through a proxy (x-forwarded-for: %s, from %s), but TRUST_PROXY is not set, so every client counts as %s. Set it to the number of proxies in front of the server; see docs/DEPLOY.md.',
-                forwardedFor, socket.handshake.address, socket.handshake.address);
+            logger(
+                '[] A connection came through a proxy (x-forwarded-for: %s, from %s), but TRUST_PROXY is not set, so every client counts as %s. Set it to the number of proxies in front of the server; see docs/DEPLOY.md.',
+                forwardedFor,
+                socket.handshake.address,
+                socket.handshake.address,
+            );
         }
 
         const events = allowance(EVENT_BURST, EVENT_RATE);
@@ -137,14 +141,20 @@ module.exports = function (electronState) {
                 try {
                     handler(...args);
                 } catch (err) {
-                    logger('[%s] Error handling %s from %s: %s', args[0]?.sessId || '', eventName, remote_ip(), err?.stack || err);
+                    logger(
+                        '[%s] Error handling %s from %s: %s',
+                        args[0]?.sessId || '',
+                        eventName,
+                        remote_ip(),
+                        err?.stack || err,
+                    );
                 }
             });
         }
 
         function updateRidersFlags(sessId) {
-            const flags = electronState.getSessionFlags(sessId)
-            if (electronState.getVerbose()) logger("[%s] updateRidersFlags, flags=%o", sessId, flags);
+            const flags = electronState.getSessionFlags(sessId);
+            if (electronState.getVerbose()) logger('[%s] updateRidersFlags, flags=%o', sessId, flags);
 
             electronState.getRiderSockets(sessId).forEach(function (s) {
                 s.emit('updateFlags', flags);
@@ -167,7 +177,8 @@ module.exports = function (electronState) {
                 socket.emit('right', channelMessageAfter(lastRight.message, now - lastRight.at));
             }
 
-            if (electronState.getVerbose()) logger("[%s] sending updateFlags: %o", sessId, electronState.getSessionFlags(sessId));
+            if (electronState.getVerbose())
+                logger('[%s] sending updateFlags: %o', sessId, electronState.getSessionFlags(sessId));
             socket.emit('updateFlags', electronState.getSessionFlags(sessId));
 
             if (!electronState.driverTokenExists(sessId)) {
@@ -182,13 +193,24 @@ module.exports = function (electronState) {
         // Payloads are flat, so one nested deeply is dropped too: relaying it to riders
         // would overflow the stack in socket.io's encoder and take the server down.
         socket.use(function ([eventName, msg], next) {
-            if (!msg || typeof msg !== 'object' || typeof msg.sessId !== 'string' || !validSessId(msg.sessId) || nestedTooDeep(msg)) {
+            if (
+                !msg || typeof msg !== 'object' || typeof msg.sessId !== 'string' || !validSessId(msg.sessId) ||
+                nestedTooDeep(msg)
+            ) {
                 if (electronState.getVerbose()) logger('[] Dropped malformed %s event from %s', eventName, remote_ip());
                 return;
             }
             if (!(JOIN_EVENTS.has(eventName) ? joins : events).take()) {
                 // logged on the first drop and every hundredth after, not on each
-                if (eventsDropped++ % 100 === 0) logger('[%s] Dropped %s from %s: over %d events a second (%d dropped)', msg.sessId, eventName, remote_ip(), EVENT_RATE, eventsDropped);
+                if (eventsDropped++ % 100 === 0)
+                    logger(
+                        '[%s] Dropped %s from %s: over %d events a second (%d dropped)',
+                        msg.sessId,
+                        eventName,
+                        remote_ip(),
+                        EVENT_RATE,
+                        eventsDropped,
+                    );
                 return;
             }
             next();
@@ -213,14 +235,23 @@ module.exports = function (electronState) {
 
             // store the socket for this new rider
             electronState.addRiderSocket(sessId, socket);
-            logger('[%s] User APPROVED as rider from %s (session riders: %d)', sessId, remote_ip(), electronState.getRiderSockets(sessId).length);
+            logger(
+                '[%s] User APPROVED as rider from %s (session riders: %d)',
+                sessId,
+                remote_ip(),
+                electronState.getRiderSockets(sessId).length,
+            );
         });
 
         // ====== requestLast ======
         // send the last status for the left & right channels so this new rider
         // is synchronized with the current status
         on('requestLast', function (msg) {
-            if (!msg.sessId || (!electronState.validateRider(msg.sessId, socket) && electronState.getDriverSocket(msg.sessId) !== socket)) {
+            if (
+                !msg.sessId ||
+                (!electronState.validateRider(msg.sessId, socket) &&
+                    electronState.getDriverSocket(msg.sessId) !== socket)
+            ) {
                 return;
             }
             sendLast(msg.sessId, socket);
@@ -236,36 +267,54 @@ module.exports = function (electronState) {
             // Why, so the page can say: 'invalid', 'sessionLimit', or 'driven' by someone else
             if (sessId.match(/^AUTO/)) {
                 socket.emit('driverRejected', { reason: 'invalid' });
-                logger('[%s] User REJECTED as driver from %s.  Cannot manually drive an AUTO session.', sessId, remote_ip());
-
-            } else if( !validSessId(sessId) ) {
+                logger(
+                    '[%s] User REJECTED as driver from %s.  Cannot manually drive an AUTO session.',
+                    sessId,
+                    remote_ip(),
+                );
+            } else if (!validSessId(sessId)) {
                 socket.emit('driverRejected', { reason: 'invalid' });
                 logger('[%s] Invalid sessId received.  REJECTED driver from %s.', sessId, remote_ip());
-            } else if( electronState.validateDriverToken(sessId, msg.driverToken) ) {
+            } else if (electronState.validateDriverToken(sessId, msg.driverToken)) {
                 electronState.setDriverSocket(msg.sessId, socket);
                 socket.emit('driverToken', msg.driverToken);
-                logger('[%s] User RECONNECTED as driver from %s (session riders: %d)', sessId, remote_ip(), electronState.getRiderSockets(msg.sessId).length);
+                logger(
+                    '[%s] User RECONNECTED as driver from %s (session riders: %d)',
+                    sessId,
+                    remote_ip(),
+                    electronState.getRiderSockets(msg.sessId).length,
+                );
                 // A page resuming after a dropped connection keeps its own settings
                 sendLast(msg.sessId, socket, msg.resume !== true);
                 electronState.getRiderSockets(msg.sessId).forEach(function (s) {
                     s.emit('driverReturned');
                 });
-
-            } else if (!electronState.driverTokenExists(sessId) && !electronState.sessionActive(sessId) && !mayStartSession(remote_address(), sessId)) {
+            } else if (
+                !electronState.driverTokenExists(sessId) && !electronState.sessionActive(sessId) &&
+                !mayStartSession(remote_address(), sessId)
+            ) {
                 socket.emit('driverRejected', { reason: 'sessionLimit' });
-                logger('[%s] User REJECTED as driver from %s.  Already started %d sessions this hour.', sessId, remote_ip(), MAX_NEW_SESSIONS_PER_ADDRESS);
-
+                logger(
+                    '[%s] User REJECTED as driver from %s.  Already started %d sessions this hour.',
+                    sessId,
+                    remote_ip(),
+                    MAX_NEW_SESSIONS_PER_ADDRESS,
+                );
             } else if (!electronState.driverTokenExists(sessId)) {
                 const token = generateToken();
                 electronState.addDriverToken(sessId, token, socket);
                 socket.emit('driverToken', token);
                 sendLast(msg.sessId, socket, msg.resume !== true);
-                logger('[%s] User APPROVED as driver from %s (session riders: %d)', sessId, remote_ip(), electronState.getRiderSockets(msg.sessId).length);
+                logger(
+                    '[%s] User APPROVED as driver from %s (session riders: %d)',
+                    sessId,
+                    remote_ip(),
+                    electronState.getRiderSockets(msg.sessId).length,
+                );
                 electronState.getRiderSockets(msg.sessId).forEach(function (s) {
                     s.emit('driverGained');
                 });
                 socket.emit('updateFlags', electronState.getSessionFlags(msg.sessId));
-
             } else {
                 socket.emit('driverRejected', { reason: 'driven' });
                 logger('[%s] User REJECTED as driver from %s', sessId, remote_ip());
@@ -273,21 +322,21 @@ module.exports = function (electronState) {
         });
 
         // ====== getSessionMessages ======
-        on('getSessionMessages', function(msg) {
+        on('getSessionMessages', function (msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
             const sessId = msg.sessId;
-            if (electronState.getVerbose()) logger("[%s] getSessionMessages", sessId);
+            if (electronState.getVerbose()) logger('[%s] getSessionMessages', sessId);
             socket.emit('sessionMessages', electronState.getSessionMessages(sessId));
         });
 
         // ====== clearSessionMessages ======
-        on('clearSessionMessages', function(msg) {
+        on('clearSessionMessages', function (msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
-            if (electronState.getVerbose()) logger("[%s] clearLastMessages", msg.sessId);
+            if (electronState.getVerbose()) logger('[%s] clearLastMessages', msg.sessId);
             // The channels as they stand are kept, as when a script ends: riders who join
             // or reconnect are sent them
             electronState.clearLastMessages(msg.sessId, { keepChannels: true });
@@ -295,52 +344,56 @@ module.exports = function (electronState) {
         });
 
         // ====== setPublicSession ======
-        on('setPublicSession', function(msg) {
+        on('setPublicSession', function (msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
-            if (electronState.getVerbose()) logger("[%s] publicSession=%o", msg.sessId, msg.publicSession);
+            if (electronState.getVerbose()) logger('[%s] publicSession=%o', msg.sessId, msg.publicSession);
             electronState.setSessionFlag(msg.sessId, 'publicSession', msg.publicSession ? true : false);
         });
 
         // ====== setBlindfoldRiders ======
-        on('setBlindfoldRiders', function(msg) {
+        on('setBlindfoldRiders', function (msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
-            if (electronState.getVerbose()) logger("[%s] blindfoldRiders=%o", msg.sessId, msg.blindfoldRiders);
+            if (electronState.getVerbose()) logger('[%s] blindfoldRiders=%o', msg.sessId, msg.blindfoldRiders);
             electronState.setSessionFlag(msg.sessId, 'blindfoldRiders', msg.blindfoldRiders ? true : false);
-            
+
             updateRidersFlags(msg.sessId);
         });
 
         // ====== setPromode ======
-        on('setPromode', function(msg) {
+        on('setPromode', function (msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
-            if (electronState.getVerbose()) logger("[%s] setPromode=%o", msg.sessId, msg.proMode);
+            if (electronState.getVerbose()) logger('[%s] setPromode=%o', msg.sessId, msg.proMode);
             electronState.setSessionFlag(msg.sessId, 'proMode', msg.proMode ? true : false);
             updateRidersFlags(msg.sessId);
         });
 
         // ====== setSettings ======
-        on('setSettings', function(msg) {
-            if (!msg || typeof msg.sessId !== 'string' || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
+        on('setSettings', function (msg) {
+            if (
+                !msg || typeof msg.sessId !== 'string' ||
+                !electronState.validateDriverToken(msg.sessId, msg.driverToken)
+            ) {
                 return;
             }
             const currentFlags = electronState.getSessionFlags(msg.sessId);
 
             let name = msg.driverName;
             if (!name || typeof name !== 'string')
-                name = ""
+                name = '';
             else
                 name = name.replace(/[^A-Za-z0-9' !@.\^\&\-]/g, '').slice(0, 100);
 
-            if (name === "")
-              name = "Anonymous";
+            if (name === '')
+                name = 'Anonymous';
 
-            if (electronState.getVerbose() && currentFlags['driverName'] != name) logger("[%s] setSettings driverName, raw=%o, processed=%o", msg.sessId, msg.driverName, name);
+            if (electronState.getVerbose() && currentFlags['driverName'] != name)
+                logger('[%s] setSettings driverName, raw=%o, processed=%o', msg.sessId, msg.driverName, name);
             electronState.setSessionFlag(msg.sessId, 'driverName', name);
 
             // camUrl and driverComments are left unchanged when missing or not a string
@@ -358,13 +411,20 @@ module.exports = function (electronState) {
                         url = '';
                 }
 
-                if (electronState.getVerbose() && currentFlags['camUrl'] != url) logger("[%s] setSettings camUrl, raw=%o, processed=%o", msg.sessId, msg.camUrl, url);
+                if (electronState.getVerbose() && currentFlags['camUrl'] != url)
+                    logger('[%s] setSettings camUrl, raw=%o, processed=%o', msg.sessId, msg.camUrl, url);
                 electronState.setSessionFlag(msg.sessId, 'camUrl', url);
             }
 
             if (typeof msg.driverComments === 'string') {
                 let comments = msg.driverComments.slice(0, 100);
-                if (electronState.getVerbose() && currentFlags['driverComments'] != comments) logger("[%s] setSettings driverComments, raw=%o, processed=%o", msg.sessId, msg.driverComments, comments);
+                if (electronState.getVerbose() && currentFlags['driverComments'] != comments)
+                    logger(
+                        '[%s] setSettings driverComments, raw=%o, processed=%o',
+                        msg.sessId,
+                        msg.driverComments,
+                        comments,
+                    );
                 electronState.setSessionFlag(msg.sessId, 'driverComments', comments);
             }
 
@@ -373,7 +433,7 @@ module.exports = function (electronState) {
         });
 
         // ====== setFilePlaying ======
-        on('setFilePlaying', function(msg) {
+        on('setFilePlaying', function (msg) {
             if (!msg.sessId || !electronState.validateDriverToken(msg.sessId, msg.driverToken)) {
                 return;
             }
@@ -391,8 +451,14 @@ module.exports = function (electronState) {
                 filedriver = filedriver.replace(/[^A-Za-z0-9' !@.\^\&\-]/g, '');
 
             if (electronState.getVerbose())
-                logger("[%s] setFilePlaying, raw_fileinfo=%o, processed_fileinfo=%o, raw_filedriver=%o, processed_filedriver=%o",
-                            msg.sessId, msg.filePlaying, fileinfo, msg.fileDriver, filedriver);
+                logger(
+                    '[%s] setFilePlaying, raw_fileinfo=%o, processed_fileinfo=%o, raw_filedriver=%o, processed_filedriver=%o',
+                    msg.sessId,
+                    msg.filePlaying,
+                    fileinfo,
+                    msg.fileDriver,
+                    filedriver,
+                );
 
             electronState.setSessionFlag(msg.sessId, 'filePlaying', fileinfo);
             electronState.setSessionFlag(msg.sessId, 'fileDriver', filedriver);
@@ -403,7 +469,7 @@ module.exports = function (electronState) {
             // driver has just faded the channels out, and a rider who reconnects now has
             // to be sent that, not nothing, or it plays on at the script's last step.
             if (fileinfo == '') {
-                if (electronState.getVerbose()) logger("[%s] clearLastMessages on setFilePlaying to blank", msg.sessId);
+                if (electronState.getVerbose()) logger('[%s] clearLastMessages on setFilePlaying to blank', msg.sessId);
                 electronState.clearLastMessages(msg.sessId, { keepChannels: true });
             }
         });
@@ -416,7 +482,7 @@ module.exports = function (electronState) {
             }
 
             const update = electronState.forRiders(cleanChannelMessage(msg));
-            if (electronState.getVerbose()) logger("[%s] left, %o", msg.sessId, JSON.stringify(update));
+            if (electronState.getVerbose()) logger('[%s] left, %o', msg.sessId, JSON.stringify(update));
 
             // store the current status of the left channel for the future
             electronState.storeLastMessage(msg.sessId, 'left', update);
@@ -434,7 +500,7 @@ module.exports = function (electronState) {
             }
 
             const update = electronState.forRiders(cleanChannelMessage(msg));
-            if (electronState.getVerbose()) logger("[%s] right, %o", msg.sessId, JSON.stringify(update));
+            if (electronState.getVerbose()) logger('[%s] right, %o', msg.sessId, JSON.stringify(update));
 
             // store the current status of the right channel for the future
             electronState.storeLastMessage(msg.sessId, 'right', update);
@@ -452,7 +518,7 @@ module.exports = function (electronState) {
             }
 
             const pain = cleanPainMessage(msg);
-            if (electronState.getVerbose()) logger("[%s] pain-left, %o", msg.sessId, JSON.stringify(pain));
+            if (electronState.getVerbose()) logger('[%s] pain-left, %o', msg.sessId, JSON.stringify(pain));
             if (!pain) return;
             electronState.storeLastMessage(msg.sessId, 'pain-left', pain);
             electronState.getRiderSockets(msg.sessId).forEach(function (s) {
@@ -468,7 +534,7 @@ module.exports = function (electronState) {
             }
 
             const pain = cleanPainMessage(msg);
-            if (electronState.getVerbose()) logger("[%s] pain-right, %o", msg.sessId, JSON.stringify(pain));
+            if (electronState.getVerbose()) logger('[%s] pain-right, %o', msg.sessId, JSON.stringify(pain));
             if (!pain) return;
             electronState.storeLastMessage(msg.sessId, 'pain-right', pain);
             electronState.getRiderSockets(msg.sessId).forEach(function (s) {
@@ -484,12 +550,17 @@ module.exports = function (electronState) {
 
             const secs = cleanBottleSeconds(msg.bottleDuration);
 
-            if (electronState.getVerbose()) logger("[%s] triggerBottle, raw_duration=%o, processed_duration=%o", msg.sessId, msg.bottleDuration, secs);
+            if (electronState.getVerbose())
+                logger(
+                    '[%s] triggerBottle, raw_duration=%o, processed_duration=%o',
+                    msg.sessId,
+                    msg.bottleDuration,
+                    secs,
+                );
             electronState.storeLastMessage(msg.sessId, 'bottle', { bottleDuration: secs });
             electronState.getRiderSockets(msg.sessId).forEach(function (s) {
                 s.emit('bottle', { bottleDuration: secs });
             });
-          
         });
 
         // ====== getRiderCount ======

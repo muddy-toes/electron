@@ -3,16 +3,16 @@
 // category exclusion, emoji filtering, and pre-seedable recently-used.
 
 const STANDARD_GROUPS = [
-    { id: 0, name: 'smileys',    label: 'Smileys & Emotion', icon: '\u{1F600}' },
-    { id: 1, name: 'people',     label: 'People & Body',     icon: '\u{1F44B}' },
+    { id: 0, name: 'smileys', label: 'Smileys & Emotion', icon: '\u{1F600}' },
+    { id: 1, name: 'people', label: 'People & Body', icon: '\u{1F44B}' },
     // group 2 is "Component" (skin tones, hair) - intentionally excluded
-    { id: 3, name: 'animals',    label: 'Animals & Nature',  icon: '\u{1F431}' },
-    { id: 4, name: 'food',       label: 'Food & Drink',      icon: '\u{1F34E}' },
-    { id: 5, name: 'travel',     label: 'Travel & Places',   icon: '\u{1F3E0}' },
-    { id: 6, name: 'activities', label: 'Activities',         icon: '\u26BD' },
-    { id: 7, name: 'objects',    label: 'Objects',            icon: '\u{1F4DD}' },
-    { id: 8, name: 'symbols',    label: 'Symbols',            icon: '\u2764\uFE0F' },
-    { id: 9, name: 'flags',      label: 'Flags',              icon: '\u{1F3C1}' }
+    { id: 3, name: 'animals', label: 'Animals & Nature', icon: '\u{1F431}' },
+    { id: 4, name: 'food', label: 'Food & Drink', icon: '\u{1F34E}' },
+    { id: 5, name: 'travel', label: 'Travel & Places', icon: '\u{1F3E0}' },
+    { id: 6, name: 'activities', label: 'Activities', icon: '\u26BD' },
+    { id: 7, name: 'objects', label: 'Objects', icon: '\u{1F4DD}' },
+    { id: 8, name: 'symbols', label: 'Symbols', icon: '\u2764\uFE0F' },
+    { id: 9, name: 'flags', label: 'Flags', icon: '\u{1F3C1}' },
 ];
 
 // Module-level cache for emoji data
@@ -61,7 +61,7 @@ function buildSearchIndex() {
             annotation: entry.annotation || '',
             group: entry.group,
             order: entry.order,
-            tokens: [...new Set(parts)]
+            tokens: [...new Set(parts)],
         });
     }
 }
@@ -72,12 +72,12 @@ const DEFAULT_OPTIONS = {
         enabled: true,
         maxCount: 32,
         storageKey: 'electron-recent-emoji',
-        defaultEmoji: []
+        defaultEmoji: [],
     },
     excludeCategories: [],
     includeEmoji: null,
     excludeEmoji: null,
-    onEmojiClick: function () {}
+    onEmojiClick: function () {},
 };
 
 export default class EmojiPicker {
@@ -86,8 +86,9 @@ export default class EmojiPicker {
         this.options = Object.assign({}, DEFAULT_OPTIONS, options);
         // Deep-merge recentlyUsed since it's nested
         this.options.recentlyUsed = Object.assign(
-            {}, DEFAULT_OPTIONS.recentlyUsed,
-            options && options.recentlyUsed ? options.recentlyUsed : {}
+            {},
+            DEFAULT_OPTIONS.recentlyUsed,
+            options && options.recentlyUsed ? options.recentlyUsed : {},
         );
 
         this.el = null;
@@ -102,7 +103,9 @@ export default class EmojiPicker {
 
         // Expand 'all' shorthand for excludeCategories
         if (this.options.excludeCategories === 'all') {
-            this.options.excludeCategories = STANDARD_GROUPS.map(function (g) { return g.name; });
+            this.options.excludeCategories = STANDARD_GROUPS.map(function (g) {
+                return g.name;
+            });
         }
 
         // Pre-compute filter sets
@@ -123,7 +126,10 @@ export default class EmojiPicker {
 
     _loadRecent() {
         const opts = this.options.recentlyUsed;
-        if (!opts.enabled) { this.recentEmoji = []; return; }
+        if (!opts.enabled) {
+            this.recentEmoji = [];
+            return;
+        }
 
         try {
             const stored = localStorage.getItem(opts.storageKey);
@@ -150,7 +156,12 @@ export default class EmojiPicker {
     _addToRecent(unicode) {
         const opts = this.options.recentlyUsed;
         if (!opts.enabled) return;
-        this.recentEmoji = [unicode, ...this.recentEmoji.filter(function (e) { return e !== unicode; })];
+        this.recentEmoji = [
+            unicode,
+            ...this.recentEmoji.filter(function (e) {
+                return e !== unicode;
+            }),
+        ];
         if (this.recentEmoji.length > opts.maxCount) {
             this.recentEmoji = this.recentEmoji.slice(0, opts.maxCount);
         }
@@ -171,7 +182,9 @@ export default class EmojiPicker {
         this.searchInput.type = 'text';
         this.searchInput.placeholder = 'Search emoji...';
         var self = this;
-        this.searchInput.addEventListener('input', function () { self._onSearchInput(); });
+        this.searchInput.addEventListener('input', function () {
+            self._onSearchInput();
+        });
         searchWrap.appendChild(this.searchInput);
         this.el.appendChild(searchWrap);
 
@@ -207,7 +220,9 @@ export default class EmojiPicker {
         }
 
         // Prevent clicks inside picker from bubbling (so outside-click-to-close works)
-        this.el.addEventListener('click', function (e) { e.stopPropagation(); });
+        this.el.addEventListener('click', function (e) {
+            e.stopPropagation();
+        });
 
         this.container.appendChild(this.el);
     }
@@ -236,7 +251,9 @@ export default class EmojiPicker {
         btn.dataset.tabId = id;
         btn.title = title;
         btn.textContent = icon;
-        btn.addEventListener('click', function () { self._selectTab(id); });
+        btn.addEventListener('click', function () {
+            self._selectTab(id);
+        });
         this.tabBar.appendChild(btn);
     }
 
@@ -279,11 +296,15 @@ export default class EmojiPicker {
 
         if (this._includeSet) {
             var incl = this._includeSet;
-            result = result.filter(function (e) { return incl.has(e.emoji); });
+            result = result.filter(function (e) {
+                return incl.has(e.emoji);
+            });
         }
         if (this._excludeSet) {
             var excl = this._excludeSet;
-            result = result.filter(function (e) { return !excl.has(e.emoji); });
+            result = result.filter(function (e) {
+                return !excl.has(e.emoji);
+            });
         }
 
         return result;
@@ -324,8 +345,12 @@ export default class EmojiPicker {
         if (match) {
             var groupId = parseInt(match[1]);
             var filtered = this._getFilteredEmoji()
-                .filter(function (e) { return e.group === groupId; })
-                .sort(function (a, b) { return a.order - b.order; });
+                .filter(function (e) {
+                    return e.group === groupId;
+                })
+                .sort(function (a, b) {
+                    return a.order - b.order;
+                });
             this._renderEmojiGrid(filtered);
         }
     }
@@ -338,14 +363,18 @@ export default class EmojiPicker {
         var filtered = this._getFilteredEmoji();
 
         // Also include custom tab emoji in search by looking them up in the index
-        var filteredSet = new Set(filtered.map(function (e) { return e.emoji; }));
+        var filteredSet = new Set(filtered.map(function (e) {
+            return e.emoji;
+        }));
         var customExtra = [];
         for (var i = 0; i < this.options.customTabs.length; i++) {
             var tab = this.options.customTabs[i];
             for (var j = 0; j < tab.emoji.length; j++) {
                 if (!filteredSet.has(tab.emoji[j])) {
                     // Look up in search index for tokens
-                    var indexed = searchIndex.find(function (e) { return e.emoji === tab.emoji[j]; });
+                    var indexed = searchIndex.find(function (e) {
+                        return e.emoji === tab.emoji[j];
+                    });
                     if (indexed) customExtra.push(indexed);
                 }
             }
@@ -359,7 +388,9 @@ export default class EmojiPicker {
                     return token.indexOf(qt) === 0;
                 });
             });
-        }).sort(function (a, b) { return a.order - b.order; });
+        }).sort(function (a, b) {
+            return a.order - b.order;
+        });
 
         this._renderEmojiGrid(results);
     }
@@ -375,7 +406,9 @@ export default class EmojiPicker {
                 btn.className = 'ep-emoji';
                 btn.textContent = entry.emoji;
                 btn.title = entry.annotation || '';
-                btn.addEventListener('click', function () { self._onEmojiClick(entry); });
+                btn.addEventListener('click', function () {
+                    self._onEmojiClick(entry);
+                });
                 grid.appendChild(btn);
             })(emojiList[i]);
         }

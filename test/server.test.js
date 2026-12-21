@@ -48,8 +48,21 @@ test('a session ID that names a built-in property of an object reaches no handle
     const server = startServer(t);
     const socket = server.connect();
     for (const sessId of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) {
-        for (const event of ['registerRider', 'requestLast', 'trafficLight', 'emojiResponse', 'registerDriver', 'left', 'getRiderCount']) {
-            assert.doesNotThrow(() => socket.receive(event, { sessId, color: 'G', emoji: '🙂' }), `${event} with ${sessId}`);
+        for (
+            const event of [
+                'registerRider',
+                'requestLast',
+                'trafficLight',
+                'emojiResponse',
+                'registerDriver',
+                'left',
+                'getRiderCount',
+            ]
+        ) {
+            assert.doesNotThrow(
+                () => socket.receive(event, { sessId, color: 'G', emoji: '🙂' }),
+                `${event} with ${sessId}`,
+            );
         }
     }
     assert.deepEqual(socket.sent, []);
@@ -81,7 +94,9 @@ test('a rider of a driven session is approved and can set a traffic light', (t) 
 test('an error thrown while handling an event is logged, not passed to socket.io', (t) => {
     const server = startServer(t);
     const { driver, token } = drive(server, 'abcdefghij');
-    server.state.storeLastMessage = () => { throw new Error('disk full'); };
+    server.state.storeLastMessage = () => {
+        throw new Error('disk full');
+    };
     t.mock.method(console, 'log', () => {});
     assert.doesNotThrow(() => driver.receive('left', { sessId: 'abcdefghij', driverToken: token, volume: 50 }));
     assert.ok(console.log.mock.calls.some((call) => String(call.arguments.at(-1)).includes('disk full')));
@@ -234,7 +249,7 @@ test('an automated session ended by a restart is not saved as a recording', (t) 
     assert.deepEqual(fs.existsSync(saved) ? fs.readdirSync(saved) : [], []);
 });
 
-test('a driver page resuming after a dropped connection is not sent the session\'s last settings', (t) => {
+test("a driver page resuming after a dropped connection is not sent the session's last settings", (t) => {
     const server = startServer(t);
     const { driver, token } = drive(server, 'resuming01');
     driver.receive('left', { sessId: 'resuming01', driverToken: token, active: true, volume: 50 });
@@ -258,7 +273,16 @@ test('a rider who joins during or after a ramp is sent the channel where the ram
     const server = startServer(t);
     const { driver, token } = drive(server, 'rampramp01');
     // A pause: fade from 70 to silence at 10 a second, and the frequency down at 5 a tick
-    driver.receive('left', { sessId: 'rampramp01', driverToken: token, active: true, volume: 70, rampTarget: 0, rampRate: 10, freq: 500, freqRampRate: -5 });
+    driver.receive('left', {
+        sessId: 'rampramp01',
+        driverToken: token,
+        active: true,
+        volume: 70,
+        rampTarget: 0,
+        rampRate: 10,
+        freq: 500,
+        freqRampRate: -5,
+    });
 
     t.mock.timers.tick(3000);
     const [early] = ride(server, 'rampramp01');
@@ -281,7 +305,12 @@ test('a rider who joins during or after a ramp is sent the channel where the ram
 test('when a script ends, a rider who reconnects is still sent the channels as the driver left them', (t) => {
     const server = startServer(t);
     const { driver, token } = drive(server, 'scripted01');
-    driver.receive('setFilePlaying', { sessId: 'scripted01', driverToken: token, filePlaying: 'a script', fileDriver: 'someone' });
+    driver.receive('setFilePlaying', {
+        sessId: 'scripted01',
+        driverToken: token,
+        filePlaying: 'a script',
+        fileDriver: 'someone',
+    });
     driver.receive('left', { sessId: 'scripted01', driverToken: token, active: true, volume: 80 });
     driver.receive('left', { sessId: 'scripted01', driverToken: token, active: false, volume: 80 });
     driver.receive('setFilePlaying', { sessId: 'scripted01', driverToken: token, filePlaying: '', fileDriver: '' });
@@ -291,7 +320,7 @@ test('when a script ends, a rider who reconnects is still sent the channels as t
     assert.deepEqual(rider.sentNamed('left').map((m) => m.active), [false]);
 });
 
-test('when the driver clears the session\'s steps, a rider who joins is still sent the channels', (t) => {
+test("when the driver clears the session's steps, a rider who joins is still sent the channels", (t) => {
     const server = startServer(t);
     const { driver, token } = drive(server, 'clearing01');
     driver.receive('left', { sessId: 'clearing01', driverToken: token, active: true, volume: 40 });
@@ -307,24 +336,59 @@ test('a channel update reaches riders with the fields the player reads, and no o
     const { driver, token } = drive(server, 'channels01');
     const [rider] = ride(server, 'channels01');
     driver.receive('left', {
-        sessId: 'channels01', driverToken: token, active: true, volume: 40, freq: '800', amType: 'sine',
-        amDepth: null, fmType: '<script>', tOn: 'soon', extra: 'x'.repeat(1000),
+        sessId: 'channels01',
+        driverToken: token,
+        active: true,
+        volume: 40,
+        freq: '800',
+        amType: 'sine',
+        amDepth: null,
+        fmType: '<script>',
+        tOn: 'soon',
+        extra: 'x'.repeat(1000),
     });
     assert.deepEqual(rider.sentNamed('left'), [{
-        sessId: 'channels01', active: true, volume: 40, freq: 800, amType: 'sine', amDepth: null, fmType: 'none', tOn: null,
+        sessId: 'channels01',
+        active: true,
+        volume: 40,
+        freq: 800,
+        amType: 'sine',
+        amDepth: null,
+        fmType: 'none',
+        tOn: null,
     }]);
 });
 
-test('a pain update reaches riders in the pain tool\'s ranges, or not at all', (t) => {
+test("a pain update reaches riders in the pain tool's ranges, or not at all", (t) => {
     const server = startServer(t);
     const { driver, token } = drive(server, 'painpain01');
     const [rider] = ride(server, 'painpain01');
-    const pain = { sessId: 'painpain01', driverToken: token, frequency: 1600, shockDuration: 0.05, timeBetweenShocks: 0.3 };
+    const pain = {
+        sessId: 'painpain01',
+        driverToken: token,
+        frequency: 1600,
+        shockDuration: 0.05,
+        timeBetweenShocks: 0.3,
+    };
     driver.receive('pain-left', { ...pain, volume: 5, numberOfShocks: 1e7 });
     driver.receive('pain-right', { ...pain, volume: 0.6, numberOfShocks: 2.4 });
     driver.receive('pain-right', { ...pain, volume: 'loud', numberOfShocks: 5 });
-    assert.deepEqual(rider.sentNamed('pain-left'), [{ sessId: 'painpain01', volume: 1, frequency: 1600, numberOfShocks: 100, shockDuration: 0.05, timeBetweenShocks: 0.3 }]);
-    assert.deepEqual(rider.sentNamed('pain-right'), [{ sessId: 'painpain01', volume: 0.6, frequency: 1600, numberOfShocks: 2, shockDuration: 0.05, timeBetweenShocks: 0.3 }]);
+    assert.deepEqual(rider.sentNamed('pain-left'), [{
+        sessId: 'painpain01',
+        volume: 1,
+        frequency: 1600,
+        numberOfShocks: 100,
+        shockDuration: 0.05,
+        timeBetweenShocks: 0.3,
+    }]);
+    assert.deepEqual(rider.sentNamed('pain-right'), [{
+        sessId: 'painpain01',
+        volume: 0.6,
+        frequency: 1600,
+        numberOfShocks: 2,
+        shockDuration: 0.05,
+        timeBetweenShocks: 0.3,
+    }]);
 });
 
 test('a bottle prompt lasts whole seconds from 1 to 60, or 5 when it makes no sense', (t) => {
@@ -416,7 +480,11 @@ test('a driver whose session ended while it was away gets it back, however often
 test('over IPv6 an address is its /56, so one client cannot pass the cap by picking addresses', (t) => {
     t.mock.method(console, 'log', () => {});
     const server = startServer(t);
-    const inOneBlock = Array.from({ length: 12 }, (_, i) => startFrom(server, `v6block${String(i).padStart(3, '0')}`, `2001:db8:0:${(i + 1).toString(16)}::${i + 1}`));
+    const inOneBlock = Array.from(
+        { length: 12 },
+        (_, i) =>
+            startFrom(server, `v6block${String(i).padStart(3, '0')}`, `2001:db8:0:${(i + 1).toString(16)}::${i + 1}`),
+    );
     assert.equal(inOneBlock.filter(Boolean).length, 10);
     // The next /56, and an IPv4 address written as IPv6, are others
     assert.ok(startFrom(server, 'v6other001', '2001:db8:0:100::1'));
@@ -433,10 +501,13 @@ function startFrom(server, sessId, address, forwardedFor) {
     return socket.sentNamed('driverToken').length === 1;
 }
 
-test('without a trusted proxy, x-forwarded-for neither lifts the session cap nor fills someone else\'s', (t) => {
+test("without a trusted proxy, x-forwarded-for neither lifts the session cap nor fills someone else's", (t) => {
     t.mock.method(console, 'log', () => {});
     const server = startServer(t);
-    const spoofed = Array.from({ length: 12 }, (_, i) => startFrom(server, `spoof${String(i).padStart(5, '0')}`, '10.0.0.66', `192.0.2.${i}`));
+    const spoofed = Array.from(
+        { length: 12 },
+        (_, i) => startFrom(server, `spoof${String(i).padStart(5, '0')}`, '10.0.0.66', `192.0.2.${i}`),
+    );
     assert.equal(spoofed.filter(Boolean).length, 10);
     // A victim's own address is untouched by sessions started in its name
     for (let i = 0; i < 10; i++) startFrom(server, `frame${String(i).padStart(5, '0')}`, '10.0.0.67', '10.0.0.99');
@@ -447,7 +518,10 @@ test('behind a trusted proxy, sessions are counted by the address the proxy saw,
     t.mock.method(console, 'log', () => {});
     const server = startServer(t, { security: { trustProxy: 1 } });
     // The proxy at 10.0.0.1 appends the client's address after whatever the client sent
-    const started = Array.from({ length: 12 }, (_, i) => startFrom(server, `proxied${String(i).padStart(3, '0')}`, '10.0.0.1', `192.0.2.${i}, 203.0.113.7`));
+    const started = Array.from(
+        { length: 12 },
+        (_, i) => startFrom(server, `proxied${String(i).padStart(3, '0')}`, '10.0.0.1', `192.0.2.${i}, 203.0.113.7`),
+    );
     assert.equal(started.filter(Boolean).length, 10);
     assert.ok(startFrom(server, 'another001', '10.0.0.1', '203.0.113.8'));
 });
@@ -455,17 +529,31 @@ test('behind a trusted proxy, sessions are counted by the address the proxy saw,
 test('a trusted proxy named by address counts sessions by the address it saw', (t) => {
     t.mock.method(console, 'log', () => {});
     const server = startServer(t, { security: { trustProxy: 'loopback' } });
-    const started = Array.from({ length: 12 }, (_, i) => startFrom(server, `named${String(i).padStart(5, '0')}`, '127.0.0.1', `192.0.2.${i}, 203.0.113.9`));
+    const started = Array.from(
+        { length: 12 },
+        (_, i) => startFrom(server, `named${String(i).padStart(5, '0')}`, '127.0.0.1', `192.0.2.${i}, 203.0.113.9`),
+    );
     assert.equal(started.filter(Boolean).length, 10);
     // A connection from elsewhere is not the proxy, and what it writes is not read
     assert.ok(startFrom(server, 'direct0001', '198.51.100.4', '203.0.113.9'));
 });
 
 test('with Pro Mode off, riders get no Pro Mode fields, live or on joining', (t) => {
-    const server = startServer(t, { features: { promode: false }, promodeKeys: ['amType2', 'amDepth2', 'amFreq2', 'tOn', 'tOff', 'tAtt'] });
+    const server = startServer(t, {
+        features: { promode: false },
+        promodeKeys: ['amType2', 'amDepth2', 'amFreq2', 'tOn', 'tOff', 'tAtt'],
+    });
     const { driver, token } = drive(server, 'promode001');
     const [live] = ride(server, 'promode001');
-    driver.receive('left', { sessId: 'promode001', driverToken: token, active: true, volume: 40, tOn: 1, tOff: 1, amType2: 'sine' });
+    driver.receive('left', {
+        sessId: 'promode001',
+        driverToken: token,
+        active: true,
+        volume: 40,
+        tOn: 1,
+        tOff: 1,
+        amType2: 'sine',
+    });
     const [late] = ride(server, 'promode001');
     late.receive('requestLast', { sessId: 'promode001' });
     for (const msg of [...live.sentNamed('left'), ...late.sentNamed('left')]) {
@@ -476,4 +564,3 @@ test('with Pro Mode off, riders get no Pro Mode fields, live or on joining', (t)
     assert.equal(live.sentNamed('left').length, 1);
     assert.equal(late.sentNamed('left').length, 1);
 });
-

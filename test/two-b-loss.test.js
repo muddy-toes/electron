@@ -23,8 +23,12 @@ const modules = Promise.all([import(js('two-b.js')), import(js('protocol.js'))])
 // mode its STATE reports: 0 menu, 1 Bridge, 2 Continuous.
 function fakePort({ encode, OPCODES, RESPONSES, PROTOCOL_VERSION }) {
     const port = { mode: 'ok', boxMode: 1, handlers: null, closed: false };
-    port.listen = handlers => { port.handlers = handlers; };
-    port.close = async () => { port.closed = true; };
+    port.listen = handlers => {
+        port.handlers = handlers;
+    };
+    port.close = async () => {
+        port.closed = true;
+    };
     port.write = async bytes => {
         if (port.mode === 'failWrites') {
             throw new DOMException('The device has been lost.', 'NetworkError');
@@ -119,7 +123,10 @@ test('stopOutput resolves not-in-bridge, and sends no ESTOP, for a box in its ow
     port.boxMode = 2;
     const sent = [];
     const write = port.write;
-    port.write = bytes => { sent.push(bytes[2]); return write(bytes); };
+    port.write = bytes => {
+        sent.push(bytes[2]);
+        return write(bytes);
+    };
 
     assert.equal(await sink.stopOutput(), TWO_B_STOPS.notInBridge);
     assert.equal(sent.includes(OPCODES.estop), false, 'no ESTOP to a box in its own mode');

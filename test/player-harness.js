@@ -10,7 +10,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ejs = require('ejs');
 const { JSDOM, VirtualConsole, requestInterceptor } = require('jsdom');
-const { FakeAudioContext, FakeOfflineAudioContext, FakeAudioParam, FakeAudioNode, FakeOscillator } = require('./fake-audio.js');
+const { FakeAudioContext, FakeOfflineAudioContext, FakeAudioParam, FakeAudioNode, FakeOscillator } = require(
+    './fake-audio.js',
+);
 
 const ROOT = path.join(__dirname, '..');
 const ORIGIN = 'http://electron.test';
@@ -48,7 +50,10 @@ class FakeClock {
             let nextId = null;
             let next = null;
             for (const [id, timer] of this.timers) {
-                if (timer.at <= until && (next === null || timer.at < next.at || (timer.at === next.at && id < nextId))) {
+                if (
+                    timer.at <= until &&
+                    (next === null || timer.at < next.at || (timer.at === next.at && id < nextId))
+                ) {
                     nextId = id;
                     next = timer;
                 }
@@ -91,7 +96,9 @@ class FakeSocket {
         return this;
     }
 
-    off() { return this; }
+    off() {
+        return this;
+    }
 
     emit(event, data) {
         this.emitted.push({ event, data });
@@ -116,7 +123,11 @@ const serveLocally = requestInterceptor(async (request) => {
         return new Response('', { status: 200 });
     }
     try {
-        const type = file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : 'application/octet-stream';
+        const type = file.endsWith('.js')
+            ? 'text/javascript'
+            : file.endsWith('.css')
+            ? 'text/css'
+            : 'application/octet-stream';
         return new Response(await fs.promises.readFile(file), { status: 200, headers: { 'content-type': type } });
     } catch {
         return new Response('', { status: 404 });
@@ -124,23 +135,31 @@ const serveLocally = requestInterceptor(async (request) => {
 });
 
 const DEFAULT_FEATURES = {
-    promode: true, trafficLight: true, emojiResponses: false, coyote: false, twobridge: false,
+    promode: true,
+    trafficLight: true,
+    emojiResponses: false,
+    coyote: false,
+    twobridge: false,
 };
 
 function renderPlayer(features) {
     const template = path.join(ROOT, 'views', 'pages', 'player.ejs');
-    return ejs.render(fs.readFileSync(template, 'utf8'), {
-        automatedSession: false,
-        flags: { driverName: 'Anonymous' },
-        features,
-        camUrlList: [],
-        bottleImage: 'bottle.png',
-        playlistSession: false,
-        emojiPicker: {},
-        autoBottle: null,
-        idleTimeoutHours: 6,
-        version: 'test',
-    }, { filename: template });
+    return ejs.render(
+        fs.readFileSync(template, 'utf8'),
+        {
+            automatedSession: false,
+            flags: { driverName: 'Anonymous' },
+            features,
+            camUrlList: [],
+            bottleImage: 'bottle.png',
+            playlistSession: false,
+            emojiPicker: {},
+            autoBottle: null,
+            idleTimeoutHours: 6,
+            version: 'test',
+        },
+        { filename: template },
+    );
 }
 
 const round = (v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v);
@@ -149,7 +168,11 @@ const round = (v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v);
 // gains, and its AM, second AM and FM modulators
 function labeller(win) {
     const get = (name) => {
-        try { return win.eval(name); } catch { return undefined; }
+        try {
+            return win.eval(name);
+        } catch {
+            return undefined;
+        }
     };
     const channels = [['L', 'leftOsc', 'modL', 'modL2', 'fModL'], ['R', 'rightOsc', 'modR', 'modR2', 'fModR']];
     return function label(target) {
@@ -183,7 +206,9 @@ async function loadPlayer({ mode = 'play', sessId = 'reference1', features = {},
     const errors = [];
     const clock = new FakeClock();
     let recording = fromStart;
-    const log = (line) => { if (recording) lines.push(`${(clock.now / 1000).toFixed(3)} ${line}`); };
+    const log = (line) => {
+        if (recording) lines.push(`${(clock.now / 1000).toFixed(3)} ${line}`);
+    };
     const socket = new FakeSocket(log);
     // p5.sound and its bundled Tone.js each make an audio context; the clock moves both
     const contexts = [];
@@ -211,13 +236,19 @@ async function loadPlayer({ mode = 'play', sessId = 'reference1', features = {},
             win.Math.random = seededRandom(1);
             win.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {} });
             win.HTMLCanvasElement.prototype.getContext = function () {
-                return new Proxy({ canvas: this }, {
-                    get: (obj, key) => (key in obj ? obj[key]
-                        : key === 'getImageData' ? () => ({ data: new Uint8ClampedArray(4) })
-                        : key === 'measureText' ? () => ({ width: 0 })
-                        : () => {}),
-                    set: () => true,
-                });
+                return new Proxy(
+                    { canvas: this },
+                    {
+                        get: (obj, key) => (key in obj ?
+                            obj[key]
+                            : key === 'getImageData' ?
+                            () => ({ data: new Uint8ClampedArray(4) })
+                            : key === 'measureText' ?
+                            () => ({ width: 0 })
+                            : () => {}),
+                        set: () => true,
+                    },
+                );
             };
             win.AudioContext = class extends FakeAudioContext {
                 constructor() {
@@ -236,12 +267,18 @@ async function loadPlayer({ mode = 'play', sessId = 'reference1', features = {},
             // p5.sound's bundled Tone.js clock ticks from a worker; nothing here uses it
             win.URL.createObjectURL = () => 'blob:fake';
             win.URL.revokeObjectURL = () => {};
-            win.Worker = class { postMessage() {} addEventListener() {} terminate() {} };
+            win.Worker = class {
+                postMessage() {}
+                addEventListener() {}
+                terminate() {}
+            };
         },
     });
     const win = dom.window;
 
-    clock.onTick = (ms) => { for (const c of contexts) c._time = ms / 1000; };
+    clock.onTick = (ms) => {
+        for (const c of contexts) c._time = ms / 1000;
+    };
 
     function record(event) {
         if (!recording) return;

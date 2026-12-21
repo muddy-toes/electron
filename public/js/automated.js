@@ -1,5 +1,4 @@
 $(document).ready(function () {
-
     function initSpinners() {
         $('.spinner-volume').spinner(electronConfig.dataTypes['volume']);
         $('.spinner-frequency').spinner(electronConfig.dataTypes['frequency']);
@@ -50,11 +49,9 @@ $(document).ready(function () {
                 event.target.submit();
             }
         });
-
     }
 
     initValidation();
     initSpinners();
     $('select').selectmenu();
-
 });

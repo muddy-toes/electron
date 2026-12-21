@@ -11,7 +11,7 @@ const MODE_LABELS = {
     continuous: 'Continuous',
     'amp wave': 'Amp Wave',
     'feel wave': 'Feel Wave',
-    'wave editor': 'Wave Editor'
+    'wave editor': 'Wave Editor',
 };
 
 // A knob's arc: three quarters of the circle, of which the volume takes its share.
@@ -47,7 +47,7 @@ function initTwoBUI() {
 }
 
 // Enable 2B - called from button click
-window.enableTwoB = function() {
+window.enableTwoB = function () {
     if (!panel) return;
     if (panel.isShown()) return panel.close(window.twoBDisconnect);
 
@@ -139,7 +139,9 @@ function renderSummary(state, ending) {
         // What keeps it silent goes first, so a closed panel shows it too
         const paused = twoB.playing && isPausedWhilePlaying();
         const silent = twoB.eStopped ? '· E-STOPPED ' : paused ? '· audio paused ' : '';
-        const knobs = state.volumeA === null ? '' : '· A ' + knobText(state.volumeA) + ' · B ' + knobText(state.volumeB);
+        const knobs = state.volumeA === null
+            ? ''
+            : '· A ' + knobText(state.volumeA) + ' · B ' + knobText(state.volumeB);
         summary = (silent + knobs).trim();
         tone = isPlayable(state) && twoB.playing && !paused ? 'ok' : 'warn';
     }
@@ -190,11 +192,16 @@ function showKnob(svg, letter, volume) {
 // The box's supply as the strip shows it, from the firmware's thresholds.
 function supplyText(supply) {
     switch (supply?.kind) {
-        case 'switchedOff': return 'Switched off';
-        case 'mains': return 'Mains';
-        case 'empty': return 'Battery empty';
-        case 'battery': return 'Battery ' + supply.percent + '%';
-        default: return '';
+        case 'switchedOff':
+            return 'Switched off';
+        case 'mains':
+            return 'Mains';
+        case 'empty':
+            return 'Battery empty';
+        case 'battery':
+            return 'Battery ' + supply.percent + '%';
+        default:
+            return '';
     }
 }
 
@@ -218,7 +225,7 @@ function resumeAudioIfPaused() {
     getAudioContext().resume().then(render, e => panel.reportError(e));
 }
 
-window.toggleTwoBPanel = function() {
+window.toggleTwoBPanel = function () {
     if (panel) panel.toggle();
 };
 
@@ -240,15 +247,15 @@ async function connectWith(connect) {
     render();
 }
 
-window.twoBConnect = function() {
+window.twoBConnect = function () {
     return connectWith(() => device().connect());
 };
 
-window.twoBReconnect = function() {
+window.twoBReconnect = function () {
     return connectWith(() => device().reconnect());
 };
 
-window.twoBDisconnect = async function() {
+window.twoBDisconnect = async function () {
     try {
         await device().disconnect();
     } catch (e) {
@@ -257,28 +264,28 @@ window.twoBDisconnect = async function() {
     }
 };
 
-window.twoBEmergencyStop = async function() {
+window.twoBEmergencyStop = async function () {
     await device().emergencyStop();
     render();
 };
 
-window.twoBStart = async function() {
+window.twoBStart = async function () {
     await device().start();
     render();
 };
 
-window.setTwoBSwap = function(swap) {
+window.setTwoBSwap = function (swap) {
     device().swapChannels = !!swap;
 };
 
-window.updateTwoBSetting = function(setting, value) {
+window.updateTwoBSetting = function (setting, value) {
     if (!panel) return;
     panel.updateSetting(setting, value);
     if (setting === 'minimumA' || setting === 'minimumB') showMinimum();
     if (setting === 'startRampSeconds') showStartRamp();
 };
 
-window.setTwoBFreqMappingMode = function(mode) {
+window.setTwoBFreqMappingMode = function (mode) {
     if (panel) panel.setFreqMappingMode(mode);
 };
 

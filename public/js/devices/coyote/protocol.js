@@ -5,11 +5,11 @@
 const COYOTE_V2 = {
     NAME_PREFIX: 'D-LAB',
     SERVICE_UUID: '955a180b-0fe2-f5aa-a094-84b8d4f3e8ad',
-    CHAR_INTENSITY: '955a1504-0fe2-f5aa-a094-84b8d4f3e8ad',  // PWM_AB2
-    CHAR_WAVE_A: '955a1506-0fe2-f5aa-a094-84b8d4f3e8ad',     // PWM_A34 (note: docs have A/B swapped)
-    CHAR_WAVE_B: '955a1505-0fe2-f5aa-a094-84b8d4f3e8ad',     // PWM_B34
+    CHAR_INTENSITY: '955a1504-0fe2-f5aa-a094-84b8d4f3e8ad', // PWM_AB2
+    CHAR_WAVE_A: '955a1506-0fe2-f5aa-a094-84b8d4f3e8ad', // PWM_A34 (note: docs have A/B swapped)
+    CHAR_WAVE_B: '955a1505-0fe2-f5aa-a094-84b8d4f3e8ad', // PWM_B34
     MAX_INTENSITY: 2047,
-    SEND_INTERVAL: 100
+    SEND_INTERVAL: 100,
 };
 
 // V3 Device Constants
@@ -22,7 +22,7 @@ const COYOTE_V3 = {
     CHAR_WRITE: '0000150a-0000-1000-8000-00805f9b34fb',
     CHAR_NOTIFY: '0000150b-0000-1000-8000-00805f9b34fb',
     MAX_INTENSITY: 200,
-    SEND_INTERVAL: 100
+    SEND_INTERVAL: 100,
 };
 
 // V2 Protocol Encoding

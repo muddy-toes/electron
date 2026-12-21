@@ -16,11 +16,11 @@ $(function () {
     const mode = pathParts[2];
     const sessId = pathParts[3];
     const socket = io({
-        reconnection: true,              // Enable auto-reconnection (default: true)
-        reconnectionAttempts: Infinity,  // Number of attempts (default: Infinity)
-        reconnectionDelay: 1000,         // Initial delay in ms (default: 1000)
-        reconnectionDelayMax: 5000,      // Maximum delay (default: 5000)
-        randomizationFactor: 0.5         // Randomization factor (default: 0.5)
+        reconnection: true, // Enable auto-reconnection (default: true)
+        reconnectionAttempts: Infinity, // Number of attempts (default: Infinity)
+        reconnectionDelay: 1000, // Initial delay in ms (default: 1000)
+        reconnectionDelayMax: 5000, // Maximum delay (default: 5000)
+        randomizationFactor: 0.5, // Randomization factor (default: 0.5)
     });
     const channels = ['left', 'right', 'pain-left', 'pain-right', 'bottle'];
     const scriptInterval = 250; // ms
@@ -76,16 +76,16 @@ $(function () {
     let idleDisconnected = false;
 
     if (sessId !== 'solo' && IDLE_TIMEOUT_MS > 0) {
-        $('#idle-reconnect-btn').on('click', function() {
+        $('#idle-reconnect-btn').on('click', function () {
             $('#idle-disconnect-overlay').css('display', 'none');
             idleDisconnected = false;
             socket.connect();
         });
 
-        document.addEventListener('visibilitychange', function() {
+        document.addEventListener('visibilitychange', function () {
             if (document.hidden) {
                 if (!idleDisconnected) {
-                    idleTimer = setTimeout(function() {
+                    idleTimer = setTimeout(function () {
                         if (window.console) console.log('Tab idle, disconnecting');
                         idleDisconnected = true;
                         socket.disconnect();
@@ -119,7 +119,7 @@ $(function () {
         fmFreq: 'BFM_MF',
         tOn: 'TOn',
         tOff: 'TOff',
-        tAtt: 'TAtt'
+        tAtt: 'TAtt',
     };
 
     function getSubtrackValue(xml, tagName) {
@@ -134,25 +134,26 @@ $(function () {
 
     function convertSS4Step(step) {
         let out = {};
-        Object.keys(ss4TagMap).forEach(function(key) {
-          let val = getSubtrackValue(step, ss4TagMap[key]);
-          if (val === undefined)
-              return;
+        Object.keys(ss4TagMap).forEach(function (key) {
+            let val = getSubtrackValue(step, ss4TagMap[key]);
+            if (val === undefined)
+                return;
 
-          /* ss4 expresses volume as 0-1 and ramp rate accordingly */
-          if (key == 'volume' || key == 'rampRate')
-              val *= 100;
-          else if (key.match(/Depth$/) && typeof(val) == 'number' && val < 0)
-              val = val * -1;
+            /* ss4 expresses volume as 0-1 and ramp rate accordingly */
+            if (key == 'volume' || key == 'rampRate')
+                val *= 100;
+            else if (key.match(/Depth$/) && typeof val == 'number' && val < 0)
+                val = val * -1;
 
-          out[key] = val;
+            out[key] = val;
         });
 
-        if (Number.isFinite(out['rampRate']))
-          if (out['rampRate'] > 0)
-              out['rampTarget'] = 100;
-          else
-              out['rampTarget'] = 0;
+        if (Number.isFinite(out['rampRate'])) {
+            if (out['rampRate'] > 0)
+                out['rampTarget'] = 100;
+            else
+                out['rampTarget'] = 0;
+        }
 
         if (out['amType'] === undefined && out['amFreq'] !== 0 && out['amDepth'] !== 0)
             out['amType'] = 'sine';
@@ -171,7 +172,7 @@ $(function () {
      *   in the > 1000 SmrtStim4 files I have, not one uses them.
      *
      *   It also doesn't support ramping on all settings like SmartStim
-     *   did, mostly because the extra controls in the UI are way too 
+     *   did, mostly because the extra controls in the UI are way too
      *   much.  I could add and hide them like with the freq-ramp which
      *   I did add, but there hasn't been enough demand to get me to
      *   do it yet.
@@ -184,15 +185,15 @@ $(function () {
 
         const session = xml.getElementsByTagName('Session')[0];
         if (session !== undefined) {
-            out['meta']['driverName'] = session.getAttribute('Creator')
-            out['meta']['driverComments'] = session.getAttribute('Name') + " " + session.getAttribute('Description')
+            out['meta']['driverName'] = session.getAttribute('Creator');
+            out['meta']['driverComments'] = session.getAttribute('Name') + ' ' + session.getAttribute('Description');
         }
 
         const tracks = xml.getElementsByTagName('Track');
-        Array.from(tracks).forEach(function(track) {
+        Array.from(tracks).forEach(function (track) {
             const trackTime = parseFloat(track.getAttribute('Time').replace(/,/g, '.')) * 1000;
             if (isNaN(trackTime)) return;
-            const subtracks = track.getElementsByTagName('Subtrack')
+            const subtracks = track.getElementsByTagName('Subtrack');
             const left = subtracks[0];
             const leftstep = convertSS4Step(left);
             if (Object.keys(leftstep).length > 0)
@@ -205,7 +206,7 @@ $(function () {
 
             scriptTime += trackTime + 1000;
         });
-        
+
         return out;
     }
 
@@ -214,7 +215,7 @@ $(function () {
         channels.forEach((ch) => channel_pos[ch] = 0);
     }
 
-    function startScriptPlaying(ramp_up=true) {
+    function startScriptPlaying(ramp_up = true) {
         if (window.script_player_interval === undefined) {
             $('#playPauseButton').attr('title', 'Pause');
             $('#rider-bottle-countdown-container').show();
@@ -226,7 +227,7 @@ $(function () {
             // timer of an earlier Play is cleared: left, it let steps apply in the middle
             // of this one's fade, which they cut short with a jump.
             clearTimeout(holdTimer);
-            holdTimer = setTimeout(function() {
+            holdTimer = setTimeout(function () {
                 holdTimer = null;
                 applysteps = true;
                 continueResumedRamps();
@@ -284,7 +285,7 @@ $(function () {
         const rate = 100 / PAUSE_RAMP_SECS;
         let secs = 0;
         resumedRamps = {};
-        ['left', 'right'].forEach(function(ch) {
+        ['left', 'right'].forEach(function (ch) {
             // A channel with no steps has nothing to fade up to; reading the missing step
             // threw, and Play did nothing. Nor does a step that sets no volume.
             const step = stepInEffect(ch);
@@ -314,7 +315,7 @@ $(function () {
     // Once Play's fade up has ended, each step with a ramp of its own carries on with it,
     // from where the fade left the channel, unless the script has gone on to its next step
     function continueResumedRamps() {
-        Object.entries(resumedRamps).forEach(function([ch, step]) {
+        Object.entries(resumedRamps).forEach(function ([ch, step]) {
             if (stepInEffect(ch) !== step) return;
             const at = stepAfter(step['message'], scriptTimer - (step['stamp'] || 0));
             if (!(at['rampRate'] > 0)) return;
@@ -323,7 +324,7 @@ $(function () {
         resumedRamps = {};
     }
 
-    function stopScriptPlaying(ramp_down=true, stop_pain=ramp_down) {
+    function stopScriptPlaying(ramp_down = true, stop_pain = ramp_down) {
         if (window.script_player_interval !== undefined) {
             clearInterval(window.script_player_interval);
             window.script_player_interval = undefined;
@@ -378,15 +379,16 @@ $(function () {
         $('#time-info').text(`${formatTime(currentTime)} / ${formatTime(remainingTime)}`);
     }
 
-    function resumeAtPosition(msecs, ramp_up=true) {
+    function resumeAtPosition(msecs, ramp_up = true) {
         stopScriptPlaying(false);
-        channels.forEach(function(ch) {
+        channels.forEach(function (ch) {
             if (script[ch] === undefined)
                 return;
 
             channel_pos[ch] = 0;
             for (let ch_pos = 0; script[ch][ch_pos] !== undefined; ch_pos++) {
-                if (window.console) console.log("ch_pos=%d, channel=%s, step=%o, msecs=%d", ch_pos, ch, script[ch][ch_pos], msecs);
+                if (window.console)
+                    console.log('ch_pos=%d, channel=%s, step=%o, msecs=%d', ch_pos, ch, script[ch][ch_pos], msecs);
                 if (script[ch][ch_pos]['stamp'] !== undefined && script[ch][ch_pos]['stamp'] <= msecs)
                     channel_pos[ch] = ch_pos;
                 else
@@ -395,23 +397,36 @@ $(function () {
 
             // We only want left & right to start with the previous step, the rest should start with the next future step:
             if (ch != 'left' && ch != 'right')
-              channel_pos[ch]++;
+                channel_pos[ch]++;
 
-            if (window.console) try { console.log("Channel %s at %d.  Position %d, next stamp %d", ch, msecs, channel_pos[ch], script[ch][channel_pos[ch]]['stamp']); } catch(e) {}
+            if (window.console) {
+                try {
+                    console.log(
+                        'Channel %s at %d.  Position %d, next stamp %d',
+                        ch,
+                        msecs,
+                        channel_pos[ch],
+                        script[ch][channel_pos[ch]]['stamp'],
+                    );
+                } catch (e) {}
+            }
         });
         scriptTimer = msecs;
         startScriptPlaying(ramp_up);
     }
 
     function script_increment_and_run() {
-        if ( ! script ) {
-          return;
+        if (!script) {
+            return;
         }
         scriptTimer += scriptInterval;
         if (applysteps) {
-            channels.forEach(function(ch) {
+            channels.forEach(function (ch) {
                 const ch_pos = channel_pos[ch];
-                if (script[ch] !== undefined && script[ch][ch_pos] !== undefined && script[ch][ch_pos]['stamp'] !== undefined && script[ch][ch_pos]['stamp'] <= scriptTimer) {
+                if (
+                    script[ch] !== undefined && script[ch][ch_pos] !== undefined &&
+                    script[ch][ch_pos]['stamp'] !== undefined && script[ch][ch_pos]['stamp'] <= scriptTimer
+                ) {
                     const step = script[ch][ch_pos];
                     channel_pos[ch]++;
                     applyStep(ch, step['message']);
@@ -429,7 +444,13 @@ $(function () {
             // A pain sequence its last step started plays out, and the channel fades
             // after it
             stopScriptPlaying(true, false);
-            socket.emit('setFilePlaying', { sessId: sessId, driverToken: driverToken, filePlaying: '', fileDriver: '', duration: 0 });
+            socket.emit('setFilePlaying', {
+                sessId: sessId,
+                driverToken: driverToken,
+                filePlaying: '',
+                fileDriver: '',
+                duration: 0,
+            });
         } else {
             $('#progressBar').css('width', `${percent}%`);
             $('#progressHandle').css('left', `${percent}%`);
@@ -439,14 +460,14 @@ $(function () {
 
     // Whether a channel has a step due that is not applied yet
     function stepsDue() {
-        return channels.some(function(ch) {
+        return channels.some(function (ch) {
             const step = script[ch] !== undefined ? script[ch][channel_pos[ch]] : undefined;
             return step !== undefined && step['stamp'] !== undefined && step['stamp'] <= scriptTimer;
         });
     }
 
     function applyStep(channel, step) {
-        if (window.console) console.log("Step %s: %o", channel, step);
+        if (window.console) console.log('Step %s: %o', channel, step);
         const chmatch = channel.match(/^pain-(left|right)/);
         if (chmatch) {
             executePain(chmatch[1], step);
@@ -454,9 +475,9 @@ $(function () {
             step['driverToken'] = driverToken;
             emitNow(channel, step);
         } else if (channel == 'bottle' && step['bottleDuration']) {
-          const secs = parseInt(step['bottleDuration']) || 0;
-          emitNow('triggerBottle', { sessId: sessId, driverToken: driverToken, bottleDuration: secs });
-          bottleCountdown(secs);
+            const secs = parseInt(step['bottleDuration']) || 0;
+            emitNow('triggerBottle', { sessId: sessId, driverToken: driverToken, bottleDuration: secs });
+            bottleCountdown(secs);
         } else {
             // These fields may not be in all json files.  If they're not there, set them to their inactive defaults:
             if (step['amType2'] === undefined) step['amType2'] = 'none';
@@ -467,23 +488,27 @@ $(function () {
             const $channelCol = $(`#${channel}-channel-column`);
             if (step['volume'] !== undefined) $channelCol.find('input[name="volume"]').val(step['volume']);
             if (step['freq'] !== undefined) $channelCol.find('input[name="frequency"]').val(step['freq']);
-            if (step['amType'] !== undefined) $channelCol.find('select[name="am-type"]').val(step['amType']).selectmenu('refresh');
+            if (step['amType'] !== undefined)
+                $channelCol.find('select[name="am-type"]').val(step['amType']).selectmenu('refresh');
             if (step['amDepth'] !== undefined) $channelCol.find('input[name="am-depth"]').val(step['amDepth']);
             if (step['amFreq'] !== undefined) $channelCol.find('input[name="am-frequency"]').val(step['amFreq']);
-            if (step['amType2'] !== undefined) $channelCol.find('select[name="am2-type"]').val(step['amType2']).selectmenu('refresh');
+            if (step['amType2'] !== undefined)
+                $channelCol.find('select[name="am2-type"]').val(step['amType2']).selectmenu('refresh');
             if (step['amDepth2'] !== undefined) $channelCol.find('input[name="am2-depth"]').val(step['amDepth2']);
             if (step['amFreq2'] !== undefined) $channelCol.find('input[name="am2-frequency"]').val(step['amFreq2']);
-            if (step['fmType'] !== undefined) $channelCol.find('select[name="fm-type"]').val(step['fmType']).selectmenu('refresh');
+            if (step['fmType'] !== undefined)
+                $channelCol.find('select[name="fm-type"]').val(step['fmType']).selectmenu('refresh');
             if (step['fmDepth'] !== undefined) $channelCol.find('input[name="fm-depth"]').val(step['fmDepth']);
             if (step['fmFreq'] !== undefined) $channelCol.find('input[name="fm-frequency"]').val(step['fmFreq']);
             if (step['rampTarget'] !== undefined) $channelCol.find('input[name="ramp-target"]').val(step['rampTarget']);
             if (step['rampRate'] !== undefined) $channelCol.find('input[name="ramp-rate"]').val(step['rampRate']);
-            if (step['freqRampRate'] !== undefined) $channelCol.find('input[name="freq-ramp-rate"]').val(step['freqRampRate']);
+            if (step['freqRampRate'] !== undefined)
+                $channelCol.find('input[name="freq-ramp-rate"]').val(step['freqRampRate']);
             if (step['tOn'] !== undefined) $channelCol.find('input[name="ton"]').val(step['tOn']);
             if (step['tOff'] !== undefined) $channelCol.find('input[name="toff"]').val(step['tOff']);
             if (step['tAtt'] !== undefined) $channelCol.find('input[name="tatt"]').val(step['tAtt']);
             $channelCol.find('.apply-btn').click();
-          }
+        }
     }
 
     function setLastBottleTime() {
@@ -501,7 +526,7 @@ $(function () {
     // countdown counted down two seconds every second
     let bottleTimer;
 
-    function bottleCountdown(secs=0) {
+    function bottleCountdown(secs = 0) {
         clearTimeout(bottleTimer);
         if (secs > 0) bottleSecs = secs;
         if (bottleSecs === 0) {
@@ -528,11 +553,11 @@ $(function () {
         $('#trigger-bottle-prompt').prop('disabled', true); // disable the trigger button while we're counting
         $('.bottle-countdown .seconds').text(bottleSecs.toString());
         const rider_seconds_div = $('#rider-bottle-countdown .seconds');
-        rider_seconds_div.css('opacity', '0.01')
+        rider_seconds_div.css('opacity', '0.01');
         $('.bottle-countdown').css('display', 'inline-block');
         rider_seconds_div.css('left', `${center_line_px - (rider_seconds_div.width() / 2)}px`).css('opacity', '1');
         $('.bottle-countdown').fadeOut(800);
-        bottleTimer = setTimeout(function() {
+        bottleTimer = setTimeout(function () {
             if (bottleSecs > 0) {
                 bottleSecs--;
                 bottleCountdown();
@@ -543,7 +568,7 @@ $(function () {
     function highlightDriveInfo(durationSecs) {
         const $driveInfo = $('#drive-info');
         $driveInfo.addClass('bottle-highlight');
-        setTimeout(function() {
+        setTimeout(function () {
             $driveInfo.removeClass('bottle-highlight');
         }, durationSecs * 1000);
     }
@@ -551,8 +576,10 @@ $(function () {
     function scheduleAutoBottle() {
         clearAutoBottle();
         const intensity = $('#auto-bottle-intensity').val();
-        if (intensity === 'off' || typeof autoBottleConfig === 'undefined' ||
-            !autoBottleConfig || !autoBottleConfig[intensity]) {
+        if (
+            intensity === 'off' || typeof autoBottleConfig === 'undefined' ||
+            !autoBottleConfig || !autoBottleConfig[intensity]
+        ) {
             $('#auto-bottle-status').text('');
             return;
         }
@@ -563,7 +590,7 @@ $(function () {
         const delaySecs = Math.floor(Math.random() * (maxSecs - minSecs + 1)) + minSecs;
         autoBottleNextFireTime = Date.now() + delaySecs * 1000;
 
-        autoBottleTimerId = setTimeout(function() {
+        autoBottleTimerId = setTimeout(function () {
             const secs = parseInt($('#bottle-duration').val()) || 5;
             emitNow('triggerBottle', { sessId: sessId, driverToken: driverToken, bottleDuration: secs });
             bottleCountdown(secs);
@@ -578,7 +605,7 @@ $(function () {
             }
             $('#auto-bottle-status').text('');
             const countdownMs = secs * 1000 + 500;
-            setTimeout(function() {
+            setTimeout(function () {
                 if ($('#auto-bottle-intensity').val() !== 'off') {
                     scheduleAutoBottle();
                 }
@@ -619,21 +646,21 @@ $(function () {
     function initSaveLoadScript() {
         initLoadScriptOnly();
 
-        $('#clear-steps').on('click', function() {
+        $('#clear-steps').on('click', function () {
             if (confirm('Clear Steps - Are you sure?'))
                 socket.emit('clearSessionMessages', { sessId: sessId, driverToken: driverToken });
         });
 
-        $('#save-session-messages').on('click', function() {
+        $('#save-session-messages').on('click', function () {
             socket.emit('getSessionMessages', { sessId: sessId, driverToken: driverToken });
         });
         $('#save-session-messages').show();
 
-        socket.on('connect_error', function(msg) {
-            if (window.console) console.log("socket connect error: %o", msg);
+        socket.on('connect_error', function (msg) {
+            if (window.console) console.log('socket connect error: %o', msg);
         });
 
-        socket.on('sessionMessages', function(msg) {
+        socket.on('sessionMessages', function (msg) {
             if (window.File && window.FileReader && window.FileList && window.Blob) {
                 let element = document.createElement('a');
                 element.setAttribute('href', 'data:application/json;charset=utf-8,' + encodeURIComponent(msg));
@@ -653,32 +680,42 @@ $(function () {
         const tidx = transient_idx++;
         // As text: messages can carry a loaded file's comments, which must not run as HTML
         $('#status-message').append($(`<p class="transient" id="transient${tidx}"></p>`).text(msg));
-        setTimeout(function() { $(`#transient${tidx}`).slideUp(1000, function() { $(this).remove() }) }, 5000);
+        setTimeout(function () {
+            $(`#transient${tidx}`).slideUp(1000, function () {
+                $(this).remove();
+            });
+        }, 5000);
     }
 
     function initLoadScriptOnly() {
         $('.save-load-bar').show();
 
-        $('#cancel-script').on('click', function() {
+        $('#cancel-script').on('click', function () {
             try {
                 stopScriptPlaying();
                 script = {};
                 $('.show-not-playing').show();
                 $('.show-playing').hide();
                 transient_message('Cancelled script');
-                socket.emit('setFilePlaying', { sessId: sessId, driverToken: driverToken, filePlaying: '', fileDriver: '', duration: 0 });
-            } catch(e) {
-                if (window.console) console.log("Error cancelling script: %o", e);
+                socket.emit('setFilePlaying', {
+                    sessId: sessId,
+                    driverToken: driverToken,
+                    filePlaying: '',
+                    fileDriver: '',
+                    duration: 0,
+                });
+            } catch (e) {
+                if (window.console) console.log('Error cancelling script: %o', e);
                 $('#status-message').append(`<p>Error cancelling script</p>`);
-            };
+            }
         });
 
-        $("#load-file-picker").change(function(){
+        $('#load-file-picker').change(function () {
             if (this.files && this.files[0]) {
                 const filename = this.files[0].name;
                 let filetype = 'electron';
                 if (feature_promode && filename.match(/\.(SmrtStm4|ss4)$/)) {
-                  filetype = 'ss4';
+                    filetype = 'ss4';
                 }
                 window.scriptFiletype = filetype;
                 const reader = new FileReader();
@@ -688,15 +725,15 @@ $(function () {
                         // file; a version left over from the previous file must not count
                         scriptVersion = 0;
                         switch (filetype) {
-                          case 'ss4':
-                            script = convertSS4ToElectron(e.target.result);
-                            $('.promode').slideDown(); // Ensure SS4 controls are visible, but don't update user's promode setting
-                            break;
-                          case 'electron':
-                            script = JSON.parse(e.target.result);
-                            break;
-                          default:
-                            throw 'Invalid file type';
+                            case 'ss4':
+                                script = convertSS4ToElectron(e.target.result);
+                                $('.promode').slideDown(); // Ensure SS4 controls are visible, but don't update user's promode setting
+                                break;
+                            case 'electron':
+                                script = JSON.parse(e.target.result);
+                                break;
+                            default:
+                                throw 'Invalid file type';
                         }
 
                         let fileDriver = '';
@@ -716,11 +753,14 @@ $(function () {
 
                         // Upgrade script version
                         if (scriptVersion > 2) {
-                          $('#status-message').append(`<p>Cannot load version ${scriptVersion} script.</p>`);
-                          return false;
+                            $('#status-message').append(`<p>Cannot load version ${scriptVersion} script.</p>`);
+                            return false;
                         } else if (scriptVersion < 2) {
-                            channels.forEach(function(ch) {
-                                if (script[ch] !== undefined && script[ch][0] !== undefined && script[ch][0]['stamp'] !== undefined) {
+                            channels.forEach(function (ch) {
+                                if (
+                                    script[ch] !== undefined && script[ch][0] !== undefined &&
+                                    script[ch][0]['stamp'] !== undefined
+                                ) {
                                     let channelSum = 0;
                                     for (var j = 0; j < script[ch].length; j++) {
                                         channelSum += script[ch][j]['stamp'];
@@ -733,21 +773,26 @@ $(function () {
 
                         let scriptUsesPromode = false;
                         try {
-                            channels.forEach(function(ch) {
-                                if (script[ch] !== undefined && script[ch][0] !== undefined && script[ch][0]['stamp'] !== undefined ) {
-                                    script[ch].forEach(function(step) {
+                            channels.forEach(function (ch) {
+                                if (
+                                    script[ch] !== undefined && script[ch][0] !== undefined &&
+                                    script[ch][0]['stamp'] !== undefined
+                                ) {
+                                    script[ch].forEach(function (step) {
                                         const msg = step['message'];
-                                        if ( (msg['amType2'] !== undefined && msg['amType2'] != 'none') ||
-                                           ( (msg['tOn'] !== undefined && msg['tOn'] > 0) &&
-                                             (msg['tOff'] !== undefined && msg['tOff'] > 0) &&
-                                             (msg['tAtt'] !== undefined && msg['tAtt'] > 0)    ) ) {
-                                          scriptUsesPromode = true;
+                                        if (
+                                            (msg['amType2'] !== undefined && msg['amType2'] != 'none') ||
+                                            ((msg['tOn'] !== undefined && msg['tOn'] > 0) &&
+                                                (msg['tOff'] !== undefined && msg['tOff'] > 0) &&
+                                                (msg['tAtt'] !== undefined && msg['tAtt'] > 0))
+                                        ) {
+                                            scriptUsesPromode = true;
                                         }
                                     });
                                 }
                             });
-                        } catch(e) {
-                            if (window.console) console.log("Parse error: %o", e);
+                        } catch (e) {
+                            if (window.console) console.log('Parse error: %o', e);
                             $('#status-message').append(`<p>Error parsing script file</p>`);
                         }
                         togglePromode(scriptUsesPromode);
@@ -757,9 +802,12 @@ $(function () {
                         try {
                             let firstStep = Number.MAX_SAFE_INTEGER;
                             let lastStep = 0;
-                            channels.forEach(function(ch) {
-                                if (script[ch] !== undefined && script[ch][0] !== undefined && script[ch][0]['stamp'] !== undefined ) {
-                                    script[ch].forEach(function(step) {
+                            channels.forEach(function (ch) {
+                                if (
+                                    script[ch] !== undefined && script[ch][0] !== undefined &&
+                                    script[ch][0]['stamp'] !== undefined
+                                ) {
+                                    script[ch].forEach(function (step) {
                                         if (step['stamp'] < firstStep) {
                                             firstStep = step['stamp'];
                                         }
@@ -772,44 +820,51 @@ $(function () {
                             if (firstStep > 1000) {
                                 scriptTimer = firstStep - 1000;
                             } else {
-                              scriptTimer = 0;
+                                scriptTimer = 0;
                             }
                             firstStepStamp = scriptTimer;
                             scriptDuration = lastStep;
-                            if (window.console) console.log("firstStepStamp=%d, scriptDuration=%d", firstStepStamp, scriptDuration);
-                        } catch(e) {
-                            if (window.console) console.log("Failed to adjust first step start times: %o", e);
+                            if (window.console)
+                                console.log('firstStepStamp=%d, scriptDuration=%d', firstStepStamp, scriptDuration);
+                        } catch (e) {
+                            if (window.console) console.log('Failed to adjust first step start times: %o', e);
                         }
-                          
-                        socket.emit('setFilePlaying', { sessId: sessId, driverToken: driverToken, filePlaying: filename, fileDriver: fileDriver, duration: scriptDuration });
+
+                        socket.emit('setFilePlaying', {
+                            sessId: sessId,
+                            driverToken: driverToken,
+                            filePlaying: filename,
+                            fileDriver: fileDriver,
+                            duration: scriptDuration,
+                        });
                         $('.show-not-playing').hide();
                         $('.show-playing').show();
                         resetChannelPositions();
                         startScriptPlaying(false);
-                    } catch(e) {
-                        if (window.console) console.log("Parse error: %o", e);
+                    } catch (e) {
+                        if (window.console) console.log('Parse error: %o', e);
                         $('#status-message').append(`<p>Error parsing script file</p>`);
                     }
                 };
                 reader.readAsText(this.files[0]);
-            };
-        });
-
-        $('#playPauseButton').on('click', function() {
-            if (window.script_player_interval !== undefined) { // is playing
-              stopScriptPlaying();
-            } else {
-              startScriptPlaying();
             }
         });
 
-        $('#progressHandle').on('mousedown', function() {
+        $('#playPauseButton').on('click', function () {
+            if (window.script_player_interval !== undefined) { // is playing
+                stopScriptPlaying();
+            } else {
+                startScriptPlaying();
+            }
+        });
+
+        $('#progressHandle').on('mousedown', function () {
             position_dragging = true;
             stopScriptPlaying(false);
         });
 
-        $(document).on('mousemove', function(e) {
-            if (! position_dragging) return;
+        $(document).on('mousemove', function (e) {
+            if (!position_dragging) return;
 
             const containerRect = $('.progress-container')[0].getBoundingClientRect();
             let newX = e.clientX - containerRect.left;
@@ -826,7 +881,7 @@ $(function () {
             }
         });
 
-        $(document).on('mouseup', function() {
+        $(document).on('mouseup', function () {
             if (!position_dragging) return;
             position_dragging = false;
             resumeAtPosition(scriptTimer);
@@ -836,7 +891,16 @@ $(function () {
 
     ['left', 'right'].forEach(function (channel) {
         socket.on(channel, function (msg) {
-            if (window.console) console.log("UPD %s, %s, %o, %o, %o, %o", channel, mode, authorizedPlaying, msg, msg.volume, msg['volume']);
+            if (window.console)
+                console.log(
+                    'UPD %s, %s, %o, %o, %o, %o',
+                    channel,
+                    mode,
+                    authorizedPlaying,
+                    msg,
+                    msg.volume,
+                    msg['volume'],
+                );
             if (!authorizedPlaying && mode == 'play') return;
 
             const $channelCol = $(`#${channel}-channel-column`);
@@ -899,7 +963,9 @@ $(function () {
             stopChannel('left');
             stopChannel('right');
             stoppedForLostLink = true;
-            $('#status-message').html('<p>Lost the connection to the session, so the audio is stopped. It follows the driver again once reconnected.</p>');
+            $('#status-message').html(
+                '<p>Lost the connection to the session, so the audio is stopped. It follows the driver again once reconnected.</p>',
+            );
         }
 
         // socket.io 4 fires connect on every reconnect; it has no reconnect event on the
@@ -924,7 +990,9 @@ $(function () {
 
         // let the server know we want to join this session and display an error
         // message if it fails
-        $('#status-message').html('<p>Joined session with Session ID ' + sessId + '. To start riding, click the button below.</p>');
+        $('#status-message').html(
+            '<p>Joined session with Session ID ' + sessId + '. To start riding, click the button below.</p>',
+        );
         socket.emit('registerRider', { sessId: sessId });
         // Turned away on joining, or on joining again after a reconnect: the session has
         // ended meanwhile. A rider who was riding is stopped, since nothing can change or
@@ -964,7 +1032,9 @@ $(function () {
             $('#rider-stop').hide();
             $('#initialize-audio a').text('Audio stopped. Click here to ride again');
             $('#initialize-audio').show();
-            $('#status-message').html('<p>You stopped the audio. The driver\'s changes are ignored until you start again.</p>');
+            $('#status-message').html(
+                "<p>You stopped the audio. The driver's changes are ignored until you start again.</p>",
+            );
         }
 
         $('#rider-stop button').on('click', stopRiding);
@@ -975,7 +1045,7 @@ $(function () {
         $('#ride-info').show();
 
         // show traffic light / emoji response container
-        if (! sessId.match(/^AUTO\d+/) )
+        if (!sessId.match(/^AUTO\d+/))
             $('#response-items').show();
 
         // event listeners for traffic light system
@@ -983,7 +1053,7 @@ $(function () {
             $(window).on('traffic-light', function () {
                 const data = {
                     sessId: sessId,
-                    color: $('#traffic-light button.active').data('traffic-light')
+                    color: $('#traffic-light button.active').data('traffic-light'),
                 };
                 socket.emit('trafficLight', data);
                 return false;
@@ -997,53 +1067,57 @@ $(function () {
         });
 
         function initialize_cam_url_warning_dismissal() {
-          $('#cam-url .cam-url-link a').on('click', function() { $('#cam-url .cam-url-warning').slideUp() });
+            $('#cam-url .cam-url-link a').on('click', function () {
+                $('#cam-url .cam-url-warning').slideUp();
+            });
         }
 
-        socket.on('driverLost', function() {
-          const driveUrl = document.location.href.replace('/play/', '/drive/');
-          $('#status-message').html('<p><b>The driver has left.</b>  Give this url to someone else and they can become the driver:<br/><b></b></p>');
-          $('#status-message b:last').text(driveUrl);
+        socket.on('driverLost', function () {
+            const driveUrl = document.location.href.replace('/play/', '/drive/');
+            $('#status-message').html(
+                '<p><b>The driver has left.</b>  Give this url to someone else and they can become the driver:<br/><b></b></p>',
+            );
+            $('#status-message b:last').text(driveUrl);
         });
 
-        socket.on('driverGained', function() {
-          $(window).trigger('traffic-light');
-          $('#status-message').html('<p>A new driver has arrived!</p>');
+        socket.on('driverGained', function () {
+            $(window).trigger('traffic-light');
+            $('#status-message').html('<p>A new driver has arrived!</p>');
         });
 
-        socket.on('driverReturned', function() {
-          $(window).trigger('traffic-light');
-          if ($('#status-message').text().match(/driver has left/)) {
-              $('#status-message').html('<p>Your driver has returned!</p>');
-          }
+        socket.on('driverReturned', function () {
+            $(window).trigger('traffic-light');
+            if ($('#status-message').text().match(/driver has left/)) {
+                $('#status-message').html('<p>Your driver has returned!</p>');
+            }
         });
 
         // receive pain events
         ['pain-left', 'pain-right'].forEach(function (channel) {
             socket.on(channel, function (msg) {
-                if (window.console) console.log("PAIN %o, %o", channel, msg);
+                if (window.console) console.log('PAIN %o, %o', channel, msg);
                 if (!authorizedPlaying) return;
                 const channelName = channel == 'pain-left' ? 'left' : 'right';
                 executePain(channelName, msg);
             });
         });
 
-        socket.on('bottle', function(msg) {
-          if (!authorizedPlaying) return;
-          if (!msg || !msg.bottleDuration || isNaN(parseInt(msg.bottleDuration))) return;
-          bottleCountdown(parseInt(msg.bottleDuration));
+        socket.on('bottle', function (msg) {
+            if (!authorizedPlaying) return;
+            if (!msg || !msg.bottleDuration || isNaN(parseInt(msg.bottleDuration))) return;
+            bottleCountdown(parseInt(msg.bottleDuration));
         });
 
         // This is the rider updateFlags.  There is another for drivers
-        socket.on('updateFlags', function(msg) {
+        socket.on('updateFlags', function (msg) {
             if (msg['blindfoldRiders']) {
-                $("#controls").slideUp();
-                $("#file-playing-blindfold").hide();
-                $("#nocontrols").fadeIn();
+                $('#controls').slideUp();
+                $('#file-playing-blindfold').hide();
+                $('#nocontrols').fadeIn();
             } else if (msg['blindfoldRiders'] == false) {
-                $("#nocontrols").fadeOut();
-                $("#file-playing-blindfold").show();
-                $("#controls").slideDown();
+                $('#nocontrols').fadeOut();
+                $('#file-playing-blindfold').show();
+                $('#controls').slideDown();
             }
 
             if (msg['proMode'] !== undefined) {
@@ -1054,7 +1128,7 @@ $(function () {
             }
 
             const name = (msg['driverName'] || 'Anonymous').replace(/[^A-Za-z0-9' !@.\^\&\-]/g, '');
-            $("#driver-nametag .nametag").text(name);
+            $('#driver-nametag .nametag').text(name);
 
             if (msg['camUrl']) {
                 if (!camUrlList || camUrlList.length == 0) {
@@ -1098,7 +1172,7 @@ $(function () {
             }
         });
 
-        initialize_cam_url_warning_dismissal() 
+        initialize_cam_url_warning_dismissal();
         $('button.apply-btn').remove();
         $('button.pain-btn').remove();
         $('button.stop-btn').remove();
@@ -1117,7 +1191,12 @@ $(function () {
         if (localStorage.sessId === sessId && localStorage.storedToken && !localStorage.getItem(tokenKey)) {
             localStorage.setItem(tokenKey, localStorage.storedToken);
         }
-        if (window.console) console.log('Attempting to register as driver of %s, with a stored token: %s', sessId, !!localStorage.getItem(tokenKey));
+        if (window.console)
+            console.log(
+                'Attempting to register as driver of %s, with a stored token: %s',
+                sessId,
+                !!localStorage.getItem(tokenKey),
+            );
         socket.emit('registerDriver', { sessId: sessId, driverToken: localStorage.getItem(tokenKey) || undefined });
 
         // The server sends a driverToken on every registration, the first and each one after
@@ -1130,7 +1209,8 @@ $(function () {
             localStorage.setItem(tokenKey, driverToken);
             const link = ('' + window.location).replace('/drive/', '/play/');
             const line1 = 'Registered successfully on the network! Driving session with Session ID ' + sessId + '.';
-            const line2 = 'Send the following link to the people you want to drive:<br>' + '<strong>' + link + '</strong>';
+            const line2 = 'Send the following link to the people you want to drive:<br>' + '<strong>' + link +
+                '</strong>';
             $('#status-message').html('<p>' + line1 + '<br>' + line2 + '</p>');
 
             // initialize box that displays how many riders are connected
@@ -1149,63 +1229,73 @@ $(function () {
             socket.emit('requestLast', { sessId: sessId });
             driverSetUp = true;
 
-            $('#public-session').on('change', function(e) {
-                const new_state = $(e.currentTarget).is(":checked");
+            $('#public-session').on('change', function (e) {
+                const new_state = $(e.currentTarget).is(':checked');
                 socket.emit('setPublicSession', { sessId: sessId, driverToken: driverToken, publicSession: new_state });
             });
 
-            $('#blindfold-riders').on('change', function(e) {
-                const new_state = $(e.currentTarget).is(":checked");
-                socket.emit('setBlindfoldRiders', { sessId: sessId, driverToken: driverToken, blindfoldRiders: new_state });
+            $('#blindfold-riders').on('change', function (e) {
+                const new_state = $(e.currentTarget).is(':checked');
+                socket.emit('setBlindfoldRiders', {
+                    sessId: sessId,
+                    driverToken: driverToken,
+                    blindfoldRiders: new_state,
+                });
             });
 
-            $(document).on('promode-off', function() {
+            $(document).on('promode-off', function () {
                 socket.emit('setPromode', { sessId: sessId, driverToken: driverToken, proMode: false });
             });
-            $(document).on('promode-on', function() {
+            $(document).on('promode-on', function () {
                 socket.emit('setPromode', { sessId: sessId, driverToken: driverToken, proMode: true });
             });
 
-            $('.set-settings').on('click', function() {
+            $('.set-settings').on('click', function () {
                 const name = $('#driver-name').val().replace(/[^A-Za-z0-9' !@.\^\&\-]/g, '');
                 const comments = $('#driver-comments').val().slice(0, 100);
                 const url = $('#driver-cam-url').val();
                 if (camUrlList.length == 0) {
                     if (url && !url.match(/^https?:\/\//i)) {
-                        $('#status-message').append("<p>Invalid Cam URL.  Has to be an HTTP/HTTPS URL.</p>");
+                        $('#status-message').append('<p>Invalid Cam URL.  Has to be an HTTP/HTTPS URL.</p>');
                         return false;
                     }
                 } else {
                     if (camUrlList.map((item) => item.name).filter((name) => name === url)[0] === undefined) {
-                        $('#status-message').append("<p>Invalid Cam Selection.  Item not in list</p>");
+                        $('#status-message').append('<p>Invalid Cam Selection.  Item not in list</p>');
                         return false;
                     }
                 }
-                socket.emit('setSettings', { sessId: sessId, driverToken: driverToken, driverName: name, camUrl: url, driverComments: comments });
+                socket.emit('setSettings', {
+                    sessId: sessId,
+                    driverToken: driverToken,
+                    driverName: name,
+                    camUrl: url,
+                    driverComments: comments,
+                });
             });
 
-            $('#bottle-duration').on('input', function() {
-              $('#bottle-duration-val').text($('#bottle-duration').val());
+            $('#bottle-duration').on('input', function () {
+                $('#bottle-duration-val').text($('#bottle-duration').val());
             });
 
-            $('#trigger-bottle-prompt').on('click', function() {
-              const secs = parseInt($('#bottle-duration').val()) || 0;
-              emitNow('triggerBottle', { sessId: sessId, driverToken: driverToken, bottleDuration: secs });
-              bottleCountdown(secs);
-              highlightDriveInfo(secs);
-              // Reset auto-bottle timer so we don't get back-to-back bottles
-              if ($('#auto-bottle-intensity').length && $('#auto-bottle-intensity').val() !== 'off') {
-                  clearAutoBottle();
-                  const countdownMs = secs * 1000 + 500;
-                  setTimeout(function() {
-                      if ($('#auto-bottle-intensity').val() !== 'off') {
-                          scheduleAutoBottle();
-                      }
-                  }, countdownMs);
-              }
+            $('#trigger-bottle-prompt').on('click', function () {
+                const secs = parseInt($('#bottle-duration').val()) || 0;
+                emitNow('triggerBottle', { sessId: sessId, driverToken: driverToken, bottleDuration: secs });
+                bottleCountdown(secs);
+                highlightDriveInfo(secs);
+                // Reset auto-bottle timer so we don't get back-to-back bottles
+                if ($('#auto-bottle-intensity').length && $('#auto-bottle-intensity').val() !== 'off') {
+                    clearAutoBottle();
+                    const countdownMs = secs * 1000 + 500;
+                    setTimeout(function () {
+                        if ($('#auto-bottle-intensity').val() !== 'off') {
+                            scheduleAutoBottle();
+                        }
+                    }, countdownMs);
+                }
             });
 
-            $('#auto-bottle-intensity').on('change', function() {
+            $('#auto-bottle-intensity').on('change', function () {
                 scheduleAutoBottle();
             });
 
@@ -1227,10 +1317,10 @@ $(function () {
             });
 
             // This is the driver updateFlags, there is another for riders
-            socket.on('updateFlags', function(msg) {
-                $("#blindfold-riders").prop('checked',  msg['blindfoldRiders'] ? true : false);
-                $("#public-session").prop('checked',  msg['publicSession'] ? true : false);
-                $("#driver-name").val(msg['driverName']);
+            socket.on('updateFlags', function (msg) {
+                $('#blindfold-riders').prop('checked', msg['blindfoldRiders'] ? true : false);
+                $('#public-session').prop('checked', msg['publicSession'] ? true : false);
+                $('#driver-name').val(msg['driverName']);
                 $('#driver-cam-url').val(msg['camUrl']);
                 $('#driver-comments').val(msg['driverComments']);
                 if (msg['proMode'] !== undefined) {
@@ -1255,7 +1345,7 @@ $(function () {
                         { colorClass: 'red', value: msg.R },
                         { colorClass: 'yellow', value: msg.Y },
                         { colorClass: 'green', value: msg.G },
-                        { colorClass: 'none', value: msg.N }
+                        { colorClass: 'none', value: msg.N },
                     ];
 
                     bars.forEach(function (bar) {
@@ -1296,10 +1386,9 @@ $(function () {
             });
 
             initSaveLoadScript();
-            socket.on('sessionMessagesCleared', function() {
+            socket.on('sessionMessagesCleared', function () {
                 transient_message('Steps Cleared');
             });
-
         });
 
         // Why the server refused: a server from before the reason says nothing, and meant
@@ -1307,11 +1396,14 @@ $(function () {
         socket.on('driverRejected', function (msg) {
             const reasons = {
                 invalid: 'This session ID cannot be driven. Please create a new session.',
-                sessionLimit: 'Too many new sessions were started from your address in the last hour. Please try again later, or drive one you already started.',
+                sessionLimit:
+                    'Too many new sessions were started from your address in the last hour. Please try again later, or drive one you already started.',
                 driven: 'Someone else is already driving this session. Please create a new one.',
             };
             const reason = reasons[msg && msg.reason] || reasons.driven;
-            $('#status-message').append($('<p>').text(reason).append('<br>Any changes you make will NOT be sent to riders.'));
+            $('#status-message').append(
+                $('<p>').text(reason).append('<br>Any changes you make will NOT be sent to riders.'),
+            );
         });
 
         // set listeners to send events to the server
@@ -1344,7 +1436,7 @@ $(function () {
                     freqRampRate: parseFloat($channelCol.find('input[name="freq-ramp-rate"]').val()),
                     tOn: parseFloat(proModeField('ton', $channelCol.find('input[name="ton"]').val())),
                     tOff: parseFloat(proModeField('toff', $channelCol.find('input[name="toff"]').val())),
-                    tAtt: parseFloat(proModeField('tatt', $channelCol.find('input[name="tatt"]').val()))
+                    tAtt: parseFloat(proModeField('tatt', $channelCol.find('input[name="tatt"]').val())),
                 };
             };
 

@@ -1,7 +1,7 @@
 // generates a 10 character long random session ID
 function generateSessionId() {
-    let text = "";
-    const possible = "abcdefghijkmnopqrstuvwxyz023456789";
+    let text = '';
+    const possible = 'abcdefghijkmnopqrstuvwxyz023456789';
 
     for (let i = 0; i < 10; i++) {
         text += possible.charAt(Math.floor(Math.random() * possible.length));
@@ -18,14 +18,14 @@ function checkSessionID(sessionID) {
             window.location = `/player/play/${sessionID}`;
         } else {
             // alert user of malunction
-            document.getElementById("join-session-warning-text").style.display = "";
-            document.getElementById("session-id").style.border = "1px solid #f00";
+            document.getElementById('join-session-warning-text').style.display = '';
+            document.getElementById('session-id').style.border = '1px solid #f00';
         }
     });
 }
 
 // reset styling of alerts
 function resetWarning() {
-    document.getElementById("join-session-warning-text").style.display = "none";
-    document.getElementById("session-id").style.border = "";
+    document.getElementById('join-session-warning-text').style.display = 'none';
+    document.getElementById('session-id').style.border = '';
 }

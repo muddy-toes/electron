@@ -44,7 +44,7 @@ import {
     containsVendorStatusLine,
     VENDOR_PROBE,
     FrameReader,
-} from "./protocol.js";
+} from './protocol.js';
 
 
 const STALL_MILLISECONDS = 1000;
@@ -63,48 +63,48 @@ const ESTOP_ATTEMPTS = 3;
 const ESTOP_TIMEOUT_MILLISECONDS = 100;
 const RAMP_MILLISECONDS = 100;
 
-const DECODER = new TextDecoder("ascii");
+const DECODER = new TextDecoder('ascii');
 
 // What a frame stall calls for: power to zero, or the stop sequence.
 export const STALLS = Object.freeze({
-    dip: "dip",
-    stop: "stop",
+    dip: 'dip',
+    stop: 'stop',
 });
 
 // Why a session ended, as the strip reports it.
 export const TWO_B_ERRORS = Object.freeze({
-    pingFailed: "ping-failed",
-    vendorFirmware: "vendor-firmware",
-    newerFirmware: "newer-firmware",
-    olderFirmware: "older-firmware",
-    connectionLost: "connection-lost",
+    pingFailed: 'ping-failed',
+    vendorFirmware: 'vendor-firmware',
+    newerFirmware: 'newer-firmware',
+    olderFirmware: 'older-firmware',
+    connectionLost: 'connection-lost',
 });
 
 // What the user's stop did, as stopOutput resolves it, so the panel says E-STOPPED only
 // for a box that was stopped
 export const TWO_B_STOPS = Object.freeze({
     // An ESTOP was acknowledged
-    stopped: "stopped",
+    stopped: 'stopped',
     // SET_POWER 0 0 and every ESTOP went out to a box in Bridge, and none was acknowledged
-    unconfirmed: "unconfirmed",
+    unconfirmed: 'unconfirmed',
     // The box was not in Bridge, by a fresh STATE or the last one: in its own modes it is
     // the operator's, so it got no ESTOP, and SET_POWER 0 0, which it ignores there
-    notInBridge: "not-in-bridge",
+    notInBridge: 'not-in-bridge',
     // No link to send on
-    noLink: "no-link",
+    noLink: 'no-link',
 });
 
 // What was lost, when a session ends with connectionLost: onEnded's second argument,
 // `{ kind, cause }`, with the error behind it as cause where there is one.
 export const TWO_B_LOSSES = Object.freeze({
     // The port's disconnect event: the cable, or the USB-serial adapter, went
-    unplugged: "unplugged",
+    unplugged: 'unplugged',
     // The port stopped giving data, and gave no fresh readable to read on from
-    readEnded: "read-ended",
+    readEnded: 'read-ended',
     // A write to the port failed
-    writeFailed: "write-failed",
+    writeFailed: 'write-failed',
     // The box left MAX_HEARTBEAT_FAILURES heartbeats in a row unanswered
-    noHeartbeat: "no-heartbeat",
+    noHeartbeat: 'no-heartbeat',
 });
 
 
@@ -212,25 +212,25 @@ export class FrameGate {
  */
 export class PowerRamp {
     // "pending" until the first frame, "rising" from `#since`, then "done".
-    #phase = "done";
+    #phase = 'done';
     #since = 0;
 
     restart() {
-        this.#phase = "pending";
+        this.#phase = 'pending';
     }
 
     gainAt(now) {
-        if (this.#phase === "pending") {
-            this.#phase = "rising";
+        if (this.#phase === 'pending') {
+            this.#phase = 'rising';
             this.#since = now;
             return 0;
         }
-        if (this.#phase === "rising") {
+        if (this.#phase === 'rising') {
             const gain = (now - this.#since) / RAMP_MILLISECONDS;
             if (gain < 1) {
                 return gain;
             }
-            this.#phase = "done";
+            this.#phase = 'done';
         }
         return 1;
     }
@@ -274,7 +274,7 @@ export class TwoB {
 
     // The link runs connecting → open → closed, through closing when it fails or is
     // disconnected: the stop sequence still goes out then.
-    #link = "connecting";
+    #link = 'connecting';
     #version = null;
     #state = null;
 
@@ -316,7 +316,7 @@ export class TwoB {
     // Whether frames drive the box: false before a play, after a pause and after any stop,
     // the stall stop included.
     get isPlaying() {
-        return this.#link === "open" && this.#gate.isAccepting;
+        return this.#link === 'open' && this.#gate.isAccepting;
     }
 
     async connect() {
@@ -325,12 +325,12 @@ export class TwoB {
             const payload = await this.#request(OPCODES.ping, RESPONSES.pong, PING_TIMEOUT_MILLISECONDS);
             identity = firmwareIdentityOf(payload);
             if (!identity) {
-                throw new Error("PONG is shorter than a version");
+                throw new Error('PONG is shorter than a version');
             }
         }
         catch (error) {
             // A disconnect asked for meanwhile has closed the link: no probe, no verdict
-            if (this.#link !== "connecting") {
+            if (this.#link !== 'connecting') {
                 throw new Error(TWO_B_ERRORS.connectionLost, { cause: error });
             }
             const isVendor = await this.#probeVendor();
@@ -338,7 +338,7 @@ export class TwoB {
         }
         // A disconnect asked for while the PONG was on its way has closed the link, and
         // the session has ended: opening it now left the page connected to a closed port.
-        if (this.#link !== "connecting") {
+        if (this.#link !== 'connecting') {
             throw new Error(TWO_B_ERRORS.connectionLost);
         }
         if (identity.protocol !== PROTOCOL_VERSION) {
@@ -348,12 +348,12 @@ export class TwoB {
         }
 
         this.#version = identity.version;
-        this.#link = "open";
+        this.#link = 'open';
         await this.#request(OPCODES.getState, RESPONSES.state, PING_TIMEOUT_MILLISECONDS).catch(() => {});
 
         // A disconnect or a lost link while STATE was awaited is closing the session and
         // will tell onEnded: the connect fails rather than report a link that is going.
-        if (this.#link !== "open") {
+        if (this.#link !== 'open') {
             throw new Error(TWO_B_ERRORS.connectionLost);
         }
 
@@ -408,7 +408,7 @@ export class TwoB {
     // After a gap the deadlines start again from now rather than beating in a burst.
     beatIfDue() {
         const now = performance.now();
-        if (this.#link !== "open" || now < this.#nextBeatAt) {
+        if (this.#link !== 'open' || now < this.#nextBeatAt) {
             return;
         }
 
@@ -420,11 +420,11 @@ export class TwoB {
     }
 
     async disconnect() {
-        if (this.#link === "closed" || this.#link === "closing") {
+        if (this.#link === 'closed' || this.#link === 'closing') {
             return;
         }
 
-        this.#link = "closing";
+        this.#link = 'closing';
         await this.#quiesce();
         this.#close(null);
     }
@@ -440,7 +440,7 @@ export class TwoB {
     }
 
     #play() {
-        if (this.#link !== "open") {
+        if (this.#link !== 'open') {
             return;
         }
 
@@ -480,7 +480,7 @@ export class TwoB {
     }
 
     get #isInBridge() {
-        return this.#state?.mode === "bridge";
+        return this.#state?.mode === 'bridge';
     }
 
 
@@ -489,7 +489,7 @@ export class TwoB {
     async #quiesce() {
         // The gate first, so a frame arriving mid-sequence is refused.
         this.#gate.close();
-        if (this.#link !== "open" && this.#link !== "closing") {
+        if (this.#link !== 'open' && this.#link !== 'closing') {
             return TWO_B_STOPS.noLink;
         }
 
@@ -547,24 +547,24 @@ export class TwoB {
     async #lose(loss) {
         // As far as the port allows: the stop sequence, then the strip is told. The first
         // loss is the one told: the others follow from it.
-        if (this.#link !== "open") {
+        if (this.#link !== 'open') {
             return;
         }
 
-        this.#link = "closing";
+        this.#link = 'closing';
         await this.#quiesce();
         this.#close(TWO_B_ERRORS.connectionLost, loss);
     }
 
     #close(error, loss = null) {
-        if (this.#link === "closed") {
+        if (this.#link === 'closed') {
             return;
         }
 
-        this.#link = "closed";
+        this.#link = 'closed';
         clearInterval(this.#heartbeatTimer);
         clearInterval(this.#watchdogTimer);
-        for (const waiter of this.#waiters.values()) waiter.reject(new Error("closed"));
+        for (const waiter of this.#waiters.values()) waiter.reject(new Error('closed'));
         this.#waiters.clear();
         this.#transport.close();
         this.onEnded?.(error, loss);
@@ -576,7 +576,9 @@ export class TwoB {
     #write(bytes) {
         // Settles once the port has taken the bytes; a failure ends the session instead
         // of rejecting.
-        return this.#transport.write(bytes).catch((error) => this.#lose({ kind: TWO_B_LOSSES.writeFailed, cause: error }));
+        return this.#transport.write(bytes).catch((error) =>
+            this.#lose({ kind: TWO_B_LOSSES.writeFailed, cause: error })
+        );
     }
 
     #request(opcode, response, timeout) {
@@ -589,7 +591,7 @@ export class TwoB {
         const reply = new Promise((resolve, reject) => {
             const timer = setTimeout(() => {
                 if (this.#waiters.get(response)?.timer === timer) this.#waiters.delete(response);
-                reject(new Error("timed out"));
+                reject(new Error('timed out'));
             }, timeout);
 
             this.#waiters.set(response, {
@@ -611,7 +613,7 @@ export class TwoB {
 
     // Ends a connect before the link opens, so nothing more reaches the box.
     async #refuse(reason, cause) {
-        this.#link = "closed";
+        this.#link = 'closed';
         await this.#transport.close();
         throw new Error(reason, { cause });
     }
@@ -619,7 +621,7 @@ export class TwoB {
     #probeVendor() {
         return new Promise((resolve) => {
             const timer = setTimeout(() => this.#endVendorProbe(false), VENDOR_PROBE_TIMEOUT_MILLISECONDS);
-            this.#vendorProbe = { text: "", resolve, timer };
+            this.#vendorProbe = { text: '', resolve, timer };
             this.#transport.write(VENDOR_PROBE).catch(() => this.#endVendorProbe(false));
         });
     }
@@ -713,7 +715,10 @@ export class SerialTransport {
 
     listen(handlers) {
         this.#handlers = handlers;
-        this.#port.addEventListener("disconnect", () => this.#disconnected({ kind: TWO_B_LOSSES.unplugged, cause: null }));
+        this.#port.addEventListener(
+            'disconnect',
+            () => this.#disconnected({ kind: TWO_B_LOSSES.unplugged, cause: null }),
+        );
         this.#read();
     }
 

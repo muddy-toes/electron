@@ -24,7 +24,7 @@ function generateAutomatedSessId() {
 }
 
 function validSessId(sessId) {
-  return sessId.match(/^[a-z0-9_-]{10}$/i);
+    return sessId.match(/^[a-z0-9_-]{10}$/i);
 }
 
 function logger(...args) {
@@ -45,5 +45,5 @@ module.exports = {
     generateToken,
     generateAutomatedSessId,
     validSessId,
-    logger
+    logger,
 };

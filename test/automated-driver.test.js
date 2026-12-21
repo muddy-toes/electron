@@ -7,16 +7,32 @@ const automatedDriverConfig = require('../server/automated-driver-config.js');
 
 function driver() {
     return new AutomatedDriver('AUTOtest01', {
-        ...automatedDriverConfig, startVolume: 40, initialFrequency: 500, painIntensity: 5,
-        minFMDepth: 10, maxFMDepth: 50, minAMDepth: 10, maxAMDepth: 50, minAMDepth2: 10, maxAMDepth2: 50,
-        minFrequency: 200, maxFrequency: 800,
+        ...automatedDriverConfig,
+        startVolume: 40,
+        initialFrequency: 500,
+        painIntensity: 5,
+        minFMDepth: 10,
+        maxFMDepth: 50,
+        minAMDepth: 10,
+        maxAMDepth: 50,
+        minAMDepth2: 10,
+        maxAMDepth2: 50,
+        minFrequency: 200,
+        maxFrequency: 800,
     });
 }
 
 // What the driver sends its riders, recorded
 function recorder() {
     const sent = [];
-    return { sent, state: { getRiderSockets: () => [{ emit: (event, msg) => sent.push(msg) }], storeLastMessage() {}, getVerbose: () => false } };
+    return {
+        sent,
+        state: {
+            getRiderSockets: () => [{ emit: (event, msg) => sent.push(msg) }],
+            storeLastMessage() {},
+            getVerbose: () => false,
+        },
+    };
 }
 
 test('shocks last and rest within the configured ranges', () => {
@@ -24,8 +40,14 @@ test('shocks last and rest within the configured ranges', () => {
     const { sent, state } = recorder();
     for (let i = 0; i < 500; i++) d.processPain(d.leftChannel, 'left', state);
     for (const msg of sent) {
-        assert.ok(msg.shockDuration >= automatedDriverConfig.painMinShockLength && msg.shockDuration <= automatedDriverConfig.painMaxShockLength);
-        assert.ok(msg.timeBetweenShocks >= automatedDriverConfig.painMinTimeBetweenShocks && msg.timeBetweenShocks <= automatedDriverConfig.painMaxTimeBetweenShocks);
+        assert.ok(
+            msg.shockDuration >= automatedDriverConfig.painMinShockLength &&
+                msg.shockDuration <= automatedDriverConfig.painMaxShockLength,
+        );
+        assert.ok(
+            msg.timeBetweenShocks >= automatedDriverConfig.painMinTimeBetweenShocks &&
+                msg.timeBetweenShocks <= automatedDriverConfig.painMaxTimeBetweenShocks,
+        );
     }
 });
 

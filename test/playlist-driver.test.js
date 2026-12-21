@@ -19,7 +19,8 @@ test('a shuffled playlist comes out in every order about as often', () => {
     }
     assert.equal(Object.keys(counts).length, 24);
     const expected = runs / 24;
-    for (const n of Object.values(counts)) assert.ok(Math.abs(n - expected) < expected * 0.1, `${n} against ${expected}`);
+    for (const n of Object.values(counts))
+        assert.ok(Math.abs(n - expected) < expected * 0.1, `${n} against ${expected}`);
 });
 
 test('a playlist whose session ID the player would refuse is not started', (t) => {
@@ -41,26 +42,34 @@ function playlistSession(t, files) {
     // The files in a folder of their own: the database's would be played too
     const filesDir = path.join(dir, 'files');
     fs.mkdirSync(filesDir);
-    for (const [name, script] of Object.entries(files)) fs.writeFileSync(path.join(filesDir, name), JSON.stringify(script));
+    for (const [name, script] of Object.entries(files))
+        fs.writeFileSync(path.join(filesDir, name), JSON.stringify(script));
     const state = new ElectronState({ dbPath: path.join(dir, 'state.sqlite3') });
     t.after(() => {
         state.endSession('jukebox001');
         state.close();
     });
-    state.startPlaylistDriver({ sessId: 'jukebox001', directory: filesDir, channels: ['left', 'right', 'pain-left', 'pain-right', 'bottle'] });
+    state.startPlaylistDriver({
+        sessId: 'jukebox001',
+        directory: filesDir,
+        channels: ['left', 'right', 'pain-left', 'pain-right', 'bottle'],
+    });
     const rider = new FakeSocket('rider');
     socketHandler(state)(rider);
     rider.receive('registerRider', { sessId: 'jukebox001' });
     return { state, rider };
 }
 
-test('a playlist file\'s steps reach riders cleaned, as a driver\'s do', (t) => {
+test("a playlist file's steps reach riders cleaned, as a driver's do", (t) => {
     const { rider } = playlistSession(t, {
         'shared.json': {
             meta: { version: 2 },
             left: [{ stamp: 0, message: { active: true, volume: 400, freq: '5', amType: 'evil', extra: 'x' } }],
             'pain-left': [{ stamp: 0, message: { volume: 5 } }],
-            'pain-right': [{ stamp: 0, message: { volume: 5, frequency: 500, numberOfShocks: 1e7, shockDuration: 1, timeBetweenShocks: 1 } }],
+            'pain-right': [{
+                stamp: 0,
+                message: { volume: 5, frequency: 500, numberOfShocks: 1e7, shockDuration: 1, timeBetweenShocks: 1 },
+            }],
             // As a recording holds it, and as a file written by hand may (a second
             // apart: a channel plays one step a tick)
             bottle: [{ stamp: 0, message: { bottleDuration: 5000 } }, { stamp: 1000, bottleDuration: 4000 }],
@@ -85,7 +94,10 @@ test('a playlist file of a version not supported plays none of its steps', (t) =
     const { rider } = playlistSession(t, {
         'a-played.json': {
             meta: { version: 2 },
-            left: [{ stamp: 0, message: { active: true, volume: 10 } }, { stamp: 3000, message: { active: true, volume: 20 } }],
+            left: [
+                { stamp: 0, message: { active: true, volume: 10 } },
+                { stamp: 3000, message: { active: true, volume: 20 } },
+            ],
         },
         'b-future.json': {
             meta: { version: 3 },
@@ -109,10 +121,18 @@ function fakeSession(riderCount = 1) {
     const state = {
         riders: Array.from({ length: riderCount }, () => ({ emit: (event, data) => sent.push({ event, data }) })),
         cleared: 0,
-        getRiderSockets() { return this.riders; },
-        clearLastMessages() { this.cleared++; },
-        setSessionFlag(sessId, key, value) { flags[key] = value; },
-        getSessionFlags() { return { ...flags }; },
+        getRiderSockets() {
+            return this.riders;
+        },
+        clearLastMessages() {
+            this.cleared++;
+        },
+        setSessionFlag(sessId, key, value) {
+            flags[key] = value;
+        },
+        getSessionFlags() {
+            return { ...flags };
+        },
         storeLastMessage() {},
         forRiders: (message) => ({ ...message }),
         getVerbose: () => false,
@@ -140,10 +160,13 @@ function playlistWith(t, name, content) {
     return driver;
 }
 
-test('a script\'s steps reach the riders at their times, with the file and its driver as flags', (t) => {
+test("a script's steps reach the riders at their times, with the file and its driver as flags", (t) => {
     const driver = playlistWith(t, 'evening.json', {
         meta: { version: 2, driverName: 'DJ <Night>' },
-        left: [{ stamp: 0, message: { active: true, volume: 40 } }, { stamp: 1000, message: { active: true, volume: 60 } }],
+        left: [
+            { stamp: 0, message: { active: true, volume: 40 } },
+            { stamp: 1000, message: { active: true, volume: 60 } },
+        ],
         right: [{ stamp: 500, message: { active: true, volume: 30 } }],
         bottle: [{ stamp: 750, message: { bottleDuration: 20 } }],
     });
@@ -160,7 +183,10 @@ test('a script\'s steps reach the riders at their times, with the file and its d
     assert.deepEqual(session.steps().map((s) => [s.event, s.data]), [['left', { active: true, volume: 40 }]]);
     t.mock.timers.tick(1000);
     assert.deepEqual(session.steps().map((s) => [s.event, s.data]), [
-        ['left', { active: true, volume: 40 }], ['right', { active: true, volume: 30 }], ['bottle', { bottleDuration: 20 }], ['left', { active: true, volume: 60 }],
+        ['left', { active: true, volume: 40 }],
+        ['right', { active: true, volume: 30 }],
+        ['bottle', { bottleDuration: 20 }],
+        ['left', { active: true, volume: 60 }],
     ]);
 
     // The tick after its last step loads the next file, here the same one, which starts over
@@ -171,7 +197,10 @@ test('a script\'s steps reach the riders at their times, with the file and its d
 
 test('a script of the first version, each stamp counted from the step before, plays at the same times', (t) => {
     const driver = playlistWith(t, 'old.json', {
-        left: [{ stamp: 500, message: { active: true, volume: 10 } }, { stamp: 500, message: { active: true, volume: 20 } }],
+        left: [
+            { stamp: 500, message: { active: true, volume: 10 } },
+            { stamp: 500, message: { active: true, volume: 20 } },
+        ],
     });
     const session = fakeSession();
     driver.run(session.state);
@@ -185,7 +214,10 @@ test('a script of the first version, each stamp counted from the step before, pl
 test('with no riders the script waits; back within a minute it resumes, after longer a new file starts', (t) => {
     const driver = playlistWith(t, 'long.json', {
         meta: { version: 2 },
-        left: [{ stamp: 0, message: { active: true, volume: 10 } }, { stamp: 120000, message: { active: true, volume: 90 } }],
+        left: [
+            { stamp: 0, message: { active: true, volume: 10 } },
+            { stamp: 120000, message: { active: true, volume: 90 } },
+        ],
     });
     const session = fakeSession();
     driver.run(session.state);
@@ -208,12 +240,14 @@ test('with no riders the script waits; back within a minute it resumes, after lo
 });
 
 test('a file that cannot be played is skipped, and the playlist carries on', (t) => {
-    for (const [name, content] of [
-        ['broken.json', '{ not json'],
-        ['null.json', 'null'],
-        ['named.json', { meta: { driverName: 42 }, left: [{ stamp: 0, message: { active: true, volume: 5 } }] }],
-        ['future.json', { meta: { version: 3 }, left: [{ stamp: 0, message: { active: true, volume: 5 } }] }],
-    ]) {
+    for (
+        const [name, content] of [
+            ['broken.json', '{ not json'],
+            ['null.json', 'null'],
+            ['named.json', { meta: { driverName: 42 }, left: [{ stamp: 0, message: { active: true, volume: 5 } }] }],
+            ['future.json', { meta: { version: 3 }, left: [{ stamp: 0, message: { active: true, volume: 5 } }] }],
+        ]
+    ) {
         t.mock.timers.reset();
         const driver = playlistWith(t, name, content);
         const session = fakeSession();

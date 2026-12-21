@@ -219,7 +219,7 @@ class DeviceOutput {
             ramp,
             freqA: sample.leftFreq,
             freqB: sample.rightFreq,
-            bands: frequencyBandsOf(this.settings, sample)
+            bands: frequencyBandsOf(this.settings, sample),
         };
     }
 
@@ -276,7 +276,7 @@ DeviceOutput.devices = [];
 
 // Escape is the E-STOP of every connected device, wherever focus is
 if (typeof document !== 'undefined') {
-    document.addEventListener('keydown', function(e) {
+    document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') DeviceOutput.stopAll();
     });
 }

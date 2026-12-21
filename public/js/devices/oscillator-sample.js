@@ -100,7 +100,7 @@ function sampleOscillators() {
         // Each channel's own volume, without its modulation: 0 while it is stopped, set
         // to 0, or in the off part of an on/off cycle
         leftBaseAmp: 0,
-        rightBaseAmp: 0
+        rightBaseAmp: 0,
     };
 
     if (!sample.audible) {
@@ -152,7 +152,7 @@ function frequencyBandsOf(settings, sample) {
         lowA: Math.min(...a),
         highA: Math.max(...a),
         lowB: Math.min(...b),
-        highB: Math.max(...b)
+        highB: Math.max(...b),
     };
 }
 

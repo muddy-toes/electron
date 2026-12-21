@@ -16,7 +16,7 @@ export const CARRIER_RANGE = Object.freeze({ lower: 100, upper: 3000 });
 const MINIMUM_SPAN_OCTAVES = 2;
 
 
-export const SERIAL_OPTIONS = Object.freeze({ baudRate: 9600, dataBits: 8, stopBits: 1, parity: "none" });
+export const SERIAL_OPTIONS = Object.freeze({ baudRate: 9600, dataBits: 8, stopBits: 1, parity: 'none' });
 
 export const OPCODES = Object.freeze({
     ping: 0x01,
@@ -86,17 +86,17 @@ export function encodeSetStrobeHz(a, b) {
  */
 export function decode(bytes) {
     if (bytes.length === 0) return null;
-    if (bytes[0] !== START_OF_FRAME) return { error: "bad-start" };
+    if (bytes[0] !== START_OF_FRAME) return { error: 'bad-start' };
     if (bytes.length < 2) return null;
 
     const length = bytes[1];
-    if (length < 2 || length > MAX_PAYLOAD + 2) return { error: "bad-length" };
+    if (length < 2 || length > MAX_PAYLOAD + 2) return { error: 'bad-length' };
 
     const total = 2 + length;
     if (bytes.length < total) return null;
 
     const body = bytes.slice(2, total - 1);
-    if (crc8(body) !== bytes[total - 1]) return { error: "bad-crc" };
+    if (crc8(body) !== bytes[total - 1]) return { error: 'bad-crc' };
 
     return { frame: { command: body[0], payload: body.slice(1) }, consumed: total };
 }
@@ -109,12 +109,12 @@ export function decode(bytes) {
  * which is treated like any mode but bridge.
  */
 export const MODES = Object.freeze({
-    0: "menu",
-    1: "bridge",
-    2: "continuous",
-    3: "amp wave",
-    4: "feel wave",
-    5: "wave editor",
+    0: 'menu',
+    1: 'bridge',
+    2: 'continuous',
+    3: 'amp wave',
+    4: 'feel wave',
+    5: 'wave editor',
 });
 
 
@@ -138,7 +138,7 @@ export function deviceStateOf(payload) {
         requestedB: word(10),
         strobeHzA: word(12),
         strobeHzB: word(14),
-        mode: MODES[payload[16]] ?? "unknown",
+        mode: MODES[payload[16]] ?? 'unknown',
         buttonPressed: payload[17] !== 0,
         supplyAdc: word(18),
         uartOverruns: payload[20],
@@ -163,7 +163,7 @@ export function firmwareIdentityOf(payload) {
     }
 
     return {
-        version: new TextDecoder("ascii").decode(Uint8Array.from(payload.slice(0, 4))),
+        version: new TextDecoder('ascii').decode(Uint8Array.from(payload.slice(0, 4))),
         protocol: payload.length > 4 ? payload[4] : 0,
     };
 }
@@ -181,13 +181,13 @@ export function firmwareIdentityOf(payload) {
 export const SUPPLY_ADC = Object.freeze({ switchedOff: 100, empty: 430, full: 580, mains: 610 });
 
 export function supplyOf(adc) {
-    if (adc === 0) return { kind: "unknown" };
-    if (adc < SUPPLY_ADC.switchedOff) return { kind: "switchedOff" };
-    if (adc >= SUPPLY_ADC.mains) return { kind: "mains" };
-    if (adc < SUPPLY_ADC.empty) return { kind: "empty" };
-    if (adc >= SUPPLY_ADC.full) return { kind: "battery", percent: 100 };
+    if (adc === 0) return { kind: 'unknown' };
+    if (adc < SUPPLY_ADC.switchedOff) return { kind: 'switchedOff' };
+    if (adc >= SUPPLY_ADC.mains) return { kind: 'mains' };
+    if (adc < SUPPLY_ADC.empty) return { kind: 'empty' };
+    if (adc >= SUPPLY_ADC.full) return { kind: 'battery', percent: 100 };
     return {
-        kind: "battery",
+        kind: 'battery',
         percent: Math.trunc(((adc - SUPPLY_ADC.empty) * 100) / (SUPPLY_ADC.full - SUPPLY_ADC.empty)),
     };
 }
@@ -199,7 +199,7 @@ export function supplyOf(adc) {
  * both channel levels to zero, so a stock box at worst goes quiet; the TwoBridge
  * firmware drops it as unframed bytes.
  */
-export const VENDOR_PROBE = new TextEncoder().encode("A0\rB0\r");
+export const VENDOR_PROBE = new TextEncoder().encode('A0\rB0\r');
 
 export function containsVendorStatusLine(text) {
     return text.split(/\r?\n|\r/).some((line) => /^\d{1,3}:\d{1,3}:\d{1,3}:\d{1,3}:\d{1,3}:\d{1,2}:[LHD]:/.test(line));

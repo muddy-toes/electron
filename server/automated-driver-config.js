@@ -14,9 +14,9 @@ const automatedDriverConfig = {
     painMinTimeBetweenShocks: 0.2,
     painMaxTimeBetweenShocks: 1.0,
     amTypes: {
-        waveforms: ["sine", "square", "triangle", "sawtooth"],
+        waveforms: ['sine', 'square', 'triangle', 'sawtooth'],
         probabilities: [0.4, 0.3, 0.15, 0.15],
-    } // make sure probabilities add up to 1.0
+    }, // make sure probabilities add up to 1.0
 };
 
 module.exports = automatedDriverConfig;

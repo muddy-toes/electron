@@ -18,9 +18,9 @@ const DRIVER_GRACE_MS = 5000;
 const STARTUP_GRACE_MS = 60000;
 
 class ElectronState {
-    constructor(config={}) {
+    constructor(config = {}) {
         this.config = config;
-        
+
         // Initialize SQLite database
         const dbPath = appPath(config.dbPath || './electron-state.sqlite3');
         this.db = new Database(dbPath); // , { verbose: logger });
@@ -31,28 +31,28 @@ class ElectronState {
         this.db.pragma('synchronous = NORMAL');
         // Each statement is prepared once, on first use
         this.statements = new Map();
-        
+
         // Create tables if they don't exist
         this.initDatabase();
 
         this.expireSavedSessions();
         this.savedSessionsTimer = setInterval(() => this.expireSavedSessions(), 3600000);
         this.savedSessionsTimer.unref();
-        
+
         // In-memory caches for performance (sockets can't be serialized).
         // Keyed by ids a client chooses, so they have no prototype: a key such as
         // 'constructor' must find nothing rather than a built-in function.
-        this.driverSockets = Object.create(null);     // stores sockets for people driving sessions
-        this.riders = Object.create(null);            // stores all sockets for people riding each session
-        this.automatedDrivers = Object.create(null);  // stores automated drivers by their session ids
-        this.trafficLights = Object.create(null);     // dictionary binding sockets to red / yellow / green traffic lights
-        this.emojiResponses = Object.create(null);    // dictionary binding sockets to emoji responses
-        this.driverGrace = Object.create(null);       // timers of sessions whose driver may still reconnect
-        
+        this.driverSockets = Object.create(null); // stores sockets for people driving sessions
+        this.riders = Object.create(null); // stores all sockets for people riding each session
+        this.automatedDrivers = Object.create(null); // stores automated drivers by their session ids
+        this.trafficLights = Object.create(null); // dictionary binding sockets to red / yellow / green traffic lights
+        this.emojiResponses = Object.create(null); // dictionary binding sockets to emoji responses
+        this.driverGrace = Object.create(null); // timers of sessions whose driver may still reconnect
+
         logger('[] startup');
         if (this.config.verbose) logger('[] verbose logging enabled');
         if (this.config.memoryMonitor) logger('[] memoryMonitor logging enabled');
-        
+
         this.awaitReturningDrivers();
         this.logActiveSessionCount();
     }
@@ -107,7 +107,7 @@ class ElectronState {
                 FOREIGN KEY (sess_id) REFERENCES sessions(sess_id) ON DELETE CASCADE
             )
         `);
-        
+
         this.db.exec(`
             CREATE INDEX IF NOT EXISTS idx_messages_session_channel 
             ON messages(sess_id, channel)
@@ -138,7 +138,7 @@ class ElectronState {
         // Check if session exists
         const existing = this.statement('SELECT sess_id FROM sessions WHERE sess_id = ?').get(sessId);
 
-        if (! existing) {
+        if (!existing) {
             // Create new session
             this.statement('INSERT INTO sessions (sess_id, session_start_time) VALUES (?, 0)').run(sessId);
             this.updateMessageStamps(sessId);
@@ -148,16 +148,18 @@ class ElectronState {
         this.setSessionFlag(sessId, 'driverName', 'Anonymous');
 
         // Only new sessions get the default camUrl; a new driver keeps the existing one
-        if (! existing && this.config.camUrlList && this.config.camUrlList.length > 0) {
+        if (!existing && this.config.camUrlList && this.config.camUrlList.length > 0) {
             const defaultItem = this.config.camUrlList.filter((item) => item.default)[0];
             if (defaultItem !== undefined) {
                 this.setSessionFlag(sessId, 'camUrl', defaultItem.name);
             }
         }
-        
+
         // Remove certain flags
         this.statement('DELETE FROM session_flags WHERE sess_id = ? AND flag_name IN (?, ?)').run(
-            sessId, 'filePlaying', 'fileDriver'
+            sessId,
+            'filePlaying',
+            'fileDriver',
         );
 
         // Only update if we have a real driver, not automated
@@ -165,41 +167,42 @@ class ElectronState {
             const sessionflags = this.getSessionFlags(sessId);
             this.driverSockets[sessId].emit('updateFlags', sessionflags);
             if (this.riders[sessId]) {
-                this.riders[sessId].forEach(function(s) {
+                this.riders[sessId].forEach(function (s) {
                     s.emit('updateFlags', sessionflags);
                 });
             }
         }
 
         this.logActiveSessionCount();
-        if (this.config.memoryMonitor) logger("[%s] memoryMonitor: initSessionData %o", sessId, process.memoryUsage());
+        if (this.config.memoryMonitor) logger('[%s] memoryMonitor: initSessionData %o', sessId, process.memoryUsage());
     }
 
     cleanupSessionData(sessId) {
-        if (! sessId) return;
-        if (! validSessId(sessId)) {
-          logger("[%s] Invalid session id in cleanupSessionData, refusing to cleanup.", sessId);
-          return;
+        if (!sessId) return;
+        if (!validSessId(sessId)) {
+            logger('[%s] Invalid session id in cleanupSessionData, refusing to cleanup.', sessId);
+            return;
         }
 
         this.endSession(sessId);
         this.sweepStaleSessions();
 
         this.logActiveSessionCount();
-        if (this.config.memoryMonitor) logger("[%s] memoryMonitor: cleanupSessionData %o", sessId, process.memoryUsage());
+        if (this.config.memoryMonitor)
+            logger('[%s] memoryMonitor: cleanupSessionData %o', sessId, process.memoryUsage());
     }
 
     // A session nobody is in: no driver, none who may still reconnect, no automated
     // driver and no riders.
     isStale(sessId) {
-        return ! this.driverSockets[sessId] && ! this.driverGrace[sessId] && ! this.automatedDrivers[sessId] &&
-            ! this.riders[sessId]?.length;
+        return !this.driverSockets[sessId] && !this.driverGrace[sessId] && !this.automatedDrivers[sessId] &&
+            !this.riders[sessId]?.length;
     }
 
     // Ends every stale session: those left behind when, say, their riders' sockets
     // went away without the last one ending the session.
     sweepStaleSessions() {
-        logger("[] Stale session cleanup...");
+        logger('[] Stale session cleanup...');
         const stale = this.statement('SELECT sess_id from sessions').all()
             .map((session) => session.sess_id)
             .filter((sessId) => this.isStale(sessId));
@@ -215,12 +218,12 @@ class ElectronState {
         // holds only the channels as they stood, kept at stamp 0 for riders who join: no
         // recording. It saved those as a script of two steps.
         const recorded = this.statement('SELECT 1 FROM messages WHERE sess_id = ? AND stamp > 0 LIMIT 1').get(sessId);
-        if (this.config.savedSessionsPath && ! this.automatedDrivers[sessId] && ! sessId.startsWith('AUTO') && recorded) {
+        if (this.config.savedSessionsPath && !this.automatedDrivers[sessId] && !sessId.startsWith('AUTO') && recorded) {
             try {
                 const sessionMessages = this.getSessionMessages(sessId);
                 if (sessionMessages !== 'No messages stored') {
                     const savedSessionsDir = appPath(this.config.savedSessionsPath);
-                    if (! fs.existsSync(savedSessionsDir)) {
+                    if (!fs.existsSync(savedSessionsDir)) {
                         fs.mkdirSync(savedSessionsDir, { recursive: true });
                     }
                     let filePath;
@@ -230,16 +233,16 @@ class ElectronState {
                         i++;
                     } while (fs.existsSync(filePath));
                     fs.writeFileSync(filePath, sessionMessages, 'utf8');
-                    logger("[%s] Session saved to %s", sessId, filePath);
+                    logger('[%s] Session saved to %s', sessId, filePath);
                 }
             } catch (err) {
-                logger("[%s] Error saving session to file: %s", sessId, err.message);
+                logger('[%s] Error saving session to file: %s', sessId, err.message);
             }
         }
 
         // Delete from database (cascades to related tables)
         this.statement('DELETE FROM sessions WHERE sess_id = ?').run(sessId);
-        
+
         // Clean up in-memory data
         delete this.automatedDrivers[sessId];
         delete this.driverSockets[sessId];
@@ -253,12 +256,16 @@ class ElectronState {
         clearTimeout(this.driverGrace[sessId]);
         delete this.driverGrace[sessId];
 
-        logger("[%s] End session", sessId);
+        logger('[%s] End session', sessId);
     }
 
     logActiveSessionCount() {
-        const total_riders = Object.values(this.riders).map((i) => i.length).reduce((i, n) => i + n, 0)
-        logger("[] Active sessions: %d, total riders: %d", this.statement('SELECT COUNT(*) as count FROM sessions').get().count, total_riders);
+        const total_riders = Object.values(this.riders).map((i) => i.length).reduce((i, n) => i + n, 0);
+        logger(
+            '[] Active sessions: %d, total riders: %d',
+            this.statement('SELECT COUNT(*) as count FROM sessions').get().count,
+            total_riders,
+        );
     }
 
     setSessionFlag(sessId, flagname, flagval) {
@@ -274,7 +281,7 @@ class ElectronState {
             FROM session_flags 
             WHERE sess_id = ?
         `).all(sessId);
-        
+
         const result = {};
         for (const flag of flags) {
             try {
@@ -298,7 +305,7 @@ class ElectronState {
                 AND flag_value = 'true'
             )
         `).all();
-        
+
         return publicSessions.map(session => {
             const sessId = session.sess_id;
             const ridercount = this.riders[sessId]?.length || 0;
@@ -336,14 +343,14 @@ class ElectronState {
 
     driverTokenExists(sessId) {
         if (sessId in this.automatedDrivers) return true;
-        
+
         const result = this.statement('SELECT driver_token FROM sessions WHERE sess_id = ?').get(sessId);
         return result !== undefined && result.driver_token;
     }
 
     validateDriverToken(sessId, driverToken) {
         const result = this.statement('SELECT sess_id, driver_token FROM sessions WHERE sess_id = ?').get(sessId);
-        if (! result) return false;
+        if (!result) return false;
         // A session without a driver has a NULL token, which must never match
         return !!result.driver_token && result.driver_token === driverToken;
     }
@@ -358,7 +365,7 @@ class ElectronState {
         } else {
             this.riders[sessId] = [socket];
         }
-        if (this.config.memoryMonitor) logger("[%s] memoryMonitor: addRiderSocket %o", sessId, process.memoryUsage());
+        if (this.config.memoryMonitor) logger('[%s] memoryMonitor: addRiderSocket %o', sessId, process.memoryUsage());
     }
 
     validateRider(sessId, socket) {
@@ -388,29 +395,29 @@ class ElectronState {
     storeLastMessageNow(sessId, channel, message) {
         // Ensure session exists
         const session = this.statement('SELECT session_start_time FROM sessions WHERE sess_id = ?').get(sessId);
-        if (! session) return;
-        
+        if (!session) return;
+
         const now = Date.now();
 
         // Update session start time if needed
         if (session.session_start_time === 0) {
             this.statement('UPDATE sessions SET session_start_time = ? WHERE sess_id = ?').run(now, sessId);
         }
-        
+
         const stamp_offset = this.getMessageOffset(sessId, channel);
-        
+
         this.updateMessageStamps(sessId, channel);
-        
+
         const m = this.forRiders(message);
-        
+
         // Store message
         // created_at to the millisecond: the column's default is whole seconds
         this.statement(`
             INSERT INTO messages (sess_id, channel, stamp, message, created_at) 
             VALUES (?, ?, ?, ?, ?)
         `).run(sessId, channel, stamp_offset, JSON.stringify(m), now);
-        
-        if (this.config.memoryMonitor) logger("[%s] memoryMonitor: storeLastMessage %o", sessId, process.memoryUsage());
+
+        if (this.config.memoryMonitor) logger('[%s] memoryMonitor: storeLastMessage %o', sessId, process.memoryUsage());
     }
 
     // Deletes the session's stored messages, which start over from now. With keepChannels
@@ -423,30 +430,37 @@ class ElectronState {
     clearLastMessagesNow(sessId, { keepChannels = false } = {}) {
         const now = Date.now();
         const kept = keepChannels
-            ? ['left', 'right'].map((channel) => this.statement(`
+            ? ['left', 'right'].map((channel) =>
+                this.statement(`
                 SELECT channel, message, created_at FROM messages
                 WHERE sess_id = ? AND channel = ? ORDER BY id DESC LIMIT 1
-            `).get(sessId, channel)).filter(Boolean)
+            `).get(sessId, channel)
+            ).filter(Boolean)
             : [];
-        
+
         // Delete all messages for this session
         this.statement('DELETE FROM messages WHERE sess_id = ?').run(sessId);
-        const insert = this.statement('INSERT INTO messages (sess_id, channel, stamp, message, created_at) VALUES (?, ?, 0, ?, ?)');
+        const insert = this.statement(
+            'INSERT INTO messages (sess_id, channel, stamp, message, created_at) VALUES (?, ?, 0, ?, ?)',
+        );
         for (const row of kept) {
             insert.run(sessId, row.channel, row.message, row.created_at);
         }
-        
+
         // Reset session start time
         this.statement('UPDATE sessions SET session_start_time = ? WHERE sess_id = ?').run(now, sessId);
 
         this.updateMessageStamps(sessId);
-        
-        if (this.config.memoryMonitor) logger("[%s] memoryMonitor: clearLastMessages %o", sessId, process.memoryUsage());
+
+        if (this.config.memoryMonitor)
+            logger('[%s] memoryMonitor: clearLastMessages %o', sessId, process.memoryUsage());
     }
 
-    updateMessageStamps(sessId, channel=null) {
+    updateMessageStamps(sessId, channel = null) {
         const now = Date.now();
-        const updateStamp = this.statement('INSERT OR REPLACE INTO message_stamps (sess_id, channel, stamp) VALUES (?, ?, ?)');
+        const updateStamp = this.statement(
+            'INSERT OR REPLACE INTO message_stamps (sess_id, channel, stamp) VALUES (?, ?, ?)',
+        );
 
         if (channel !== null) {
             updateStamp.run(sessId, channel, now);
@@ -459,7 +473,10 @@ class ElectronState {
 
     getMessageOffset(sessId, channel) {
         const now = Date.now();
-        const stampRow = this.statement('SELECT stamp FROM message_stamps WHERE sess_id = ? AND channel = ?').get(sessId, channel);
+        const stampRow = this.statement('SELECT stamp FROM message_stamps WHERE sess_id = ? AND channel = ?').get(
+            sessId,
+            channel,
+        );
         const previousStamp = stampRow?.stamp || now;
         return now - previousStamp;
     }
@@ -516,13 +533,13 @@ class ElectronState {
             ORDER BY id DESC 
             LIMIT 1
         `).get(sessId, channel);
-        
-        if (! result) return null;
-        
+
+        if (!result) return null;
+
         return {
             stamp: result.stamp,
             message: JSON.parse(result.message),
-            at: result.created_at
+            at: result.created_at,
         };
     }
 
@@ -546,10 +563,12 @@ class ElectronState {
         let usesPromode = false;
         for (const m of messages) {
             const msg = JSON.parse(m.message);
-            if ((msg.amType2 !== undefined && msg.amType2 !== 'none') ||
+            if (
+                (msg.amType2 !== undefined && msg.amType2 !== 'none') ||
                 ((msg.tOn !== undefined && msg.tOn > 0) &&
-                 (msg.tOff !== undefined && msg.tOff > 0) &&
-                 (msg.tAtt !== undefined && msg.tAtt > 0))) {
+                    (msg.tOff !== undefined && msg.tOff > 0) &&
+                    (msg.tAtt !== undefined && msg.tAtt > 0))
+            ) {
                 usesPromode = true;
                 break;
             }
@@ -560,8 +579,8 @@ class ElectronState {
                 driverName: sessionFlags['driverName'],
                 driverComments: sessionFlags['driverComments'],
                 version: 1,
-                fileType: 'e l e c t r o n script'
-            }
+                fileType: 'e l e c t r o n script',
+            },
         };
 
         // Group messages by channel
@@ -591,7 +610,7 @@ class ElectronState {
         const riderSockets = this.getRiderSockets(sessId);
         const riderData = { 'G': 0, 'Y': 0, 'R': 0, 'N': 0, 'total': 0 };
 
-        riderSockets.forEach((s) => { 
+        riderSockets.forEach((s) => {
             const color = this.getRiderTrafficLight(s);
             riderData[color]++;
             riderData.total++;
@@ -618,15 +637,21 @@ class ElectronState {
                     this.cleanupSessionData(sessId);
                 }
 
-                if (this.config.memoryMonitor) logger("[%s] memoryMonitor: onDisconnect-rider-left %o", sessId, process.memoryUsage());
+                if (this.config.memoryMonitor)
+                    logger('[%s] memoryMonitor: onDisconnect-rider-left %o', sessId, process.memoryUsage());
             }
         }
 
         // A socket can ride one session and drive another, so this runs for riders too
         for (const sessId in this.driverSockets) {
             if (this.driverSockets[sessId] === socket) {
-                logger('[%s] Driver disconnected from %s (session riders: %d)', sessId, remote_ip, this.riders[sessId]?.length || 0);
-                
+                logger(
+                    '[%s] Driver disconnected from %s (session riders: %d)',
+                    sessId,
+                    remote_ip,
+                    this.riders[sessId]?.length || 0,
+                );
+
                 delete this.driverSockets[sessId];
 
                 // Give the driver time to reconnect before opening it up
@@ -645,14 +670,14 @@ class ElectronState {
 
             this.statement('UPDATE sessions SET driver_token = NULL WHERE sess_id = ?').run(sessId);
             if (this.riders[sessId] && this.riders[sessId].length > 0) {
-                this.riders[sessId].forEach(function(s) {
+                this.riders[sessId].forEach(function (s) {
                     const rider_ip = s.handshake.headers['x-forwarded-for'] || s.handshake.address;
                     logger('[%s] Send driverLost to rider at %s', sessId, rider_ip);
                     s.emit('driverLost');
                 });
 
-                if (this.config.memoryMonitor) logger("[%s] memoryMonitor: onDisconnect-driver-lost %o", sessId, process.memoryUsage());
-
+                if (this.config.memoryMonitor)
+                    logger('[%s] memoryMonitor: onDisconnect-driver-lost %o', sessId, process.memoryUsage());
             } else {
                 logger('[%s] Driver left, no riders present, ending session', sessId);
                 this.cleanupSessionData(sessId);
@@ -675,7 +700,7 @@ class ElectronState {
             return false;
         }
 
-        if (! this.automatedDrivers[sessId]) {
+        if (!this.automatedDrivers[sessId]) {
             this.automatedDrivers[sessId] = new AutomatedDriver(sessId, automatedDriverConfig);
             this.initSessionData(sessId);
             const driverNames = this.config.automatedSession?.driverNames || ['Autodriver'];
@@ -700,7 +725,7 @@ class ElectronState {
         const sessId = playlistConfig.sessId;
         const dir = appPath(String(playlistConfig.directory));
         // A session the player page refuses, which no rider could join
-        if (typeof sessId !== 'string' || ! validSessId(sessId)) {
+        if (typeof sessId !== 'string' || !validSessId(sessId)) {
             logger('[] Configured playlist sessId must be 10 letters, digits, - or _: %s', sessId);
             return false;
         }
@@ -712,13 +737,13 @@ class ElectronState {
             logger('[] Configured playlist directory cannot be read: %s (%s)', dir, err.code || err);
             return false;
         }
-        if (! isDirectory) {
+        if (!isDirectory) {
             logger('[] Configured playlist directory is not a directory: %s', dir);
             return false;
         }
         // Without its channels the playlist threw on every tick once a rider joined
-        if (! Array.isArray(playlistConfig.channels)) {
-            logger('[] Configured playlist has no channels list, for example [\'left\', \'right\', \'bottle\']');
+        if (!Array.isArray(playlistConfig.channels)) {
+            logger("[] Configured playlist has no channels list, for example ['left', 'right', 'bottle']");
             return false;
         }
 
@@ -733,13 +758,15 @@ class ElectronState {
         this.automatedDrivers[sessId].run(this);
         return true;
     }
-    
+
     // A channel update as riders get it: with Pro Mode off, without its fields. Live
     // riders got them and riders who joined later did not, so the two played differently.
     forRiders(message) {
         const m = { ...message };
-        if (! this.config?.features?.promode) {
-            this.config?.promodeKeys?.forEach(function(key) { delete m[key]; });
+        if (!this.config?.features?.promode) {
+            this.config?.promodeKeys?.forEach(function (key) {
+                delete m[key];
+            });
         }
         return m;
     }
@@ -768,11 +795,11 @@ class ElectronState {
                 const stat = fs.statSync(filePath);
                 if (stat.isFile() && now - stat.mtime.getTime() > maxAgeMs) {
                     fs.unlinkSync(filePath);
-                    logger("[] Removed expired savedSession file %s", file);
+                    logger('[] Removed expired savedSession file %s', file);
                 }
             }
         } catch (e) {
-            logger("[] Error deleting expired savedSession files: %s", e);
+            logger('[] Error deleting expired savedSession files: %s', e);
         }
     }
 
@@ -780,7 +807,7 @@ class ElectronState {
         // Graceful shutdown
         clearInterval(this.savedSessionsTimer);
         this.db.close();
-        logger("[] Database connection closed");
+        logger('[] Database connection closed');
     }
 }
 

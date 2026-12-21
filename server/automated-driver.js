@@ -34,7 +34,7 @@ class AutomatedDriver {
             amFreq2: 0,
             tOn: 0.1,
             tAtt: 0.1,
-            tOff: 0
+            tOff: 0,
         };
 
         this.leftChannel = { ...defaultChannelState };
@@ -42,21 +42,32 @@ class AutomatedDriver {
     }
 
     minutesRemaining() {
-      return ((new Date(this.startTime.getTime() + this.sessionDuration * 60000) - new Date()) / 60000).toFixed(2);
+        return ((new Date(this.startTime.getTime() + this.sessionDuration * 60000) - new Date()) / 60000).toFixed(2);
     }
 
     setNextBottle() {
         const now = Date.now();
-        this.next_bottle = parseInt(now + (Math.random() * (this.bottlePromptingMax - this.bottlePromptingMin) + this.bottlePromptingMin) * 1000);
+        this.next_bottle = parseInt(
+            now +
+                (Math.random() * (this.bottlePromptingMax - this.bottlePromptingMin) + this.bottlePromptingMin) * 1000,
+        );
         if (this.verbose)
-            logger("[%s] Automated driver setNextBottle min/max/next %o/%o/%o",
-                   this.sessId, this.bottlePromptingMin, this.bottlePromptingMax, parseInt((this.next_bottle - now) / 1000));
+            logger(
+                '[%s] Automated driver setNextBottle min/max/next %o/%o/%o',
+                this.sessId,
+                this.bottlePromptingMin,
+                this.bottlePromptingMax,
+                parseInt((this.next_bottle - now) / 1000),
+            );
     }
 
     updateVolume(channel, elapsedMinutes) {
         // Increase max value for dVolume over duration of session
         const d = this.endMaxVolumeChange - this.startMaxVolumeChange;
-        const dVolumeMax = Math.min(this.startMaxVolumeChange + d * (elapsedMinutes / this.sessionDuration), this.endMaxVolumeChange);
+        const dVolumeMax = Math.min(
+            this.startMaxVolumeChange + d * (elapsedMinutes / this.sessionDuration),
+            this.endMaxVolumeChange,
+        );
         const dVolume = Math.random() * dVolumeMax;
         if (Math.random() < 0.7) {
             channel.volume += dVolume;
@@ -65,7 +76,8 @@ class AutomatedDriver {
         }
 
         // Safeguard: Linear function between startvol+10% at 0 minutes and 100% at the end
-        const maxVolume = this.startVolume + 10 + Math.min((90 - this.startVolume) * (elapsedMinutes / this.sessionDuration), (90 - this.startVolume));
+        const maxVolume = this.startVolume + 10 +
+            Math.min((90 - this.startVolume) * (elapsedMinutes / this.sessionDuration), 90 - this.startVolume);
         channel.volume = Math.min(Math.max(channel.volume, this.startVolume), maxVolume);
         channel.volume = Math.round(channel.volume);
     }
@@ -178,7 +190,7 @@ class AutomatedDriver {
             tOff: 0,
             active: true,
             rampTarget: channel.volume,
-            rampRate: 0
+            rampRate: 0,
         };
 
         electronState.getRiderSockets(this.sessId).forEach(function (s) {
@@ -202,7 +214,7 @@ class AutomatedDriver {
             fmDepth: 10,
             fmFreq: 0,
             rampTarget: 0,
-            rampRate: 1
+            rampRate: 1,
         };
 
         electronState.getRiderSockets(this.sessId).forEach(function (s) {
@@ -214,7 +226,12 @@ class AutomatedDriver {
     processChannel(channel, channelName, otherChannel, elapsedMinutes, electronState) {
         // first, we consider the possibility of pain!
         if (Math.random() < (this.painProbability * 0.01) && elapsedMinutes > 0) {
-            if (electronState.getVerbose()) logger('[%s] Automated driver is sending PAIN signal to the %s channel', this.sessId, channelName.toUpperCase());
+            if (electronState.getVerbose())
+                logger(
+                    '[%s] Automated driver is sending PAIN signal to the %s channel',
+                    this.sessId,
+                    channelName.toUpperCase(),
+                );
             this.processPain(channel, channelName, electronState);
             return;
         }
@@ -235,7 +252,14 @@ class AutomatedDriver {
 
         this.varyFrequency(channel, otherChannel.freq);
         this.emitToRiders(channel, channelName, electronState);
-        if (electronState.getVerbose()) logger('[%s] Automated driver made changes to the %s channel. Elapsed minutes: %f, remaining: %f', this.sessId, channelName.toUpperCase(), elapsedMinutes.toFixed(2), this.minutesRemaining());
+        if (electronState.getVerbose())
+            logger(
+                '[%s] Automated driver made changes to the %s channel. Elapsed minutes: %f, remaining: %f',
+                this.sessId,
+                channelName.toUpperCase(),
+                elapsedMinutes.toFixed(2),
+                this.minutesRemaining(),
+            );
     }
 
     processPain(channel, channelName, electronState) {
@@ -244,7 +268,7 @@ class AutomatedDriver {
             frequency: channel.freq,
             shockDuration: randomBetween(this.painMinShockLength, this.painMaxShockLength),
             timeBetweenShocks: randomBetween(this.painMinTimeBetweenShocks, this.painMaxTimeBetweenShocks),
-            numberOfShocks: Math.round(this.painMinShocks + Math.random() * (this.painMaxShocks - this.painMinShocks))
+            numberOfShocks: Math.round(this.painMinShocks + Math.random() * (this.painMaxShocks - this.painMinShocks)),
         };
 
         electronState.getRiderSockets(this.sessId).forEach(function (s) {
@@ -253,10 +277,21 @@ class AutomatedDriver {
     }
 
     runActionsOnChannels(elapsedMinutes, electronState) {
-        if (this.bottlePromptingMin > 0 && Math.random() < this.bottlePromptingProbability && Date.now() > this.next_bottle) {
+        if (
+            this.bottlePromptingMin > 0 && Math.random() < this.bottlePromptingProbability &&
+            Date.now() > this.next_bottle
+        ) {
             const duration = parseInt(Math.random() * 5 + 5);
             this.setNextBottle();
-            if (electronState.getVerbose()) logger('[%s] Automated driver sending bottle prompt for %ds.  Next eligible in %ds.  Elapsed minutes: %f, remaining: %f', this.sessId, duration, parseInt((this.next_bottle - Date.now()) / 1000), elapsedMinutes.toFixed(2), this.minutesRemaining());
+            if (electronState.getVerbose())
+                logger(
+                    '[%s] Automated driver sending bottle prompt for %ds.  Next eligible in %ds.  Elapsed minutes: %f, remaining: %f',
+                    this.sessId,
+                    duration,
+                    parseInt((this.next_bottle - Date.now()) / 1000),
+                    elapsedMinutes.toFixed(2),
+                    this.minutesRemaining(),
+                );
             electronState.getRiderSockets(this.sessId).forEach(function (s) {
                 s.emit('bottle', { bottleDuration: duration });
             });
@@ -298,7 +333,6 @@ class AutomatedDriver {
                 clearTimeout(this.stopTimeoutId);
                 this.stop(electronState);
             }
-
         }), this.msBetweenUpdates);
 
         // stop session after the duration has elapsed; the end messages are best effort,

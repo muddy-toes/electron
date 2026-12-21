@@ -19,27 +19,27 @@ const ENDINGS = {
     [TWO_B_ERRORS.pingFailed]: {
         title: 'No reply from the TwoBridge (2B)',
         detail: 'Check that the cable is plugged into the box, that you chose its port and that it runs the '
-            + 'TwoBridge firmware. If SELECT was held while it was switched on, it is in flashing mode: switch it off and on.'
+            + 'TwoBridge firmware. If SELECT was held while it was switched on, it is in flashing mode: switch it off and on.',
     },
     [TWO_B_ERRORS.vendorFirmware]: {
         title: 'This 2B runs the original firmware',
         detail: 'Install the TwoBridge firmware, then connect again.',
-        isFinal: true
+        isFinal: true,
     },
     [TWO_B_ERRORS.newerFirmware]: {
         title: "This 2B's firmware is newer than this page",
         detail: "Reload the page. If it still says so, this page doesn't support that firmware yet.",
-        isFinal: true
+        isFinal: true,
     },
     [TWO_B_ERRORS.olderFirmware]: {
         title: "This 2B's firmware is too old for this page",
         detail: 'Install the latest TwoBridge firmware, then connect again.',
-        isFinal: true
+        isFinal: true,
     },
     [TWO_B_ERRORS.connectionLost]: {
         title: 'The TwoBridge (2B) disconnected',
-        detail: 'The USB connection dropped. The 2B stops its output on its own within 2 seconds.'
-    }
+        detail: 'The USB connection dropped. The 2B stops its output on its own within 2 seconds.',
+    },
 };
 
 // What the box does once a link is lost, whatever was lost
@@ -56,7 +56,8 @@ const LOSSES = {
     [TWO_B_LOSSES.unplugged]: () => 'The USB cable or its adapter was unplugged.',
     [TWO_B_LOSSES.readEnded]: cause => 'The USB port stopped giving data' + inBrackets(cause) + '.',
     [TWO_B_LOSSES.writeFailed]: cause => 'Writing to the USB port failed' + inBrackets(cause) + '.',
-    [TWO_B_LOSSES.noHeartbeat]: () => 'The 2B stopped answering over the cable: three heartbeats in a row went unanswered.'
+    [TWO_B_LOSSES.noHeartbeat]: () =>
+        'The 2B stopped answering over the cable: three heartbeats in a row went unanswered.',
 };
 
 // An ending, from the link's error code or an Error, with the cable to reconnect to; one
@@ -66,7 +67,7 @@ function endingOf(error, cable, loss = null) {
     const code = typeof error === 'string' ? error : error.message;
     const ending = ENDINGS[code] || {
         title: 'Could not connect to the TwoBridge (2B)',
-        detail: typeof error === 'string' ? error : describeError(error)
+        detail: typeof error === 'string' ? error : describeError(error),
     };
     const lost = code === TWO_B_ERRORS.connectionLost && loss && LOSSES[loss.kind];
     const detail = lost ? lost(loss.cause) + ' ' + LOST_OUTPUT : ending.detail;
@@ -108,14 +109,14 @@ class TwoBDevice extends DeviceOutput {
     // No max intensities: the box's knobs are the ceiling
     static get defaultSettings() {
         return {
-            minimumA: 0,              // % of the knob a channel that is on never drops under
+            minimumA: 0, // % of the knob a channel that is on never drops under
             minimumB: 0,
-            startRampSeconds: 5,      // 0.1-5
-            freqBandLow: 100,         // Hz: Electron's frequency control, whole
-            freqBandHigh: 3000,       // Hz
+            startRampSeconds: 5, // 0.1-5
+            freqBandLow: 100, // Hz: Electron's frequency control, whole
+            freqBandHigh: 3000, // Hz
             freqMappingMode: 'fixed', // 'fixed' or 'centered'
-            freqCenterWidth: 200,     // Hz
-            panelCollapsed: true
+            freqCenterWidth: 200, // Hz
+            panelCollapsed: true,
         };
     }
 
@@ -231,15 +232,20 @@ class TwoBDevice extends DeviceOutput {
                 } else if (stop === TWO_B_STOPS.unconfirmed) {
                     this.eStopped = true;
                     console.error('2B emergency stop: no acknowledgement from the box');
-                    this.reportError(new Error('The 2B did not confirm the E-STOP. Power zero was sent, '
-                        + 'but turn its knobs down or switch it off'));
+                    this.reportError(new Error(
+                        'The 2B did not confirm the E-STOP. Power zero was sent, '
+                            + 'but turn its knobs down or switch it off',
+                    ));
                 } else if (stop === TWO_B_STOPS.notInBridge) {
                     this.reportNotStopped();
                 }
             } catch (e) {
                 console.error('2B emergency stop failed:', e);
-                this.reportError(new Error('The E-STOP could not reach the 2B (' + describeError(e) + '): '
-                    + 'turn its knobs down or switch it off', { cause: e }));
+                this.reportError(new Error(
+                    'The E-STOP could not reach the 2B (' + describeError(e) + '): '
+                        + 'turn its knobs down or switch it off',
+                    { cause: e },
+                ));
             }
         }
         this.updateStatus(this.connected ? 'connected' : 'disconnected');
@@ -322,7 +328,9 @@ class TwoBDevice extends DeviceOutput {
                 command = this.commandNow();
             } catch (e) {
                 console.error('2B sample error:', e);
-                this.reportError(new Error('Could not read the audio for the 2B (' + describeError(e) + ')', { cause: e }));
+                this.reportError(
+                    new Error('Could not read the audio for the 2B (' + describeError(e) + ')', { cause: e }),
+                );
                 command = this.silentCommand();
             }
             this.sink.send(command);
@@ -339,7 +347,7 @@ class TwoBDevice extends DeviceOutput {
             amplitudeA: 0,
             amplitudeB: 0,
             strobeHzA: this.lastCommand?.strobeHzA ?? STROBE_HZ_MIN,
-            strobeHzB: this.lastCommand?.strobeHzB ?? STROBE_HZ_MIN
+            strobeHzB: this.lastCommand?.strobeHzB ?? STROBE_HZ_MIN,
         };
     }
 
@@ -348,8 +356,20 @@ class TwoBDevice extends DeviceOutput {
         // Each box channel from its side, swapped if asked; min power, then the ramp, as
         // the host guide orders them (7.2), so the ramp still rises from 0
         const output = this.sampleOutput();
-        const left = { level: output.levelA, on: output.onA, hz: output.freqA, lower: output.bands.lowA, upper: output.bands.highA };
-        const right = { level: output.levelB, on: output.onB, hz: output.freqB, lower: output.bands.lowB, upper: output.bands.highB };
+        const left = {
+            level: output.levelA,
+            on: output.onA,
+            hz: output.freqA,
+            lower: output.bands.lowA,
+            upper: output.bands.highA,
+        };
+        const right = {
+            level: output.levelB,
+            on: output.onB,
+            hz: output.freqB,
+            lower: output.bands.lowB,
+            upper: output.bands.highB,
+        };
         const [a, b] = this.swapChannels ? [right, left] : [left, right];
         const levelA = withMinimum(a.level, a.on, this.settings.minimumA / 100) * output.ramp;
         const levelB = withMinimum(b.level, b.on, this.settings.minimumB / 100) * output.ramp;
@@ -358,7 +378,7 @@ class TwoBDevice extends DeviceOutput {
             amplitudeA: mapAmplitude(levelA),
             amplitudeB: mapAmplitude(levelB),
             strobeHzA: mapStrobe(a.hz, { lower: a.lower, upper: a.upper }),
-            strobeHzB: mapStrobe(b.hz, { lower: b.lower, upper: b.upper })
+            strobeHzB: mapStrobe(b.hz, { lower: b.lower, upper: b.upper }),
         };
         return this.lastCommand;
     }
@@ -372,7 +392,7 @@ class TwoBDevice extends DeviceOutput {
             volumeA: this.deviceStatus?.volumeA ?? null,
             volumeB: this.deviceStatus?.volumeB ?? null,
             supply: this.deviceStatus?.supply ?? null,
-            ramping: this.ramping
+            ramping: this.ramping,
         };
     }
 }

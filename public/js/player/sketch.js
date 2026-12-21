@@ -96,18 +96,18 @@ let textColor;
 let lissajousColor;
 
 // Initialize visualization. Should match class="tablinks active" in player.html.
-let visualization = "Waveform";
+let visualization = 'Waveform';
 
 // Handle onclick events from tablinks in player.html
 function selectVisualization(evt, vis) {
     // Get all elements with class="tablinks" and remove the class "active"
-    let tablinks = document.getElementsByClassName("tablinks");
+    let tablinks = document.getElementsByClassName('tablinks');
     for (let i = 0; i < tablinks.length; i++) {
-        tablinks[i].className = tablinks[i].className.replace(" active", "");
+        tablinks[i].className = tablinks[i].className.replace(' active', '');
     }
 
     // Add an "active" class to the button that opened the tab
-    evt.currentTarget.className += " active";
+    evt.currentTarget.className += ' active';
     visualization = vis;
 }
 
@@ -161,15 +161,15 @@ function setup() {
 function draw() {
     background(30, 30, 30, 100);
 
-    if (visualization == "Waveform") {
+    if (visualization == 'Waveform') {
         drawWaveform();
-    } else if (visualization == "VU Meter") {
+    } else if (visualization == 'VU Meter') {
         drawVuMeter();
-    } else if (visualization == "VU Gauges") {
+    } else if (visualization == 'VU Gauges') {
         drawVuGauges();
-    } else if (visualization == "Spectrum") {
+    } else if (visualization == 'Spectrum') {
         drawSpectrum();
-    } else if (visualization == "Lissajous") {
+    } else if (visualization == 'Lissajous') {
         drawLissajous();
     }
 }

@@ -24,7 +24,8 @@ module.exports = {
         const painProbability = parseInt(req.body['pain-probability']);
         const painIntensity = parseInt(req.body['pain-intensity']);
 
-        if (isNaN(minFrequency) ||
+        if (
+            isNaN(minFrequency) ||
             isNaN(maxFrequency) ||
             isNaN(startFrequency) ||
             isNaN(startVolume) ||
@@ -54,5 +55,5 @@ module.exports = {
             return res.status(400).send('Invalid input values');
         }
         next();
-    }
+    },
 };

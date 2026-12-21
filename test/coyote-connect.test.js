@@ -30,10 +30,14 @@ function makeClock(start) {
 
     return {
         start,
-        get now() { return now; },
+        get now() {
+            return now;
+        },
         setTimeout: (fn, ms, ...args) => add(fn, ms, args, null),
         setInterval: (fn, ms, ...args) => add(fn, ms, args, Math.max(1, Number(ms) || 0)),
-        clear: id => { timers.delete(id); },
+        clear: id => {
+            timers.delete(id);
+        },
         pending: () => timers.size,
         // Runs every timer due by now + ms, in order, letting promises settle after each
         async advance(ms) {
@@ -55,7 +59,7 @@ function makeClock(start) {
             }
             now = end;
             await settle();
-        }
+        },
     };
 }
 
@@ -80,8 +84,12 @@ function load({ events = 'sync' } = {}) {
     const context = {
         localStorage: {
             getItem: key => (store.has(key) ? store.get(key) : null),
-            setItem: (key, value) => { store.set(key, String(value)); },
-            removeItem: key => { store.delete(key); }
+            setItem: (key, value) => {
+                store.set(key, String(value));
+            },
+            removeItem: key => {
+                store.delete(key);
+            },
         },
         navigator: { bluetooth: bt },
         console: Object.fromEntries(Object.keys(logs).map(level => [level, (...args) => logs[level].push(args)])),
@@ -91,7 +99,9 @@ function load({ events = 'sync' } = {}) {
         clearInterval: clock.clear,
         performance: { now: () => clock.now - clock.start },
         Date: FakeDate,
-        addEventListener: (type, listener) => { windowListeners.push({ type, listener }); },
+        addEventListener: (type, listener) => {
+            windowListeners.push({ type, listener });
+        },
         removeEventListener: (type, listener) => {
             const index = windowListeners.findIndex(entry => entry.type === type && entry.listener === listener);
             if (index >= 0) windowListeners.splice(index, 1);
@@ -111,14 +121,14 @@ function load({ events = 'sync' } = {}) {
             leftBaseFreq: 500,
             rightBaseFreq: 500,
             leftBaseAmp: 0.6,
-            rightBaseAmp: 0.6
+            rightBaseAmp: 0.6,
         }),
         frequencyBandsOf: settings => ({
             lowA: settings.freqBandLow,
             highA: settings.freqBandHigh,
             lowB: settings.freqBandLow,
-            highB: settings.freqBandHigh
-        })
+            highB: settings.freqBandHigh,
+        }),
     };
     context.window = context;
     vm.createContext(context);
@@ -159,13 +169,14 @@ function load({ events = 'sync' } = {}) {
         },
         // Every message the page produced: logs, errors, lost connections
         messages() {
-            const text = value => (value && typeof value === 'object' && 'message' in value) ? String(value.message) : String(value);
+            const text = value =>
+                (value && typeof value === 'object' && 'message' in value) ? String(value.message) : String(value);
             return [
                 ...Object.values(logs).flat(2).map(text),
                 ...lost,
-                ...errors.map(text)
+                ...errors.map(text),
             ];
-        }
+        },
     };
 }
 
@@ -173,8 +184,14 @@ function load({ events = 'sync' } = {}) {
 function track(promise) {
     const outcome = { settled: false, value: undefined, error: null };
     outcome.promise = promise.then(
-        value => { outcome.settled = true; outcome.value = value; },
-        error => { outcome.settled = true; outcome.error = error; }
+        value => {
+            outcome.settled = true;
+            outcome.value = value;
+        },
+        error => {
+            outcome.settled = true;
+            outcome.error = error;
+        },
     );
     return outcome;
 }
@@ -277,7 +294,7 @@ test('1c. the connect logs each step, then its outcome, with ms since it began',
         'Coyote connect: finding the Coyote service at 0 ms',
         'Coyote connect: finding its characteristics at 0 ms',
         'Coyote connect: writing the setup command at 0 ms',
-        'Coyote connect: connected at 250 ms'
+        'Coyote connect: connected at 250 ms',
     ]);
 
     await h.tick(40);
@@ -514,7 +531,7 @@ test('10. a cancelled attempt whose connect rejects late leaves the next attempt
     assert.equal(first.error && first.error.message, CANCELLED);
     assert.equal(h.coyote.connected, true);
     assert.equal(h.bt.device.gatt.connected, true);
-    assert.equal(h.bt.disconnectCalls, disconnects, 'attempt 1 did not close attempt 2\'s link');
+    assert.equal(h.bt.disconnectCalls, disconnects, "attempt 1 did not close attempt 2's link");
     assert.equal(h.statuses.length, statusCount, 'attempt 1 changed no status');
     assert.equal(h.errors.length, 0);
     assert.equal(h.lost.length, 0);
@@ -639,7 +656,8 @@ test('14. pagehide during gatt.connect() cancels the attempt', async () => {
 // 15
 test('15. stopAll and pagehide leave a device that is only connecting alone (base stoppable)', async () => {
     const h = load();
-    const plain = vm.runInContext(`
+    const plain = vm.runInContext(
+        `
         class PlainDevice extends DeviceOutput {
             constructor() {
                 super('plainSettings', {});
@@ -651,7 +669,9 @@ test('15. stopAll and pagehide leave a device that is only connecting alone (bas
             disconnect() { this.disconnects++; }
         }
         new PlainDevice();
-    `, h.context);
+    `,
+        h.context,
+    );
 
     assert.equal(plain.stoppable, false);
     h.context.DeviceOutput.stopAll();
@@ -669,11 +689,17 @@ test('15. stopAll and pagehide leave a device that is only connecting alone (bas
 test('16. a write that fails on a link still up says so with its kind, and is no drop', async () => {
     const h = load();
     await connected(h);
-    h.bt.fail('writeValueWithoutResponse', new DOMException('GATT operation failed for unknown reason.', 'NotSupportedError'));
+    h.bt.fail(
+        'writeValueWithoutResponse',
+        new DOMException('GATT operation failed for unknown reason.', 'NotSupportedError'),
+    );
     await h.tick(4);
 
     assert.equal(h.errors.length, 1);
-    assert.equal(h.errors[0].message, 'Could not send to the Coyote (NotSupportedError: GATT operation failed for unknown reason.)');
+    assert.equal(
+        h.errors[0].message,
+        'Could not send to the Coyote (NotSupportedError: GATT operation failed for unknown reason.)',
+    );
     assert.equal(h.lost.length, 0);
     assert.equal(h.coyote.connected, true);
 });
@@ -682,12 +708,17 @@ test('16. a write that fails on a link still up says so with its kind, and is no
 test('17. a sample that throws says so with its kind, and sends zero in its place', async () => {
     const h = load();
     await connected(h);
-    h.context.sampleOscillators = () => { throw new TypeError('leftOsc.getAmp is not a function'); };
+    h.context.sampleOscillators = () => {
+        throw new TypeError('leftOsc.getAmp is not a function');
+    };
     const before = h.bt.writes.length;
     await h.tick(4);
 
     assert.equal(h.errors.length, 4);
-    assert.equal(h.errors[0].message, 'Could not read the audio for the Coyote (TypeError: leftOsc.getAmp is not a function)');
+    assert.equal(
+        h.errors[0].message,
+        'Could not read the audio for the Coyote (TypeError: leftOsc.getAmp is not a function)',
+    );
     const sent = h.bt.writes.slice(before);
     assert.equal(sent.length, 1);
     assert.deepEqual(sent[0].bytes.slice(2, 4), [0, 0], 'strength zero on both channels');

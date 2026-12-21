@@ -6,13 +6,18 @@ let config = {
     features: {
         promode: true,
         trafficLight: true,
-        emojiResponses: false
+        emojiResponses: false,
     },
 
     // These are the keys to enable/disable when switching promode on/off
     promodeKeys: [
-        'amType2', 'amDepth2', 'amFreq2', 'tOn', 'tOff', 'tAtt'
-    ]
+        'amType2',
+        'amDepth2',
+        'amFreq2',
+        'tOn',
+        'tOff',
+        'tAtt',
+    ],
 };
 
 const { logger } = require('./utils');
@@ -20,12 +25,14 @@ const { logger } = require('./utils');
 // ELECTRON_CONFIG names a config file other than config.js in the app's folder, as the
 // tests use to run the server with settings of their own
 try {
-    const siteConfig = require(process.env.ELECTRON_CONFIG
-        ? require('path').resolve(process.env.ELECTRON_CONFIG)
-        : '../config.js');
+    const siteConfig = require(
+        process.env.ELECTRON_CONFIG
+            ? require('path').resolve(process.env.ELECTRON_CONFIG)
+            : '../config.js',
+    );
     if (siteConfig && typeof siteConfig == 'object')
         Object.assign(config, siteConfig);
-} catch(err) {
+} catch (err) {
     if (err.code != 'MODULE_NOT_FOUND') {
         logger('[] Error loading config.js: %s', err);
     }
@@ -41,9 +48,12 @@ if (process.env.DB_PATH) {
 }
 if (process.env.TRUST_PROXY) {
     const value = process.env.TRUST_PROXY.trim();
-    const trustProxy = value === 'true' ? true
-        : value === 'false' ? false
-        : /^\d+$/.test(value) ? parseInt(value, 10)
+    const trustProxy = value === 'true' ?
+        true
+        : value === 'false' ?
+        false
+        : /^\d+$/.test(value) ?
+        parseInt(value, 10)
         : value;
     config.security = { ...config.security, trustProxy };
 }
@@ -105,11 +115,11 @@ const io = socketIo(server, socketIoOptions);
 const electronVersion = getGitVersion();
 
 function remote_ip(req) {
-  return req.header('x-forwarded-for') || req.socket.remoteAddress;
+    return req.header('x-forwarded-for') || req.socket.remoteAddress;
 }
 
 function version() {
-	return electronVersion;
+    return electronVersion;
 }
 
 // middleware we need for form submission
@@ -117,17 +127,17 @@ app.use(express.urlencoded({ extended: false }));
 
 // Security headers via helmet
 app.use(helmet({
-    contentSecurityPolicy: false  // Disable CSP as it would break inline scripts
+    contentSecurityPolicy: false, // Disable CSP as it would break inline scripts
 }));
 
 // Rate limiting for automated session creation
-const rateLimitConfig = (securityConfig.rateLimit || {});
+const rateLimitConfig = securityConfig.rateLimit || {};
 const automatedDriverLimiter = rateLimit({
     windowMs: rateLimitConfig.windowMs || 60000,
     limit: rateLimitConfig.maxRequests || 5,
     message: 'Too many automated sessions created, please try again later',
     standardHeaders: true,
-    legacyHeaders: false
+    legacyHeaders: false,
 });
 
 // set template engine
@@ -153,7 +163,7 @@ const footnotesFile = config.indexFootnotesFile
 
 // home page
 app.get('/', function (req, res) {
-    logger("[] %s GET /", remote_ip(req));
+    logger('[] %s GET /', remote_ip(req));
     res.render('pages/index', { publicSessions: electronState.getPublicSessions(), indexFootnotesFile: footnotesFile });
 });
 
@@ -161,7 +171,7 @@ app.get('/', function (req, res) {
 app.use('/start-automated-driver', automatedDriverLimiter);
 app.use('/start-automated-driver', inputValidationMiddleware.validateAutomatedDriverInput);
 app.post('/start-automated-driver', function (req, res) {
-    logger("[] %s GET /start-automated-driver", remote_ip(req));
+    logger('[] %s GET /start-automated-driver', remote_ip(req));
     const minFrequency = parseInt(req.body['min-frequency']);
     const maxFrequency = parseInt(req.body['max-frequency']);
     const startFrequency = parseInt(req.body['start-frequency']);
@@ -175,24 +185,26 @@ app.post('/start-automated-driver', function (req, res) {
     const bottlePromptingRaw = req.body['bottle-prompting'].split(/-/);
     const bottlePromptingMin = bottlePromptingRaw[0] == '0' ? 0 : parseInt(bottlePromptingRaw[0]);
     const bottlePromptingMax = bottlePromptingRaw[0] == '0' ? 0 : parseInt(bottlePromptingRaw[1]);
-    const publicSession = (req.body['public-session'] == 'Yes');
+    const publicSession = req.body['public-session'] == 'Yes';
     const sessId = generateAutomatedSessId();
 
     const painProbDesc = {
         5: 'Low',
         10: 'Medium',
         20: 'High',
-        30: 'Very High'
+        30: 'Very High',
     };
     const painLevelDesc = {
         4: 'Low',
         8: 'Medium',
         10: 'High',
-        15: 'Very High'
+        15: 'Very High',
     };
     let driverComments = `${sessionDuration}m ${publicSession ? 'public ' : ''}session. `;
-    driverComments += painProbability == 0 ? 'No pain tools. ' : `Pain tools ${painProbDesc[painProbability]} probability at a ${painLevelDesc[painIntensity]} level. `;
-    driverComments += bottlePromptingMax == 0 ? 'No bottle prompting. ' : 'Bottle prompting used. '
+    driverComments += painProbability == 0
+        ? 'No pain tools. '
+        : `Pain tools ${painProbDesc[painProbability]} probability at a ${painLevelDesc[painIntensity]} level. `;
+    driverComments += bottlePromptingMax == 0 ? 'No bottle prompting. ' : 'Bottle prompting used. ';
 
     const sessionConfig = {
         ...automatedDriverConfig,
@@ -212,12 +224,12 @@ app.post('/start-automated-driver', function (req, res) {
         startVolume: startVolume,
         painProbability: painProbability,
         painIntensity: painIntensity,
-        proMode: (amPreset2 != 0),
+        proMode: amPreset2 != 0,
         driverComments: driverComments,
-        publicSession: publicSession
+        publicSession: publicSession,
     };
 
-    if (config.verbose) logger("[%s] Starting AutomatedDriver with config: %o", sessId, sessionConfig);
+    if (config.verbose) logger('[%s] Starting AutomatedDriver with config: %o', sessId, sessionConfig);
     if (electronState.startAutomatedDriver(sessId, sessionConfig)) {
         res.render('pages/automated', { sessId: sessId, sessDuration: sessionConfig.sessionDuration });
     } else {
@@ -236,7 +248,7 @@ app.get('/player/:mode/:sessId', function (req, res) {
     const mode = req.params.mode;
     const sessId = req.params.sessId;
     logger('[%s] %s GET /player/%s/%s', sessId, remote_ip(req), mode, sessId);
-    if ((mode === 'play' || mode === 'drive') && validSessId(sessId)){
+    if ((mode === 'play' || mode === 'drive') && validSessId(sessId)) {
         // joining or driving a session
         // A session not started yet has no flags: {}, which || did not replace
         const flags = { driverName: 'Anonymous', ...electronState.getSessionFlags(sessId) };
@@ -246,11 +258,11 @@ app.get('/player/:mode/:sessId', function (req, res) {
             features: config.features,
             camUrlList: config.camUrlList,
             bottleImage: config.bottleImage || 'bottle.png',
-            playlistSession: (config.playlistSession !== undefined && config.playlistSession.sessId == sessId),
+            playlistSession: config.playlistSession !== undefined && config.playlistSession.sessId == sessId,
             emojiPicker: config.emojiPicker || {},
             autoBottle: config.autoBottle || null,
             idleTimeoutHours: config.idleTimeoutHours,
-            version: version()
+            version: version(),
         });
     } else if (mode === 'play' && sessId === 'solo') {
         logger('[] User playing solo');
@@ -265,7 +277,7 @@ app.get('/player/:mode/:sessId', function (req, res) {
             emojiPicker: config.emojiPicker || {},
             autoBottle: config.autoBottle || null,
             idleTimeoutHours: config.idleTimeoutHours,
-            version: version()
+            version: version(),
         });
     } else {
         // something went wrong -> 404!
@@ -280,7 +292,11 @@ io.on('connection', socketHandler(electronState));
 
 // init the server!
 app.use(express.static(path.join(__dirname, '..', 'public')));
-server.listen(LISTEN_PORT, LISTEN_ADDR, () => logger('[] e l e c t r o n initialized and server now listening on %s:%d', LISTEN_ADDR, LISTEN_PORT));
+server.listen(
+    LISTEN_PORT,
+    LISTEN_ADDR,
+    () => logger('[] e l e c t r o n initialized and server now listening on %s:%d', LISTEN_ADDR, LISTEN_PORT),
+);
 logger('[] Running version %s', version());
 
 // Docker and the hosting platforms stop the app with SIGTERM, Ctrl-C sends SIGINT. Close
@@ -302,4 +318,3 @@ if (config.playlistSession !== undefined) {
     logger('[] Starting playlistSession with %o', config.playlistSession);
     electronState.startPlaylistDriver(config.playlistSession);
 }
-

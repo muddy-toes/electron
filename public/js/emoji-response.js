@@ -1,6 +1,6 @@
 import EmojiPicker from './emoji-picker.js';
 
-const DEFAULT_EMOJI = "\u2754\uFE0F";
+const DEFAULT_EMOJI = '\u2754\uFE0F';
 
 $(document).ready(function () {
     const currentEmoji = document.getElementById('current-emoji');
@@ -19,7 +19,7 @@ $(document).ready(function () {
             onEmojiClick: function (emoji) {
                 setEmoji(emoji.unicode);
                 closePicker();
-            }
+            },
         };
 
         if (cfg.customTabs) {

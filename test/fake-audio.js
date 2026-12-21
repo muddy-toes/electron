@@ -63,9 +63,15 @@ class FakeAudioParam {
         return this;
     }
 
-    setValueAtTime(value, time) { return this._add('set', value, time); }
-    linearRampToValueAtTime(value, time) { return this._add('linear', value, time); }
-    exponentialRampToValueAtTime(value, time) { return this._add('exponential', value, time); }
+    setValueAtTime(value, time) {
+        return this._add('set', value, time);
+    }
+    linearRampToValueAtTime(value, time) {
+        return this._add('linear', value, time);
+    }
+    exponentialRampToValueAtTime(value, time) {
+        return this._add('exponential', value, time);
+    }
 
     setTargetAtTime(value, time, timeConstant) {
         return this._add('target', value, time, { timeConstant: Number(timeConstant) });
@@ -119,7 +125,9 @@ class FakeAudioNode {
         this.context._emit({ type: 'disconnect', target: this, destination });
     }
 
-    addEventListener(type, fn) { (this._listeners[type] ||= []).push(fn); }
+    addEventListener(type, fn) {
+        (this._listeners[type] ||= []).push(fn);
+    }
     removeEventListener(type, fn) {
         this._listeners[type] = (this._listeners[type] || []).filter((f) => f !== fn);
     }
@@ -150,7 +158,9 @@ class FakeOscillator extends FakeScheduledSource {
         this._type = 'sine';
     }
 
-    get type() { return this._type; }
+    get type() {
+        return this._type;
+    }
 
     set type(value) {
         this._type = value;
@@ -169,23 +179,38 @@ class FakeAudioBuffer {
         this._channels = Array.from({ length: numberOfChannels }, () => new Float32Array(length));
     }
 
-    getChannelData(i) { return this._channels[i]; }
+    getChannelData(i) {
+        return this._channels[i];
+    }
     copyFromChannel() {}
     copyToChannel() {}
 }
 
 class FakeAnalyser extends FakeAudioNode {
     constructor(context) {
-        super(context, 'analyser', {}, {
-            fftSize: 2048, minDecibels: -100, maxDecibels: -30, smoothingTimeConstant: 0.8,
-        });
+        super(
+            context,
+            'analyser',
+            {},
+            { fftSize: 2048, minDecibels: -100, maxDecibels: -30, smoothingTimeConstant: 0.8 },
+        );
     }
 
-    get frequencyBinCount() { return this.fftSize / 2; }
-    getFloatFrequencyData(array) { array.fill(-Infinity); }
-    getByteFrequencyData(array) { array.fill(0); }
-    getFloatTimeDomainData(array) { array.fill(0); }
-    getByteTimeDomainData(array) { array.fill(128); }
+    get frequencyBinCount() {
+        return this.fftSize / 2;
+    }
+    getFloatFrequencyData(array) {
+        array.fill(-Infinity);
+    }
+    getByteFrequencyData(array) {
+        array.fill(0);
+    }
+    getFloatTimeDomainData(array) {
+        array.fill(0);
+    }
+    getByteTimeDomainData(array) {
+        array.fill(128);
+    }
 }
 
 class FakeAudioContext {
@@ -197,7 +222,8 @@ class FakeAudioContext {
         this._listeners = new Set();
         this.destination = new FakeAudioNode(this, 'destination', {}, { maxChannelCount: 2, numberOfOutputs: 0 });
         this.listener = {
-            setPosition() {}, setOrientation() {},
+            setPosition() {},
+            setOrientation() {},
             positionX: new FakeAudioParam(this, null, 'positionX', 0),
             positionY: new FakeAudioParam(this, null, 'positionY', 0),
             positionZ: new FakeAudioParam(this, null, 'positionZ', 0),
@@ -205,7 +231,9 @@ class FakeAudioContext {
         this.onstatechange = null;
     }
 
-    get currentTime() { return this._time; }
+    get currentTime() {
+        return this._time;
+    }
 
     _emit(event) {
         for (const listener of this._listeners) listener(event);
@@ -216,39 +244,75 @@ class FakeAudioContext {
         return () => this._listeners.delete(listener);
     }
 
-    resume() { this.state = 'running'; return Promise.resolve(); }
-    suspend() { this.state = 'suspended'; return Promise.resolve(); }
-    close() { this.state = 'closed'; return Promise.resolve(); }
+    resume() {
+        this.state = 'running';
+        return Promise.resolve();
+    }
+    suspend() {
+        this.state = 'suspended';
+        return Promise.resolve();
+    }
+    close() {
+        this.state = 'closed';
+        return Promise.resolve();
+    }
     addEventListener() {}
     removeEventListener() {}
 
-    createGain() { return new FakeAudioNode(this, 'gain', { gain: 1 }); }
-    createOscillator() { return new FakeOscillator(this); }
-    createStereoPanner() { return new FakeAudioNode(this, 'stereoPanner', { pan: 0 }); }
-    createAnalyser() { return new FakeAnalyser(this); }
-    createDelay() { return new FakeAudioNode(this, 'delay', { delayTime: 0 }); }
+    createGain() {
+        return new FakeAudioNode(this, 'gain', { gain: 1 });
+    }
+    createOscillator() {
+        return new FakeOscillator(this);
+    }
+    createStereoPanner() {
+        return new FakeAudioNode(this, 'stereoPanner', { pan: 0 });
+    }
+    createAnalyser() {
+        return new FakeAnalyser(this);
+    }
+    createDelay() {
+        return new FakeAudioNode(this, 'delay', { delayTime: 0 });
+    }
 
     createBiquadFilter() {
-        return new FakeAudioNode(this, 'biquadFilter', { frequency: 350, detune: 0, Q: 1, gain: 0 }, {
-            type: 'lowpass', getFrequencyResponse() {},
-        });
+        return new FakeAudioNode(
+            this,
+            'biquadFilter',
+            { frequency: 350, detune: 0, Q: 1, gain: 0 },
+            { type: 'lowpass', getFrequencyResponse() {} },
+        );
     }
 
     createDynamicsCompressor() {
-        return new FakeAudioNode(this, 'dynamicsCompressor', {
-            threshold: -24, knee: 30, ratio: 12, attack: 0.003, release: 0.25,
-        }, { reduction: 0 });
+        return new FakeAudioNode(
+            this,
+            'dynamicsCompressor',
+            { threshold: -24, knee: 30, ratio: 12, attack: 0.003, release: 0.25 },
+            { reduction: 0 },
+        );
     }
 
-    createWaveShaper() { return new FakeAudioNode(this, 'waveShaper', {}, { curve: null, oversample: 'none' }); }
-    createConvolver() { return new FakeAudioNode(this, 'convolver', {}, { buffer: null, normalize: true }); }
-    createChannelSplitter(n = 6) { return new FakeAudioNode(this, 'channelSplitter', {}, { numberOfOutputs: n }); }
-    createChannelMerger(n = 6) { return new FakeAudioNode(this, 'channelMerger', {}, { numberOfInputs: n }); }
+    createWaveShaper() {
+        return new FakeAudioNode(this, 'waveShaper', {}, { curve: null, oversample: 'none' });
+    }
+    createConvolver() {
+        return new FakeAudioNode(this, 'convolver', {}, { buffer: null, normalize: true });
+    }
+    createChannelSplitter(n = 6) {
+        return new FakeAudioNode(this, 'channelSplitter', {}, { numberOfOutputs: n });
+    }
+    createChannelMerger(n = 6) {
+        return new FakeAudioNode(this, 'channelMerger', {}, { numberOfInputs: n });
+    }
 
     createPanner() {
-        return new FakeAudioNode(this, 'panner', {
-            positionX: 0, positionY: 0, positionZ: 0, orientationX: 1, orientationY: 0, orientationZ: 0,
-        }, { panningModel: 'equalpower', distanceModel: 'inverse', setPosition() {}, setOrientation() {} });
+        return new FakeAudioNode(
+            this,
+            'panner',
+            { positionX: 0, positionY: 0, positionZ: 0, orientationX: 1, orientationY: 0, orientationZ: 0 },
+            { panningModel: 'equalpower', distanceModel: 'inverse', setPosition() {}, setOrientation() {} },
+        );
     }
 
     createScriptProcessor(bufferSize = 1024) {
@@ -256,19 +320,30 @@ class FakeAudioContext {
     }
 
     createBufferSource() {
-        return new FakeScheduledSource(this, 'bufferSource', { playbackRate: 1, detune: 0 }, {
-            buffer: null, loop: false, loopStart: 0, loopEnd: 0,
-        });
+        return new FakeScheduledSource(
+            this,
+            'bufferSource',
+            { playbackRate: 1, detune: 0 },
+            { buffer: null, loop: false, loopStart: 0, loopEnd: 0 },
+        );
     }
 
-    createConstantSource() { return new FakeScheduledSource(this, 'constantSource', { offset: 1 }); }
+    createConstantSource() {
+        return new FakeScheduledSource(this, 'constantSource', { offset: 1 });
+    }
     createBuffer(numberOfChannels, length, sampleRate) {
         return new FakeAudioBuffer({ numberOfChannels, length, sampleRate });
     }
 
-    createMediaStreamSource() { return new FakeAudioNode(this, 'mediaStreamSource'); }
-    createMediaElementSource() { return new FakeAudioNode(this, 'mediaElementSource'); }
-    createPeriodicWave() { return {}; }
+    createMediaStreamSource() {
+        return new FakeAudioNode(this, 'mediaStreamSource');
+    }
+    createMediaElementSource() {
+        return new FakeAudioNode(this, 'mediaElementSource');
+    }
+    createPeriodicWave() {
+        return {};
+    }
 
     decodeAudioData(data, ok) {
         const buffer = new FakeAudioBuffer();

@@ -20,7 +20,7 @@ const ss4TagMap = {
     fmFreq: 'BFM_MF',
     tOn: 'TOn',
     tOff: 'TOff',
-    tAtt: 'TAtt'
+    tAtt: 'TAtt',
 };
 
 const ss4DefaultStep = {
@@ -38,7 +38,7 @@ const ss4DefaultStep = {
     fmDepth: 10,
     tOn: 0.1,
     tAtt: 0.1,
-    tOff: 0
+    tOff: 0,
 };
 
 function scriptUsesPromode(script) {
@@ -47,10 +47,12 @@ function scriptUsesPromode(script) {
         if (script[ch] && script[ch][0] && script[ch][0]['stamp'] !== undefined) {
             for (const step of script[ch]) {
                 const msg = step['message'];
-                if ((msg['amType2'] !== undefined && msg['amType2'] !== 'none') ||
+                if (
+                    (msg['amType2'] !== undefined && msg['amType2'] !== 'none') ||
                     ((msg['tOn'] !== undefined && msg['tOn'] > 0) &&
-                     (msg['tOff'] !== undefined && msg['tOff'] > 0) &&
-                     (msg['tAtt'] !== undefined && msg['tAtt'] > 0))) {
+                        (msg['tOff'] !== undefined && msg['tOff'] > 0) &&
+                        (msg['tAtt'] !== undefined && msg['tAtt'] > 0))
+                ) {
                     return true;
                 }
             }
@@ -99,9 +101,9 @@ class PlaylistDriver {
         this.shufflePlaylist();
     }
 
-    shufflePlaylist(force=false) {
+    shufflePlaylist(force = false) {
         try {
-						const filenames = fs.readdirSync(path.resolve(this.directory));
+            const filenames = fs.readdirSync(path.resolve(this.directory));
             if (!force && this.filenames_joined === filenames.join()) {
                 return;
             } else {
@@ -117,8 +119,8 @@ class PlaylistDriver {
                 this.playlist = shuffled(filenames);
             }
         } catch (error) {
-						logger('[] Error reading directory: %s', error);
-						return;
+            logger('[] Error reading directory: %s', error);
+            return;
         }
     }
 
@@ -142,24 +144,25 @@ class PlaylistDriver {
     convertSS4Step(step) {
         const out = {};
         Object.keys(ss4TagMap).forEach((key) => {
-          let val = this.getSubtrackValue(step, ss4TagMap[key]);
-          if (val === undefined)
-              return;
+            let val = this.getSubtrackValue(step, ss4TagMap[key]);
+            if (val === undefined)
+                return;
 
-          /* ss4 expresses volume as 0-1 */
-          if (key == 'volume')
-              val *= 100;
-          else if (key.match(/Depth$/) && typeof(val) == 'number' && val < 0)
-              val = val * -1;
+            /* ss4 expresses volume as 0-1 */
+            if (key == 'volume')
+                val *= 100;
+            else if (key.match(/Depth$/) && typeof val == 'number' && val < 0)
+                val = val * -1;
 
-          out[key] = val;
+            out[key] = val;
         });
 
-        if (Number.isFinite(out['rampRate']))
-          if (out['rampRate'] > 0)
-              out['rampTarget'] = 100;
-          else
-              out['rampTarget'] = 0;
+        if (Number.isFinite(out['rampRate'])) {
+            if (out['rampRate'] > 0)
+                out['rampTarget'] = 100;
+            else
+                out['rampTarget'] = 0;
+        }
 
         if (out['amType'] === undefined && out['amFreq'] !== 0 && out['amDepth'] !== 0)
             out['amType'] = 'sine';
@@ -187,8 +190,9 @@ class PlaylistDriver {
 
             const session = xml.getElementsByTagName('Session')[0];
             if (session !== undefined) {
-                out['meta']['driverName'] = session.getAttribute('Creator')
-                out['meta']['driverComments'] = session.getAttribute('Name') + " " + session.getAttribute('Description')
+                out['meta']['driverName'] = session.getAttribute('Creator');
+                out['meta']['driverComments'] = session.getAttribute('Name') + ' ' +
+                    session.getAttribute('Description');
             }
 
             const tracks = xml.getElementsByTagName('Track');
@@ -196,7 +200,7 @@ class PlaylistDriver {
             Array.from(tracks).forEach((track) => {
                 const trackTime = parseFloat(track.getAttribute('Time').replace(/,/g, '.')) * 1000;
                 if (isNaN(trackTime)) return;
-                const subtracks = track.getElementsByTagName('Subtrack')
+                const subtracks = track.getElementsByTagName('Subtrack');
                 const left = subtracks[0];
                 const leftstep = { ...ss4DefaultStep, ...this.convertSS4Step(left) };
                 if (firstStep && leftstep['volume'] === undefined) leftstep['volume'] = 50;
@@ -239,7 +243,7 @@ class PlaylistDriver {
             if (riderCount === 0) {
                 if (playing) {
                     stoppedPlayingAt = Date.now();
-                    if (electronState.getVerbose()) logger('Last rider left, stop playing at %s', (new Date()));
+                    if (electronState.getVerbose()) logger('Last rider left, stop playing at %s', new Date());
                 }
                 playing = false;
                 return;
@@ -247,7 +251,11 @@ class PlaylistDriver {
                 playing = true;
                 // If we were stopped for  more than a minute, start a new file
                 if (Date.now() - stoppedPlayingAt > 60000) {
-                    if (electronState.getVerbose()) logger('Starting new file for new rider, was stopped for %f mins', ((Date.now() - stoppedPlayingAt) / 60000).toFixed(1));
+                    if (electronState.getVerbose())
+                        logger(
+                            'Starting new file for new rider, was stopped for %f mins',
+                            ((Date.now() - stoppedPlayingAt) / 60000).toFixed(1),
+                        );
                     script = false;
                 } else {
                     if (electronState.getVerbose()) logger('Resuming play for new rider');
@@ -269,8 +277,8 @@ class PlaylistDriver {
                     logger('[%s] Error parsing file %s: %s', sessId, filepath, err);
                     return;
                 }
-                this.lastNFiles.push(filepath)
-                if (this.lastNFiles.length > this.noRepeatNFiles) this.lastNFiles.splice(0, 1)
+                this.lastNFiles.push(filepath);
+                if (this.lastNFiles.length > this.noRepeatNFiles) this.lastNFiles.splice(0, 1);
 
                 logger('[%s] Now playing: %s', sessId, filepath);
                 fileDriver = '';
@@ -289,14 +297,17 @@ class PlaylistDriver {
 
                 // Upgrade script version
                 if (scriptVersion > 2) {
-                  logger('[%s] Cannot load script version greater than 2 from file %s', sessId, filepath);
-                  // Not played at all: left loaded, its steps played against the previous
-                  // file's positions and times on the next tick
-                  script = false;
-                  return;
+                    logger('[%s] Cannot load script version greater than 2 from file %s', sessId, filepath);
+                    // Not played at all: left loaded, its steps played against the previous
+                    // file's positions and times on the next tick
+                    script = false;
+                    return;
                 } else if (scriptVersion < 2) {
-                    channels.forEach(function(ch) {
-                        if (script[ch] !== undefined && script[ch][0] !== undefined && script[ch][0]['stamp'] !== undefined) {
+                    channels.forEach(function (ch) {
+                        if (
+                            script[ch] !== undefined && script[ch][0] !== undefined &&
+                            script[ch][0]['stamp'] !== undefined
+                        ) {
                             let channelSum = 0;
                             for (let j = 0; j < script[ch].length; j++) {
                                 channelSum += script[ch][j]['stamp'];
@@ -312,9 +323,12 @@ class PlaylistDriver {
                 try {
                     let firstStep = Number.MAX_SAFE_INTEGER;
                     let lastStep = 0;
-                    channels.forEach(function(ch) {
-                        if (script[ch] !== undefined && script[ch][0] !== undefined && script[ch][0]['stamp'] !== undefined ) {
-                            script[ch].forEach(function(step) {
+                    channels.forEach(function (ch) {
+                        if (
+                            script[ch] !== undefined && script[ch][0] !== undefined &&
+                            script[ch][0]['stamp'] !== undefined
+                        ) {
+                            script[ch].forEach(function (step) {
                                 if (step['stamp'] < firstStep) {
                                     firstStep = step['stamp'];
                                 }
@@ -327,13 +341,13 @@ class PlaylistDriver {
                     if (firstStep > 1000) {
                         scriptTimer = firstStep - 1000;
                     } else {
-                      scriptTimer = 0;
+                        scriptTimer = 0;
                     }
                     firstStepStamp = scriptTimer;
                     scriptDuration = lastStep;
                     // if (electronState.getVerbose()) logger("firstStepStamp=%d, scriptDuration=%d", firstStepStamp, scriptDuration);
-                } catch(err) {
-                    logger("[%s] Failed to adjust first step start times: %o", sessId, err);
+                } catch (err) {
+                    logger('[%s] Failed to adjust first step start times: %o', sessId, err);
                 }
 
                 const usesPromode = scriptUsesPromode(script);
@@ -342,21 +356,24 @@ class PlaylistDriver {
                 const fileinfo = path.basename(filepath).replace(/[^A-Za-z0-9' !@.\^\&\-]/g, '');
                 electronState.setSessionFlag(sessId, 'filePlaying', fileinfo);
                 electronState.setSessionFlag(sessId, 'fileDriver', fileDriver);
-                const flags = electronState.getSessionFlags(sessId)
+                const flags = electronState.getSessionFlags(sessId);
                 // if (electronState.getVerbose()) logger("[%s] updateRidersFlags, flags=%o", sessId, flags);
                 electronState.getRiderSockets(sessId).forEach(function (s) {
                     s.emit('updateFlags', flags);
                 });
-                
+
                 channels.forEach((ch) => channel_pos[ch] = 0);
 
                 return;
             } /* end of loading new file */
 
             scriptTimer += 250;
-            channels.forEach(function(ch) {
+            channels.forEach(function (ch) {
                 const ch_pos = channel_pos[ch];
-                if (script[ch] !== undefined && script[ch][ch_pos] !== undefined && script[ch][ch_pos]['stamp'] !== undefined && script[ch][ch_pos]['stamp'] <= scriptTimer) {
+                if (
+                    script[ch] !== undefined && script[ch][ch_pos] !== undefined &&
+                    script[ch][ch_pos]['stamp'] !== undefined && script[ch][ch_pos]['stamp'] <= scriptTimer
+                ) {
                     const step = script[ch][ch_pos];
                     channel_pos[ch]++;
 
@@ -376,7 +393,9 @@ class PlaylistDriver {
                         });
                     } else if (ch == 'left' || ch == 'right' || ch == 'pain-left' || ch == 'pain-right') {
                         const message = step['message'] && typeof step['message'] === 'object' ? step['message'] : {};
-                        const cleaned = ch.startsWith('pain-') ? cleanPainMessage(message) : cleanChannelMessage(message);
+                        const cleaned = ch.startsWith('pain-')
+                            ? cleanPainMessage(message)
+                            : cleanChannelMessage(message);
                         // A pain step missing a field would be scheduled all the same
                         if (cleaned === null) return;
                         delete cleaned.sessId;

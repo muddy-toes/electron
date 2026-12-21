@@ -5,11 +5,20 @@
 const WAVEFORMS = new Set(['none', 'sine', 'square', 'triangle', 'sawtooth']);
 
 const CHANNEL_NUMBERS = [
-    'volume', 'freq',
-    'amDepth', 'amFreq', 'amDepth2', 'amFreq2',
-    'fmDepth', 'fmFreq',
-    'rampTarget', 'rampRate', 'freqRampRate',
-    'tOn', 'tOff', 'tAtt',
+    'volume',
+    'freq',
+    'amDepth',
+    'amFreq',
+    'amDepth2',
+    'amFreq2',
+    'fmDepth',
+    'fmFreq',
+    'rampTarget',
+    'rampRate',
+    'freqRampRate',
+    'tOn',
+    'tOff',
+    'tAtt',
 ];
 const CHANNEL_WAVEFORMS = ['amType', 'amType2', 'fmType'];
 

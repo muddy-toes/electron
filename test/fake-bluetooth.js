@@ -13,8 +13,14 @@
 // Taken before any test could mock timers
 const later = setImmediate;
 
-const OPERATIONS = ['requestDevice', 'connect', 'getPrimaryService', 'getCharacteristic',
-    'writeValue', 'writeValueWithoutResponse'];
+const OPERATIONS = [
+    'requestDevice',
+    'connect',
+    'getPrimaryService',
+    'getCharacteristic',
+    'writeValue',
+    'writeValueWithoutResponse',
+];
 
 function networkError() {
     return new DOMException('GATT Server is disconnected. Cannot perform GATT operations.', 'NetworkError');
@@ -35,7 +41,9 @@ class Step {
         this.settled = false;
         this.aborted = false;
         this.call = null;
-        this.called = new Promise(resolve => { this.markCalled = resolve; });
+        this.called = new Promise(resolve => {
+            this.markCalled = resolve;
+        });
         this.promise = new Promise((resolve, reject) => {
             this.settle = { resolve, reject };
         });
@@ -106,7 +114,10 @@ class FakeService {
         }, () => {
             if (!fake.connected || this.gen !== fake.gen) throw networkError();
             if (fake.missing.has(uuid)) {
-                throw new DOMException('No Characteristics matching UUID ' + uuid + ' found in Service.', 'NotFoundError');
+                throw new DOMException(
+                    'No Characteristics matching UUID ' + uuid + ' found in Service.',
+                    'NotFoundError',
+                );
             }
         });
     }
@@ -258,7 +269,13 @@ class FakeBluetooth {
 
     write(characteristic, method, bytes) {
         return this.operate(method, [bytes], characteristic, () => {
-            this.writes.push({ uuid: characteristic.uuid, method, bytes: Array.from(bytes), gen: characteristic.gen, characteristic });
+            this.writes.push({
+                uuid: characteristic.uuid,
+                method,
+                bytes: Array.from(bytes),
+                gen: characteristic.gen,
+                characteristic,
+            });
         }, () => {
             if (!this.connected || characteristic.gen !== this.gen) throw networkError();
         });
@@ -285,7 +302,11 @@ class FakeBluetooth {
     fireDisconnected() {
         const fire = () => {
             this.eventsFired++;
-            this.device.dispatchEvent({ type: 'gattserverdisconnected', target: this.device, currentTarget: this.device });
+            this.device.dispatchEvent({
+                type: 'gattserverdisconnected',
+                target: this.device,
+                currentTarget: this.device,
+            });
         };
         if (this.events === 'sync') fire();
         else later(fire);

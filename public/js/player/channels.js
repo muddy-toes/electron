@@ -1,7 +1,6 @@
 // code that handles most of the UI and also takes care of creating the
 // waveforms according to the parameters selected by the user
 $(document).ready(function () {
-
     let currentPainToolChannel;
     // Whether a pain sequence is running, per channel: one channel's shocks do not hold
     // up the other's
@@ -31,7 +30,9 @@ $(document).ready(function () {
 
     function formValues(channelName) {
         const values = {};
-        channelFields(channelName).each(function () { values[this.name] = $(this).val(); });
+        channelFields(channelName).each(function () {
+            values[this.name] = $(this).val();
+        });
         return values;
     }
 
@@ -86,7 +87,7 @@ $(document).ready(function () {
     initPainTool('left');
     initPainTool('right');
 
-    $('#clear-steps-help').on('click', function() {
+    $('#clear-steps-help').on('click', function () {
         const dialog = $('#clear-steps-help-dialog').dialog({
             autoOpen: true,
             width: 600,
@@ -94,8 +95,8 @@ $(document).ready(function () {
             buttons: {
                 Close: function () {
                     dialog.dialog('close');
-                }
-            }
+                },
+            },
         });
     });
 
@@ -179,8 +180,8 @@ $(document).ready(function () {
         const amActive2 = amFrequency2 > 0 && amDepth2 > 0 && amType2 != 'none';
 
         if (amActive && amActive2) {
-          amDepth /= 2;
-          amDepth2 /= 2;
+            amDepth /= 2;
+            amDepth2 /= 2;
         }
 
         // A channel starting from stopped is silent until its envelope's attack, which
@@ -248,7 +249,9 @@ $(document).ready(function () {
         const attackSecs = tOn[ch] > 0 ? tAtt[ch] : START_FADE_SECS;
         rampGain(osc.envelope.gain, 1, attackSecs, fromSilence ? 0 : osc.envelope.gain.value);
         clearTimeout(onOffTimeouts[ch]);
-        onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(function(){ onOffCycle_Off(ch) }, tOn[ch] * 1000);
+        onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(function () {
+            onOffCycle_Off(ch);
+        }, tOn[ch] * 1000);
     }
 
     function onOffCycle_Off(ch) {
@@ -257,7 +260,9 @@ $(document).ready(function () {
         // Off: fall silent over 5 ms and stay silent for tOff
         rampGain(osc.envelope.gain, 0, OFF_FADE_SECS);
         clearTimeout(onOffTimeouts[ch]);
-        onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(function(){ onOffCycle_On(ch) }, tOff[ch] * 1000);
+        onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(function () {
+            onOffCycle_On(ch);
+        }, tOff[ch] * 1000);
     }
 
     // The cycle runs with both an on and an off time. Without an off time it would only
@@ -307,7 +312,7 @@ $(document).ready(function () {
         $('input[name=tatt], input[name=ton]').change(function (e) {
             const $tgt = $(e.currentTarget);
             const $col = $tgt.parents('.channel-column').first();
-            if (window.console) console.log("target %o col %o", $tgt, $col);
+            if (window.console) console.log('target %o col %o', $tgt, $col);
             const ton_val = parseFloat($col.find('input[name=ton]').val());
             const $tatt = $col.find('input[name=tatt]');
             let tatt_val = parseFloat($tatt.val());
@@ -333,8 +338,8 @@ $(document).ready(function () {
                     value: targetField.val(),
                     slide: function (event, ui) {
                         targetField.val(ui.value);
-                    }
-                }
+                    },
+                },
             );
 
             const currentSlider = $(this).slider(sliderOptions);
@@ -373,15 +378,15 @@ $(document).ready(function () {
                         frequency: parseFloat($('input[name="pain-frequency"]').val()),
                         timeBetweenShocks: parseFloat($('input[name="pain-time-between"]').val()),
                         shockDuration: parseFloat($('input[name="pain-duration"]').val()),
-                        numberOfShocks: parseInt($('input[name="pain-number"]').val())
+                        numberOfShocks: parseInt($('input[name="pain-number"]').val()),
                     });
                     $(window).trigger('pain-' + currentPainToolChannel);
                     dialog.dialog('close');
                 },
                 Cancel: function () {
                     dialog.dialog('close');
-                }
-            }
+                },
+            },
         });
 
         $('#' + channelName + '-channel-column .pain-btn').click(function () {
@@ -395,21 +400,21 @@ $(document).ready(function () {
     let rampInfo = {
         left: {
             target: 50,
-            rate: 0
+            rate: 0,
         },
         right: {
             target: 50,
-            rate: 0
-        }
+            rate: 0,
+        },
     };
 
     let freqRampInfo = {
         left: {
-            rate: 0
+            rate: 0,
         },
         right: {
-            rate: 0
-        }
+            rate: 0,
+        },
     };
 
     // monitor volume ramps every 100 ms
@@ -470,7 +475,7 @@ $(document).ready(function () {
 
         // A pain sequence sets its own frequency
         const freqRampRate = freqRampInfo[channelName].rate;
-        if (! isNaN(freqRampRate) && freqRampRate != 0 && !painInProgress[channelName]) {
+        if (!isNaN(freqRampRate) && freqRampRate != 0 && !painInProgress[channelName]) {
             let freq = parseFloat($channelCol.find('input[name="frequency"]').val());
             // Held to the range a channel takes, 10-3000 Hz, and the ramp ends there:
             // with no lower bound a falling ramp went below 0 Hz
@@ -490,7 +495,7 @@ $(document).ready(function () {
             $(window).trigger('ramped-' + channelName, [ramped]);
 
             // Sets the base frequency only: an FM modulator stays connected to it
-            if (! isNaN(freq)) {
+            if (!isNaN(freq)) {
                 osc.freq(freq);
             }
         }
@@ -537,7 +542,7 @@ $(document).ready(function () {
         frequency: [10, 3000],
         numberOfShocks: [0, 100],
         shockDuration: [0, 100],
-        timeBetweenShocks: [0, 100]
+        timeBetweenShocks: [0, 100],
     };
 
     // A pain sequence's parameters in range, or null when one is missing or not a
@@ -633,7 +638,9 @@ $(document).ready(function () {
         // effect
         for (let i = 0; i < parameters.numberOfShocks; i++) {
             timer += parameters.timeBetweenShocks * 1000;
-            painTimeouts[channelName].push(setTimeout(() => { setGainNow(osc.output.gain, parameters.volume); }, timer));
+            painTimeouts[channelName].push(setTimeout(() => {
+                setGainNow(osc.output.gain, parameters.volume);
+            }, timer));
             timer += parameters.shockDuration * 1000;
             if (i == parameters.numberOfShocks - 1) {
                 // last shock, let's restore the previous parameters. A channel the
@@ -656,9 +663,10 @@ $(document).ready(function () {
                     }
                 }, timer));
             } else {
-                painTimeouts[channelName].push(setTimeout(() => { setGainNow(osc.output.gain, 0); }, timer));
+                painTimeouts[channelName].push(setTimeout(() => {
+                    setGainNow(osc.output.gain, 0);
+                }, timer));
             }
         }
     };
-
 });
