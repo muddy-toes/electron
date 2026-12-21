@@ -300,8 +300,9 @@ $(function () {
     }
 
     function updateScriptTimes() {
-        const currentTime = parseInt(scriptTimer / 1000) - firstStepStamp / 1000;
-        const remainingTime = scriptDuration / 1000 - currentTime;
+        // Held at the end while steps held for the fade up wait to be applied
+        const currentTime = Math.min(scriptDuration / 1000, parseInt(scriptTimer / 1000) - firstStepStamp / 1000);
+        const remainingTime = Math.max(0, scriptDuration / 1000 - currentTime);
         // if (window.console) console.log("timer/first/duration %d/%d/%d current/remain: %d/%d", scriptTimer, firstStepStamp, scriptDuration, currentTime, remainingTime);
         $('#time-info').text(`${formatTime(currentTime)} / ${formatTime(remainingTime)}`);
     }
@@ -346,8 +347,10 @@ $(function () {
                 }
             });
         }
-        const percent = ((scriptTimer - firstStepStamp) / scriptDuration * 100).toFixed(0);
-        if (percent >= 100) {
+        const percent = Math.min(100, ((scriptTimer - firstStepStamp) / scriptDuration * 100).toFixed(0));
+        // The script ends once its steps are all applied: those held for the fade up after
+        // Play are applied when it ends, so a script that ends during it waits for them
+        if (percent >= 100 && applysteps && !stepsDue()) {
             $('.show-not-playing').show();
             $('.show-playing').hide();
             $('#progressBar').css('width', '0%');
@@ -359,6 +362,14 @@ $(function () {
             $('#progressHandle').css('left', `${percent}%`);
         }
         updateScriptTimes();
+    }
+
+    // Whether a channel has a step due that is not applied yet
+    function stepsDue() {
+        return channels.some(function(ch) {
+            const step = script[ch] !== undefined ? script[ch][channel_pos[ch]] : undefined;
+            return step !== undefined && step['stamp'] !== undefined && step['stamp'] <= scriptTimer;
+        });
     }
 
     function applyStep(channel, step) {
