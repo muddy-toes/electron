@@ -2,8 +2,8 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const AutomatedDriver = require('../server/automatedDriver.js');
-const automatedDriverConfig = require('../server/automatedDriverConfig.js');
+const AutomatedDriver = require('../server/automated-driver.js');
+const automatedDriverConfig = require('../server/automated-driver-config.js');
 
 function driver() {
     return new AutomatedDriver('AUTOtest01', {

@@ -5,9 +5,9 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { shuffled } = require('../server/playlistDriver.js');
-const ElectronState = require('../server/electronState.js');
-const socketHandler = require('../server/socketHandler.js');
+const { shuffled } = require('../server/playlist-driver.js');
+const ElectronState = require('../server/electron-state.js');
+const socketHandler = require('../server/socket-handler.js');
 const { FakeSocket } = require('./fake-socket.js');
 
 test('a shuffled playlist comes out in every order about as often', () => {

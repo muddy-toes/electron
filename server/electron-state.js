@@ -3,8 +3,8 @@
 const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
-const AutomatedDriver = require('./automatedDriver.js');
-const PlaylistDriver = require('./playlistDriver.js');
+const AutomatedDriver = require('./automated-driver.js');
+const PlaylistDriver = require('./playlist-driver.js');
 const { appPath, logger, validSessId } = require('./utils.js');
 
 const channels = ['left', 'right', 'pain-left', 'pain-right', 'bottle'];

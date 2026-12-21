@@ -193,7 +193,7 @@ Examples:
 
 ## Theming
 
-The picker ships with light mode styles in `emoji-picker.css`. For dark mode support, add overrides for the `.emoji-picker` and `.ep-*` classes in your dark mode stylesheet. The electron project includes dark mode overrides in `styles.dark.css`.
+The picker ships with light mode styles in `emoji-picker.css`. For dark mode support, add overrides for the `.emoji-picker` and `.ep-*` classes in your dark mode stylesheet. The electron project includes dark mode overrides in `styles-dark.css`.
 
 Key CSS classes for theming:
 

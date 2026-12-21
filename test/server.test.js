@@ -5,8 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const ElectronState = require('../server/electronState.js');
-const socketHandler = require('../server/socketHandler.js');
+const ElectronState = require('../server/electron-state.js');
+const socketHandler = require('../server/socket-handler.js');
 const { FakeSocket } = require('./fake-socket.js');
 
 // A database path in a fresh temp directory, removed when the test ends.

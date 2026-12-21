@@ -50,10 +50,10 @@ const http = require('http');
 const socketIo = require('socket.io');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
-const ElectronState = require('./electronState');
-const automatedDriverConfig = require('./automatedDriverConfig');
-const inputValidationMiddleware = require('./inputValidation');
-const socketHandler = require('./socketHandler');
+const ElectronState = require('./electron-state');
+const automatedDriverConfig = require('./automated-driver-config');
+const inputValidationMiddleware = require('./input-validation');
+const socketHandler = require('./socket-handler');
 const { generateAutomatedSessId, validSessId } = require('./utils');
 const fs = require('fs');
 
@@ -224,7 +224,7 @@ app.post('/start-automated-driver', function (req, res) {
 // set parameters for new automated driver
 app.get('/config-automated-driver', function (req, res) {
     logger('[] %s GET /config-automated-driver', remote_ip(req));
-    res.render('pages/cfgautomated');
+    res.render('pages/automated-config');
 });
 
 // player page

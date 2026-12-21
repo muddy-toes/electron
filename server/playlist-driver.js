@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { JSDOM } = require('jsdom');
 const { logger } = require('./utils.js');
-const { cleanChannelMessage, cleanPainMessage, cleanBottleSeconds } = require('./messageLimits.js');
+const { cleanChannelMessage, cleanPainMessage, cleanBottleSeconds } = require('./message-limits.js');
 
 const ss4TagMap = {
     volume: 'Vol',

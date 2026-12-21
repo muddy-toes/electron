@@ -1,6 +1,6 @@
 const net = require('node:net');
 const { logger, generateToken, validSessId } = require('./utils');
-const { channelMessageAfter, cleanChannelMessage, cleanPainMessage, cleanBottleSeconds } = require('./messageLimits');
+const { channelMessageAfter, cleanChannelMessage, cleanPainMessage, cleanBottleSeconds } = require('./message-limits');
 const proxyaddr = require('proxy-addr');
 
 // Events a socket may send: a burst of EVENT_BURST, refilled at EVENT_RATE a second. A

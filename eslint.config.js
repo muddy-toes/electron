@@ -38,9 +38,9 @@ const sharedGlobals = Object.fromEntries([
     'leftColor', 'rightColor', 'textColor', 'lissajousColor',
     // player/visualization/*.js
     'drawLissajous', 'drawSpectrum', 'drawVuGauges', 'drawVuMeter', 'drawWaveform',
-    // electron.js and communication.js
+    // player/channels.js and communication.js
     'applyChanges', 'executePain', 'stopChannel',
-    // promode.js
+    // pro-mode.js
     'loadPromode', 'proModeField', 'togglePromode',
     // devices/: device-output.js, oscillator-sample.js, coyote/*.js, device-panel.js
     'DeviceOutput', 'LatestWinsWriter', 'sampleOscillators', 'startDeviceClock',
@@ -59,7 +59,7 @@ const undeclaredGlobals = Object.fromEntries([
 
 // The page scripts loaded as ES modules
 const moduleScripts = [
-    'public/js/emoji-picker.js', 'public/js/emojiresponse.js',
+    'public/js/emoji-picker.js', 'public/js/emoji-response.js',
     'public/js/devices/twob/**/*.js',
 ];
 

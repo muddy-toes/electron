@@ -74,7 +74,7 @@ Based on the > 1000 example files I have from the Stimaddict archive, I've decid
 
 The application includes an Automated Driver feature that generates random changes in waveform parameters at specified intervals. This feature uses a configuration object to manage settings for the automated driver.
 
-Here's an example of the configuration object, which can be found in `automatedDriverConfig.js`:
+Here's an example of the configuration object, which can be found in `server/automated-driver-config.js`:
 
 ```javascript
 const automatedDriverConfig = {

@@ -4,7 +4,7 @@ function toggleTheme() {
 
     if (lightTheme) {
         lightTheme = false;
-        darkmodeStylesheet.href = "/css/styles.dark.css";
+        darkmodeStylesheet.href = "/css/styles-dark.css";
         setThemeCookie("dark", 30); // Save the user's choice in a cookie
     } else {
         lightTheme = true;

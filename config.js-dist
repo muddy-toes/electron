@@ -140,7 +140,7 @@ module.exports = {
 //        channels: ['left', 'right', 'bottle']
 //    },
 
-//     /* See also automatedDriverConfig.js for session defaults */
+//     /* See also server/automated-driver-config.js for session defaults */
 //     automatedSession: {
 //         driverNames: [
 //             'Autodriver'
