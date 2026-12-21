@@ -18,9 +18,9 @@
         <button id="twob-toggler" class="coyote-toggler" title="Connect to a 2B running the TwoBridge replacement firmware over USB. A 2B on its original firmware is not supported.">Enable TwoBridge (2B)</button>
       <% } %>
       <% if (features['promode']) { %>
-        <button id="promode-toggler" title="Pro Mode adds additional features useful for SS4 compatibility">Toggle Pro Mode</button>
+        <button id="promode-toggler" title="Pro Mode adds additional features useful for SS4 compatibility">Enable Pro Mode</button>
       <% } %>
     <% } %>
-    <button id="theme-toggler">Toggle Theme</button>
+    <button id="theme-toggler"><%= locals.theme === 'dark' ? 'Disable' : 'Enable' %> Dark Mode</button>
   </div>
 </header>

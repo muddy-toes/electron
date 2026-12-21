@@ -9,6 +9,7 @@ import { proModeField } from '../pro-mode.js';
 import { highlightDriveInfo } from './bottle.js';
 import { transientMessage } from './session.js';
 import { camUrlList, features } from '../page-settings.js';
+import { showPromode } from '../pro-mode.js';
 
 // ---------------------------------------------------------------------------
 
@@ -60,13 +61,16 @@ export class Driver {
         socket.on('driverToken', (token) => {
             session.driverToken = token;
             localStorage.setItem(tokenKey, token);
+            // The session's ID and the riders' link, each to copy, atop the driver's box;
+            // the status line empties, and shows again for the next message
             const link = (`${window.location}`).replace('/drive/', '/play/');
-            const line1 = `Registered successfully on the network! Driving session with Session ID ${sessId}.`;
-            const line2 = `Send the following link to the people you want to drive:<br>` + `<strong>${link}</strong>`;
-            $('#status-message').html(`<p>${line1}<br>${line2}</p>`);
+            $('#session-id-text').text(sessId);
+            $('#rider-link').text(link);
+            $('#status-message').empty();
 
             // initialize box that displays how many riders are connected
             $('#drive-info').show();
+            $('#session-panel').addClass('driving');
             socket.emit('getRiderCount', { sessId, driverToken: session.driverToken });
 
             // Registered again after a reconnect: what this page shows is the driver's
@@ -197,14 +201,7 @@ export class Driver {
             $('#driver-name').val(flags['driverName']);
             $('#driver-cam-url').val(flags['camUrl']);
             $('#driver-comments').val(flags['driverComments']);
-            if (flags['proMode'] !== undefined) {
-                if (flags['proMode']) {
-                    $('.promode').slideDown();
-                }
-                else {
-                    $('.promode').slideUp();
-                }
-            }
+            if (flags['proMode'] !== undefined) showPromode(!!flags['proMode']);
         });
 
         // update the rider count every 5 seconds
@@ -367,6 +364,8 @@ function showRiderCount(counts) {
             const element = document.querySelector(`.traffic-bar.${bar.colorClass}`);
             if (element) element.style.width = `${total === 0 ? 0 : (bar.value / total) * 100}%`;
         });
+        // With no riders the bars are empty: the strip they would fill goes too
+        $('.traffic-bar-container').toggle(total > 0);
     }
 
     // update the rider count on the page

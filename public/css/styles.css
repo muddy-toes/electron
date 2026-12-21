@@ -134,6 +134,78 @@ div.color-header div[style*="clear"] {
     padding: 5px 20px 20px;
 }
 
+/* A channel's controls in groups, each on a panel of its own */
+.channel-column .control-group {
+    background: #f3f5f7;
+    border-radius: 12px;
+    margin-top: 14px;
+    padding: 2px 14px 8px;
+}
+
+.channel-column .control-group h3 {
+    margin: 10px 0 12px;
+}
+
+/* A fold's toggle (folds.js): a channel group's whole heading, or the session
+   settings' button; a chevron shows which way it folds */
+.group-toggle {
+    align-items: baseline;
+    background: none;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    display: flex;
+    font: inherit;
+    gap: 10px;
+    padding: 0;
+    text-align: left;
+    width: 100%;
+}
+
+.group-toggle::after {
+    align-self: center;
+    border-bottom: 2px solid currentColor;
+    border-right: 2px solid currentColor;
+    content: "";
+    flex: none;
+    height: 7px;
+    margin-left: auto;
+    margin-right: 4px;
+    transform: rotate(45deg);
+    transition: transform 0.2s;
+    width: 7px;
+}
+
+.group-toggle[aria-expanded="false"]::after {
+    transform: rotate(-45deg);
+}
+
+.group-toggle:focus-visible {
+    outline: 2px solid #03a9f4;
+    outline-offset: 4px;
+}
+
+/* What a folded group holds, beside its name */
+.channel-column .group-summary {
+    font-size: 14px;
+    font-weight: 400;
+    opacity: 0.75;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.group-toggle[aria-expanded="true"] .group-summary {
+    display: none;
+}
+
+/* The line between AM and Pro Mode's second AM */
+.channel-column .control-divider {
+    border: 0;
+    border-top: 1px solid rgba(0, 0, 0, 0.12);
+    margin: 10px 0 12px;
+}
+
 /* A channel's rows: label, field and unit on one line, each row the same height */
 .channel-column .content .form-row:not(.volOnOff) {
     align-items: center;
@@ -152,13 +224,67 @@ div.color-header div[style*="clear"] {
     margin-bottom: 14px;
 }
 
+/* A field with a slider under it: the field and its unit on one line, the slider
+   under them to the panel's right edge. The label lines up with the field. */
+.channel-column .content .form-row:has(> .field-with-slider) {
+    align-items: baseline;
+}
+
+.field-with-slider {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+    padding-bottom: 6px;
+}
+
+/* Fields, drop-downs and the small sliders share one column, from the labels to the
+   units; the units have a column of their own */
+.channel-column .content .form-row .unit {
+    flex: none;
+    width: 44px;
+}
+
+.channel-column .content .form-row > .ui-spinner,
+.channel-column .content .field-line > .ui-spinner,
+.channel-column .content .form-row > .ui-selectmenu-button.ui-button {
+    flex: 1;
+    margin-right: 0;
+    width: auto;
+}
+
+/* The spinner's buttons take the field's last 2.4em */
+.channel-column .content .form-row .ui-spinner-input {
+    width: calc(100% - 2.4em);
+}
+
+.channel-column .content .field-line {
+    align-items: center;
+    display: flex;
+    gap: 6px;
+}
+
+/* A small slider's bar runs the field's width; at either end its handle stands out by
+   half its width */
+.slider-wrapper.compact {
+    height: 6px;
+    margin: 0 calc(44px + 6px) 0 0;
+}
+
+.slider-wrapper.compact .ui-slider-handle {
+    height: 14px;
+    margin-left: -7px;
+    top: -5px;
+    width: 14px;
+}
+
 /* Pro Mode's Volume Interval: three rows in one, on the same label, field and unit
    columns */
 .channel-column .content .form-row.volOnOff {
     align-items: center;
     column-gap: 6px;
     display: grid;
-    grid-template-columns: 230px auto 1fr;
+    grid-template-columns: 230px 1fr 44px;
     row-gap: 6px;
 }
 
@@ -214,8 +340,13 @@ div.color-header div[style*="clear"] {
 .small.roundy-btn {
     font-size: 14px;
 }
+/* A disabled pill: an outline, readable, and plainly not to be clicked. Grey text on
+   the pill's grey could not be read. */
 .roundy-btn[disabled] {
-  color: #888;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px #9e9e9e;
+  color: #616161;
+  cursor: not-allowed;
 }
 
 .circle-icon {
@@ -626,7 +757,7 @@ div.mode-selector-box p {
 
 .traffic-bar-container {
     display: flex;
-    padding: 10px;
+    padding: 8px 0 0;
 }
 
 .traffic-bar {
@@ -730,14 +861,12 @@ div.mode-selector-box p {
 
 /* The driver's session settings: the three fields on the left, label, field and Set
    on one grid; the switches and the bottle prompt on the right */
-#rider-count {
-  margin-bottom: 8px;
-}
 
 .controls-container {
   display: grid;
-  gap: 40px;
-  grid-template-columns: 1fr 1fr;
+  gap: 12px 40px;
+  /* Two columns, one under the other when there is no room for both */
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
   .fields {
     .field {
       align-items: center;
@@ -766,13 +895,247 @@ div.mode-selector-box p {
   vertical-align: middle;
 }
 
-#drive-info {
+/* The driver's box and the script bar, one card; a bottle prompt lights its edge. The
+   edge is there, unseen, before the card is: it would fade in from black. */
+#session-panel {
     border: 3px solid transparent;
-    transition: border 0.5s ease-out;
+    transition: border-color 0.5s ease-out;
 }
-#drive-info.bottle-highlight {
-    border: 3px solid #cccc00;
-    transition: border 0.3s ease-in;
+
+#session-panel.driving {
+    background: #FFF;
+    border-radius: 5px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    box-sizing: border-box;
+    margin: 0 auto var(--gap);
+    padding: 10px 16px;
+    width: var(--column);
+}
+
+#session-panel.driving.bottle-highlight {
+    border-color: #cccc00;
+    transition: border-color 0.3s ease-in;
+}
+
+#session-panel.driving #drive-info {
+    background: none;
+    box-shadow: none;
+    margin: 0;
+    padding: 0;
+    width: auto;
+}
+
+#session-panel.driving .save-load-bar {
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+    margin: 10px 0 0;
+    padding-top: 10px;
+    width: auto;
+}
+
+/* Always in sight, side by side: the session's strip, its ID and link, and the live
+   strip, the riders and the bottle prompt. One height and one text size, a line between
+   the parts. */
+.drive-strips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.drive-strips .strip {
+    align-items: center;
+    /* Clips the sides only: a line's first divider falls outside, a copy note or the
+       countdown's badge may stand out above or below */
+    clip-path: inset(-40px 0);
+    column-gap: 32px;
+    font-size: 1.17em;
+    border-radius: 10px;
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    line-height: 1.2;
+    min-height: 44px;
+    padding: 6px 14px;
+    row-gap: 6px;
+}
+
+.session-strip {
+    background: #e0e8ff;
+    color: #555999;
+    flex: 1 1 auto;
+}
+
+.live-strip {
+    background: #f3f5f7;
+    flex: 0 1 auto;
+}
+
+/* The riders' link as text, not a link: a click would open the session as a rider. One
+   click selects it whole. */
+.session-strip #rider-link {
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+
+.drive-strips .bar-item {
+    align-items: center;
+    display: inline-flex;
+    gap: 8px;
+    position: relative;
+}
+
+/* A line between the parts, halfway into the gap before each: the first on each line
+   falls outside the strip, so a part that wraps starts the line with none */
+.drive-strips .bar-item::before {
+    border-left: 1px solid rgba(0, 0, 0, 0.15);
+    bottom: 2px;
+    content: "";
+    left: -16px;
+    position: absolute;
+    top: 2px;
+}
+
+.live-strip .bar-item {
+    white-space: nowrap;
+}
+
+/* A strip's labels in the headings' font (an h3's, as Session Settings), their values
+   plain beside them */
+.bar-label {
+    font-weight: 700;
+}
+
+.drive-strips strong {
+    font-weight: 400;
+}
+
+/* The driver's countdown: a badge on the button's corner, over it, so nothing moves as
+   it shows and fades each second */
+.bottle-trigger {
+    position: relative;
+}
+
+/* The last prompt's time keeps one width, so the strip does not grow when it comes */
+.live-strip .lastBottleTime {
+    font-variant-numeric: tabular-nums;
+    min-width: 4.6em;
+}
+
+.live-strip .bottle-countdown {
+    display: none;
+    background: #cccc00;
+    border-radius: 10px;
+    color: #000;
+    font-size: 12px;
+    font-weight: 700;
+    height: 20px;
+    line-height: 20px;
+    min-width: 20px;
+    position: absolute;
+    right: -8px;
+    text-align: center;
+    top: -9px;
+}
+
+/* The bottle prompt's pill, no taller than the strip's line */
+.live-strip #trigger-bottle-prompt {
+    line-height: 1;
+    padding: 6px 14px;
+}
+
+/* As much room after the button as before it, at the divider */
+.live-strip .bottle-trigger {
+    margin-right: 8px;
+}
+
+/* The session's settings: a panel with a heading that folds it, as a channel's groups */
+.settings-group {
+    background: #f3f5f7;
+    border-radius: 10px;
+    margin-top: 10px;
+    padding: 0 14px;
+}
+
+.settings-group h3 {
+    margin: 0;
+    padding: 10px 0;
+}
+
+#drive-settings {
+    padding-bottom: 12px;
+}
+
+/* A copy button: two squares, one over the other; a note says it copied */
+.copy-btn {
+    background: none;
+    border: 1px solid rgba(0, 0, 0, 0.25);
+    border-radius: 4px;
+    color: inherit;
+    cursor: pointer;
+    flex: none;
+    height: 22px;
+    padding: 0;
+    position: relative;
+    width: 22px;
+}
+
+.copy-btn::before,
+.copy-btn::after {
+    border: 1.5px solid currentColor;
+    border-radius: 2px;
+    content: "";
+    height: 8px;
+    position: absolute;
+    width: 7px;
+}
+
+.copy-btn::before {
+    left: 5px;
+    top: 4px;
+}
+
+.copy-btn::after {
+    background: #FFF;
+    left: 8px;
+    top: 7px;
+}
+
+.copy-btn:hover {
+    border-color: currentColor;
+}
+
+.session-strip .copy-btn::after {
+    background: #e0e8ff;
+}
+
+.copy-btn.copied {
+    border-color: #4caf50;
+    color: #4caf50;
+}
+
+/* Under its button, over what is below, so nothing moves */
+.copy-note {
+    background: #4caf50;
+    border-radius: 4px;
+    color: #FFF;
+    font-size: 12px;
+    left: 50%;
+    line-height: 1;
+    padding: 4px 6px;
+    pointer-events: none;
+    position: absolute;
+    top: calc(100% + 4px);
+    transform: translateX(-50%);
+    white-space: nowrap;
+    z-index: 10;
+}
+
+.copy-note.failed {
+    background: #c62828;
+}
+
+/* The status line hides with nothing to say */
+#status-message:empty {
+    display: none;
 }
 
 #auto-bottle-intensity {
@@ -813,6 +1176,8 @@ div.mode-selector-box p {
 #clear-steps-help { order: 5; }
 .analyze-script-link { order: 6; }
 #messages-target { order: 7; flex-basis: 100%; }
+/* With no message it takes no row, and no gap above it */
+#messages-target:empty { display: none; }
 
 /* The file field covers its pill, unseen, so the pill opens the chooser */
 .load-file-picker-container {
@@ -911,35 +1276,65 @@ ul.public-session-list li {
   vertical-align: middle;
 }
 
-#trigger-bottle-prompt {
-  margin-left: 1em;
+/* The rider's bottle prompt: a white card in the middle of a dark, blurred screen; the
+   bottle on it, the seconds left on its label, a caption under it */
+#rider-bottle-countdown {
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  background: rgba(12, 12, 16, 0.78);
+  inset: 0;
+  position: fixed;
+  z-index: 999;
 }
 
-#rider-bottle-countdown {
-  position: fixed;
-  background: rgba(74, 64, 64, 0.69);
-}
-#rider-bottle-countdown > .bottle-countdown {
+#rider-bottle-countdown .bottle-card {
+  align-items: center;
+  background: #FFF;
+  border-radius: 24px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  left: 50%;
+  padding: 28px 40px 20px;
   position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
 }
-#rider-bottle-countdown, #rider-bottle-countdown > .bottle-countdown {
-  z-index: 999;
-  top: 0;
-  left: 0;
-  height: 100%;
-  width: 100%;
-}
-#rider-bottle-countdown .bottle {
+
+#rider-bottle-countdown .bottle-figure {
   position: relative;
-  left: 43.4%;
-  top: 30%;
 }
-#rider-bottle-countdown .seconds {
+
+#rider-bottle-countdown .bottle {
+  display: block;
+  height: min(310px, 45vh);
+}
+
+/* Over the bottle's label: the lower part of the glass */
+#rider-bottle-countdown .bottle-countdown {
+  inset: 0;
   position: absolute;
-  left: 48%;
-  top: 48%;
-  font-size: 90px;
-  color: white;
+}
+
+#rider-bottle-countdown .seconds {
+  color: #FFF;
+  font-size: min(90px, 13vh);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  left: 50%;
+  line-height: 1;
+  position: absolute;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  top: 62%;
+  transform: translate(-50%, -50%);
+}
+
+#rider-bottle-countdown .bottle-caption {
+  color: #444;
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
 }
 
 .analyze-script-link {

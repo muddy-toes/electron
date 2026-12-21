@@ -7,6 +7,7 @@
 import { CHANNEL_LIMITS, CONTROLS, PAIN_LIMITS } from '/shared/limits.js';
 import { loadPromode, proModeField } from '../pro-mode.js';
 import { makeSelectMenus } from '../select-menus.js';
+import { initControlGroups, refreshControlGroups } from './control-groups.js';
 import {
     fadeOutAndStop,
     fModL,
@@ -75,6 +76,7 @@ export function initChannels() {
     initSliders();
     initStopButtons();
     makeSelectMenus($('select.selectmenu'));
+    initControlGroups();
 
     loadPromode();
 
@@ -455,14 +457,20 @@ function initSpinners() {
     });
 }
 
+// The field a slider moves: data-target-field names it, in the slider's channel
+function sliderField(slider) {
+    return $(slider).closest('.channel-column').find(`input[name="${$(slider).data('target-field')}"]`);
+}
+
 function initSliders() {
     $('.slider-wrapper').each(function () {
-        const targetFieldName = $(this).data('target-field');
         const sliderType = $(this).data('slider-type');
-        const targetField = $(this).parent().parent().find(`input[name="${targetFieldName}"]`);
+        const targetField = sliderField(this);
         const sliderOptions = jQuery.extend(
             {},
             CONTROLS[sliderType],
+            // A small slider moves in coarser steps than its field's spinner
+            $(this).data('slider-step') ? { step: $(this).data('slider-step') } : {},
             {
                 value: targetField.val(),
                 slide(event, ui) {
@@ -529,8 +537,21 @@ function initPainTool(channelName) {
  * silence, as a start does, its volume set at once; as a pain sequence ends, so its
  * last shock does not fade out.
  */
+/**
+ * Brings a channel's sliders and groups up to its fields' values. A rider's fields are
+ * set from the driver's updates, and a script's steps set the driver's, without a
+ * change event.
+ */
+export function refreshControls(channelName) {
+    $(`#${channelName}-channel-column .slider-wrapper`).each(function () {
+        if ($(this).slider('instance')) $(this).slider('value', sliderField(this).val());
+    });
+    refreshControlGroups(channelName);
+}
+
 export function applyChanges(channelName, fromSilence = false) {
     repairFields(channelName);
+    refreshControls(channelName);
     lastApplied[channelName] = formValues(channelName);
     // During a pain sequence the oscillator is the sequence's: restarting the on/off
     // cycle and the channel's frequency fought its shocks. The channel's settings are

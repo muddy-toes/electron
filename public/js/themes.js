@@ -7,11 +7,21 @@
 
 const THEME_COOKIE_DAYS = 30;
 
+function isDark() {
+    return window.matchMedia(document.getElementById('darkmode-stylesheet').media).matches;
+}
+
+// The button says what a click does: the theme showing, the system's or the one picked
+function nameToggler() {
+    const button = document.getElementById('theme-toggler');
+    if (button) button.textContent = isDark() ? 'Disable Dark Mode' : 'Enable Dark Mode';
+}
+
 function toggleTheme() {
-    const stylesheet = document.getElementById('darkmode-stylesheet');
-    const dark = !window.matchMedia(stylesheet.media).matches;
-    stylesheet.media = dark ? 'all' : 'not all';
+    const dark = !isDark();
+    document.getElementById('darkmode-stylesheet').media = dark ? 'all' : 'not all';
     setThemeCookie(dark ? 'dark' : 'light', THEME_COOKIE_DAYS);
+    nameToggler();
 }
 
 function setThemeCookie(value, days) {
@@ -21,4 +31,7 @@ function setThemeCookie(value, days) {
 
 document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('theme-toggler')?.addEventListener('click', toggleTheme);
+    nameToggler();
+    // With no theme picked the page follows the system's, as it changes
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', nameToggler);
 });

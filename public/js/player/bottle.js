@@ -26,26 +26,15 @@ export class BottleCountdown {
 
         setLastBottleTime();
 
-        /* Most of this is positioning the bottle and digits.  I set their
-         * opacities to 0.01 and show them to get their width, since you can't get
-         * the width of a display:none object, then set the opacity to 1 to show it.
-         *
-         * The rider display is #rider-bottle-countdown which contains a .bottle-countdown and the
-         * driver's display is just a .bottle-countdown because it's much simpler.
-         */
-        const center_line_px = $(window).width() / 2;
-        const bottle_img = $('#rider-bottle-countdown img');
-        bottle_img.css('opacity', '0.01');
-        $('#rider-bottle-countdown').show(); // the modal background blocker
-        const img_width = bottle_img.width();
-        bottle_img.css('left', `${center_line_px - img_width / 2}px`).css('opacity', '1');
+        // The rider's: the bottle's card over a dark screen, centred by its styles, the
+        // seconds left on the bottle. The driver's: a badge on the prompt's button,
+        // pulsing each second.
         $('#trigger-bottle-prompt').prop('disabled', true); // disable the trigger button while we're counting
         $('.bottle-countdown .seconds').text(this.#secs.toString());
-        const rider_seconds_div = $('#rider-bottle-countdown .seconds');
-        rider_seconds_div.css('opacity', '0.01');
-        $('.bottle-countdown').css('display', 'inline-block');
-        rider_seconds_div.css('left', `${center_line_px - (rider_seconds_div.width() / 2)}px`).css('opacity', '1');
-        $('.bottle-countdown').fadeOut(800);
+        const $rider = $('#rider-bottle-countdown');
+        if ($rider.css('display') === 'none' || $rider.is(':animated')) $rider.stop(true).fadeIn(200);
+        $rider.find('.bottle-countdown').stop(true, true).show();
+        $('#drive-info .bottle-countdown').stop(true, true).css('display', 'inline-block').fadeOut(800);
         this.#timer = setTimeout(() => {
             if (this.#secs > 0) {
                 this.#secs--;
@@ -68,7 +57,7 @@ function setLastBottleTime() {
 
 /** Lights up the driver's session info for as long as a prompt counts down */
 export function highlightDriveInfo(durationSecs) {
-    const $driveInfo = $('#drive-info');
+    const $driveInfo = $('#session-panel');
     $driveInfo.addClass('bottle-highlight');
     setTimeout(() => {
         $driveInfo.removeClass('bottle-highlight');

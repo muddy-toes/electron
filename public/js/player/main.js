@@ -4,6 +4,8 @@
  * session over the socket and wires the page to it, once the page is ready.
  */
 
+import { initCopyButtons } from '../copy-buttons.js';
+import { initFolds } from '../folds.js';
 import { initPromodeToggler } from '../pro-mode.js';
 import { initTrafficLight } from '../traffic-light.js';
 import { followChannelUpdates } from './channel-updates.js';
@@ -19,6 +21,8 @@ $(() => {
     initVisualizationTabs();
     initPromodeToggler();
     initChannels();
+    initFolds();
+    initCopyButtons();
 
     const session = new Session();
     session.trackPlaying();

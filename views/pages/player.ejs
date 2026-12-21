@@ -36,7 +36,11 @@
 
   <%- include('../partials/player/ride-info') %>
 
-  <%- include('../partials/player/drive-info') %>
+  <%# The driver's box and the script bar: one card on the driver's page, the bar alone on a solo page %>
+  <div id="session-panel">
+    <%- include('../partials/player/drive-info') %>
+    <%- include('../partials/player/save-load-bar') %>
+  </div>
 
   <% if (features['coyote']) { %>
   <%- include('../partials/devices/coyote-panel') %>
@@ -44,8 +48,6 @@
   <% if (features['twobridge']) { %>
   <%- include('../partials/devices/twob-panel') %>
   <% } %>
-
-  <%- include('../partials/player/save-load-bar') %>
 
   <div id="main-container">
 

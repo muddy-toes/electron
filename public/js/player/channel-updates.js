@@ -5,7 +5,7 @@
  */
 
 import { CHANNEL_LIMITS } from '/shared/limits.js';
-import { applyChanges, stopChannel } from './channels.js';
+import { applyChanges, refreshControls, stopChannel } from './channels.js';
 
 // A field's value held to its range in shared/limits.js
 function clamp(value, [min, max]) {
@@ -48,6 +48,7 @@ export function followChannelUpdates(session, mayPlay) {
             const ton_current = parseFloat($channelCol.find('input[name="ton"]').val());
             $channelCol.find('input[name="toff"]').val(clamp(msg.tOff, CHANNEL_LIMITS.tOff));
             $channelCol.find('input[name="tatt"]').val(clamp(msg.tAtt, [0, ton_current]));
+            refreshControls(channel);
             session.playing[channel] = !!msg.active;
             if (msg.active) {
                 applyChanges(channel);

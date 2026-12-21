@@ -62,6 +62,54 @@ div.color-header {
     color: #aaa;
 }
 
+#session-panel.driving {
+    background: #303030;
+    color: #ccc;
+}
+
+.session-strip {
+    background: #404040;
+    color: #ccc;
+}
+
+.live-strip,
+.settings-group {
+    background: #404040;
+}
+
+.drive-strips .bar-item::before {
+    border-left-color: rgba(255, 255, 255, 0.2);
+}
+
+.roundy-btn[disabled] {
+    box-shadow: inset 0 0 0 1.5px #777;
+    color: #bbb;
+}
+
+#session-panel.driving .save-load-bar {
+    border-top-color: rgba(255, 255, 255, 0.1);
+}
+
+.copy-btn {
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.copy-btn::after {
+    background: #303030;
+}
+
+.session-strip .copy-btn::after {
+    background: #404040;
+}
+
+.channel-column .control-group {
+    background: #4a4a4a;
+}
+
+.channel-column .control-divider {
+    border-top-color: rgba(255, 255, 255, 0.15);
+}
+
 #left-channel-column button.apply-btn {
     color: black;
 }

@@ -54,4 +54,6 @@ export const CONTROLS = Object.freeze({
     'frequency': { step: 0.1, min: 100, max: CHANNEL_LIMITS.freq[1] },
     'change-rate': { step: 0.01, min: 0, max: 100 },
     'on-off': { step: 0.1, min: 0, max: 10 },
+    // The F.M. depth's slider runs to the depth a channel takes, past its spinner's 100
+    'fm-depth': { step: 1, min: CHANNEL_LIMITS.fmDepth[0], max: CHANNEL_LIMITS.fmDepth[1] },
 });

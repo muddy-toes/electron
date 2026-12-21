@@ -73,6 +73,8 @@ const moduleScripts = [
     'public/js/devices/**/*.js',
     'public/js/automated.js',
     'public/js/automated-session.js',
+    'public/js/copy-buttons.js',
+    'public/js/folds.js',
     'public/js/home.js',
     'public/js/page-settings.js',
     'public/js/emoji-tab-builder.js',

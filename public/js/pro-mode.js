@@ -31,16 +31,26 @@ export function loadPromode() {
     }
 }
 
+/**
+ * Shows or hides the Pro Mode controls, and names what the button does next. Neither
+ * saves the choice nor tells the session: for a session's own setting, on the driver's
+ * page after a reload.
+ */
+export function showPromode(on) {
+    promode = on;
+    if (on) $('.promode').slideDown();
+    else $('.promode').slideUp();
+    $('#promode-toggler').text(on ? 'Disable Pro Mode' : 'Enable Pro Mode');
+}
+
 /** Shows or hides the Pro Mode controls: as `forcemode` says, or the other way round */
 export function togglePromode(forcemode = null) {
     if (forcemode === false || (forcemode === null && promode === true)) {
-        promode = false;
-        $('.promode').slideUp();
+        showPromode(false);
         setPromodeCookie('false', 30); // Save the user's choice in a cookie
         $(document).trigger('promode-off');
     } else if (forcemode === true || (forcemode === null && promode === false)) {
-        promode = true;
-        $('.promode').slideDown();
+        showPromode(true);
         setPromodeCookie('true', 30); // Save the user's choice in a cookie
         $(document).trigger('promode-on');
     }
