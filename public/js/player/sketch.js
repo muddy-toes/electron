@@ -26,6 +26,11 @@ export function initVisualizationTabs() {
         // Add an "active" class to the button that opened the tab
         evt.currentTarget.className += ' active';
         visualization = evt.currentTarget.dataset.visualization;
+
+        // Start the new one on a clean canvas. Each frame only fades the last one, at
+        // 100 of 255, which in 8 bits stalls a few levels short of the background: the
+        // gauges' white faces, say, stayed as a ghost behind the spectrum for good.
+        background(30);
     });
 }
 
