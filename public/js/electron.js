@@ -397,11 +397,18 @@ $(document).ready(function () {
                 holdAmToVolume(channelName, volume / 100, 0.1);
             }
 
+            // A pain sequence sets its own frequency
             const freqRampRate = freqRampInfo[channelName].rate;
-            if (! isNaN(freqRampRate) && freqRampRate != 0) {
+            if (! isNaN(freqRampRate) && freqRampRate != 0 && !painInProgress[channelName]) {
                 let freq = parseFloat($channelCol.find('input[name="frequency"]').val());
-                freq = freq + freqRampRate;
-                freq = Math.min(electronConfig.dataTypes.frequency.max, freq);
+                // Held to the range a channel takes, 10-3000 Hz, and the ramp ends there:
+                // with no lower bound a falling ramp went below 0 Hz
+                const unbounded = freq + freqRampRate;
+                freq = Math.min(electronConfig.dataTypes.frequency.max, Math.max(10, unbounded));
+                if (freq !== unbounded) {
+                    $channelCol.find('input[name="freq-ramp-rate"]').val(0);
+                    freqRampInfo[channelName].rate = 0;
+                }
 
                 $channelCol.find('input[name="frequency"]').val(freq.toFixed(1));
                 $channelCol.find('input[name="frequency"]').change();
