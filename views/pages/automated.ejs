@@ -13,18 +13,7 @@
 
   <script src="/js/vendor/jquery-2.2.4.min.js"></script>
   <script type="module" src="/js/themes.js"></script>
-  <script>
-    function convertSessionID() {
-      linkDiv = document.getElementById("link-text");
-      linkHref = document.getElementById("link-href");
-      sessionID = linkDiv.dataset.sessionid;
-      host = window.location.origin;
-
-      linkDiv.innerHTML = host + "/player/play/" + sessionID;
-      linkHref.href = host + "/player/play/" + sessionID;
-    }
-    window.onload = convertSessionID;
-  </script>
+  <script type="module" src="/js/automated-session.js"></script>
 
   <title>e l e c t r o n</title>
 </head>
