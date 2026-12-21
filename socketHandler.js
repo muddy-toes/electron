@@ -167,7 +167,7 @@ module.exports = function (electronState) {
                 socket.emit('right', channelMessageAfter(lastRight.message, now - lastRight.at));
             }
 
-            logger("[%s] sending updateFlags: %o", sessId, electronState.getSessionFlags(sessId));
+            if (electronState.getVerbose()) logger("[%s] sending updateFlags: %o", sessId, electronState.getSessionFlags(sessId));
             socket.emit('updateFlags', electronState.getSessionFlags(sessId));
 
             if (!electronState.driverTokenExists(sessId)) {
@@ -346,12 +346,10 @@ module.exports = function (electronState) {
             // camUrl and driverComments are left unchanged when missing or not a string
             if (typeof msg.camUrl === 'string') {
                 let url = msg.camUrl.slice(0, 100);
-                logger("Setting flags, got url=%s", url);
 
                 // I want to try to protect riders from bad urls as much as I can but not break
                 // it either.  At least we can make sure it's an http/https url...
                 const camUrlList = electronState.getCamUrlList();
-                logger("camlist: %o", camUrlList);
                 if (!camUrlList || camUrlList.length == 0) {
                     if (!url || !url.match(/^https?:\/\//i))
                         url = '';
@@ -359,7 +357,6 @@ module.exports = function (electronState) {
                     if (camUrlList.map((item) => item.name).filter((name) => name === url)[0] === undefined)
                         url = '';
                 }
-                logger('Post check url=%s', url);
 
                 if (electronState.getVerbose() && currentFlags['camUrl'] != url) logger("[%s] setSettings camUrl, raw=%o, processed=%o", msg.sessId, msg.camUrl, url);
                 electronState.setSessionFlag(msg.sessId, 'camUrl', url);

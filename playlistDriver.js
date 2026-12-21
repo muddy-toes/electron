@@ -104,11 +104,11 @@ class PlaylistDriver {
             if (!force && this.filenames_joined === filenames.join()) {
                 return;
             } else {
-                console.log('Files in playlist directory changed, resetting playlist.');
+                logger('[] Files in playlist directory changed, resetting playlist.');
                 this.playlist_index = 0;
                 this.filenames_joined = filenames.join();
                 if (filenames.length === 0) {
-                    console.log('The directory is empty.');
+                    logger('[] Playlist directory is empty: %s', this.directory);
                     this.playlist = [];
                     return;
                 }
