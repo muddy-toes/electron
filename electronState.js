@@ -25,9 +25,19 @@ class ElectronState {
         const dbPath = path.resolve(config.dbPath || './electron-state.sqlite3');
         this.db = new Database(dbPath); // , { verbose: logger });
         this.db.pragma('journal_mode = WAL'); // Better concurrent access
+        // In WAL mode, NORMAL waits for the disk at checkpoints rather than at every
+        // commit. A power cut can lose the last commits, never corrupt the database: here,
+        // at most a session's last few seconds of messages.
+        this.db.pragma('synchronous = NORMAL');
+        // Each statement is prepared once, on first use
+        this.statements = new Map();
         
         // Create tables if they don't exist
         this.initDatabase();
+
+        this.expireSavedSessions();
+        this.savedSessionsTimer = setInterval(() => this.expireSavedSessions(), 3600000);
+        this.savedSessionsTimer.unref();
         
         // In-memory caches for performance (sockets can't be serialized).
         // Keyed by ids a client chooses, so they have no prototype: a key such as
@@ -55,7 +65,7 @@ class ElectronState {
     // An automated session ends at once: its driver ran in the process that stopped, and
     // no one may take it over, so its riders would play its last settings for good.
     awaitReturningDrivers() {
-        for (const { sess_id } of this.db.prepare('SELECT sess_id FROM sessions').all()) {
+        for (const { sess_id } of this.statement('SELECT sess_id FROM sessions').all()) {
             if (sess_id.startsWith('AUTO')) {
                 logger('[%s] Automated session from before the restart, ending it', sess_id);
                 this.endSession(sess_id);
@@ -126,11 +136,11 @@ class ElectronState {
 
     initSessionData(sessId) {
         // Check if session exists
-        const existing = this.db.prepare('SELECT sess_id FROM sessions WHERE sess_id = ?').get(sessId);
+        const existing = this.statement('SELECT sess_id FROM sessions WHERE sess_id = ?').get(sessId);
 
         if (! existing) {
             // Create new session
-            this.db.prepare('INSERT INTO sessions (sess_id, session_start_time) VALUES (?, 0)').run(sessId);
+            this.statement('INSERT INTO sessions (sess_id, session_start_time) VALUES (?, 0)').run(sessId);
             this.updateMessageStamps(sessId);
         }
 
@@ -146,7 +156,7 @@ class ElectronState {
         }
         
         // Remove certain flags
-        this.db.prepare('DELETE FROM session_flags WHERE sess_id = ? AND flag_name IN (?, ?)').run(
+        this.statement('DELETE FROM session_flags WHERE sess_id = ? AND flag_name IN (?, ?)').run(
             sessId, 'filePlaying', 'fileDriver'
         );
 
@@ -190,7 +200,7 @@ class ElectronState {
     // went away without the last one ending the session.
     sweepStaleSessions() {
         logger("[] Stale session cleanup...");
-        const stale = this.db.prepare('SELECT sess_id from sessions').all()
+        const stale = this.statement('SELECT sess_id from sessions').all()
             .map((session) => session.sess_id)
             .filter((sessId) => this.isStale(sessId));
         for (const sessId of stale) {
@@ -221,29 +231,10 @@ class ElectronState {
             } catch (err) {
                 logger("[%s] Error saving session to file: %s", sessId, err.message);
             }
-
-            // expire old saved sessions
-            if (this.config.savedSessionsDays && this.config.savedSessionsDays > 0) {
-                try {
-                    const maxAgeMs = (this.config.savedSessionsDays || 3) * 86400000;
-                    const now = Date.now();
-                    const files = fs.readdirSync(path.resolve(this.config.savedSessionsPath));
-                    for (const file of files) {
-                        const filePath = path.join(this.config.savedSessionsPath, file);
-                        const stat = fs.statSync(filePath);
-                        if (stat.isFile() && now - stat.mtime.getTime() > maxAgeMs) {
-                          fs.unlinkSync(filePath);
-                          logger("[] Removed expired savedSession file %s", file);
-                        }
-                    }
-                } catch (e) {
-                    logger("[] Error deleting expired savedSession files: %s", e);
-                }
-            }
         }
 
         // Delete from database (cascades to related tables)
-        this.db.prepare('DELETE FROM sessions WHERE sess_id = ?').run(sessId);
+        this.statement('DELETE FROM sessions WHERE sess_id = ?').run(sessId);
         
         // Clean up in-memory data
         delete this.automatedDrivers[sessId];
@@ -263,18 +254,18 @@ class ElectronState {
 
     logActiveSessionCount() {
         const total_riders = Object.values(this.riders).map((i) => i.length).reduce((i, n) => i + n, 0)
-        logger("[] Active sessions: %d, total riders: %d", this.db.prepare('SELECT COUNT(*) as count FROM sessions').get().count, total_riders);
+        logger("[] Active sessions: %d, total riders: %d", this.statement('SELECT COUNT(*) as count FROM sessions').get().count, total_riders);
     }
 
     setSessionFlag(sessId, flagname, flagval) {
-        this.db.prepare(`
+        this.statement(`
             INSERT OR REPLACE INTO session_flags (sess_id, flag_name, flag_value) 
             VALUES (?, ?, ?)
         `).run(sessId, flagname, JSON.stringify(flagval));
     }
 
     getSessionFlags(sessId) {
-        const flags = this.db.prepare(`
+        const flags = this.statement(`
             SELECT flag_name, flag_value 
             FROM session_flags 
             WHERE sess_id = ?
@@ -292,7 +283,7 @@ class ElectronState {
     }
 
     getPublicSessions() {
-        const publicSessions = this.db.prepare(`
+        const publicSessions = this.statement(`
             SELECT s.sess_id, sf.flag_value as driver_name
             FROM sessions s
             LEFT JOIN session_flags sf ON s.sess_id = sf.sess_id AND sf.flag_name = 'driverName'
@@ -329,25 +320,25 @@ class ElectronState {
 
         // Update the token after initSessionData so we don't pre-create the
         // session row and prevent initSessionData from detecting a new session.
-        this.db.prepare(`
+        this.statement(`
             UPDATE sessions SET driver_token = ?, updated_at = ? WHERE sess_id = ?
         `).run(token, Date.now(), sessId);
     }
 
     sessionActive(sessId) {
-        const existing = this.db.prepare('SELECT sess_id FROM sessions WHERE sess_id = ?').get(sessId);
+        const existing = this.statement('SELECT sess_id FROM sessions WHERE sess_id = ?').get(sessId);
         return existing ? true : false;
     }
 
     driverTokenExists(sessId) {
         if (sessId in this.automatedDrivers) return true;
         
-        const result = this.db.prepare('SELECT driver_token FROM sessions WHERE sess_id = ?').get(sessId);
+        const result = this.statement('SELECT driver_token FROM sessions WHERE sess_id = ?').get(sessId);
         return result !== undefined && result.driver_token;
     }
 
     validateDriverToken(sessId, driverToken) {
-        const result = this.db.prepare('SELECT sess_id, driver_token FROM sessions WHERE sess_id = ?').get(sessId);
+        const result = this.statement('SELECT sess_id, driver_token FROM sessions WHERE sess_id = ?').get(sessId);
         if (! result) return false;
         // A session without a driver has a NULL token, which must never match
         return !!result.driver_token && result.driver_token === driverToken;
@@ -385,16 +376,21 @@ class ElectronState {
         return this.driverSockets[sessId];
     }
 
+    // One transaction: one commit, rather than one for each of its writes
     storeLastMessage(sessId, channel, message) {
+        this.db.transaction(() => this.storeLastMessageNow(sessId, channel, message))();
+    }
+
+    storeLastMessageNow(sessId, channel, message) {
         // Ensure session exists
-        const session = this.db.prepare('SELECT session_start_time FROM sessions WHERE sess_id = ?').get(sessId);
+        const session = this.statement('SELECT session_start_time FROM sessions WHERE sess_id = ?').get(sessId);
         if (! session) return;
         
         const now = Date.now();
 
         // Update session start time if needed
         if (session.session_start_time === 0) {
-            this.db.prepare('UPDATE sessions SET session_start_time = ? WHERE sess_id = ?').run(now, sessId);
+            this.statement('UPDATE sessions SET session_start_time = ? WHERE sess_id = ?').run(now, sessId);
         }
         
         const stamp_offset = this.getMessageOffset(sessId, channel);
@@ -409,7 +405,7 @@ class ElectronState {
         
         // Store message
         // created_at to the millisecond: the column's default is whole seconds
-        this.db.prepare(`
+        this.statement(`
             INSERT INTO messages (sess_id, channel, stamp, message, created_at) 
             VALUES (?, ?, ?, ?, ?)
         `).run(sessId, channel, stamp_offset, JSON.stringify(m), now);
@@ -420,24 +416,28 @@ class ElectronState {
     // Deletes the session's stored messages, which start over from now. With keepChannels
     // the last left and right updates are kept, as the first of the new ones: they are
     // what riders who join or reconnect are sent.
-    clearLastMessages(sessId, { keepChannels = false } = {}) {
+    clearLastMessages(sessId, options = {}) {
+        this.db.transaction(() => this.clearLastMessagesNow(sessId, options))();
+    }
+
+    clearLastMessagesNow(sessId, { keepChannels = false } = {}) {
         const now = Date.now();
         const kept = keepChannels
-            ? ['left', 'right'].map((channel) => this.db.prepare(`
+            ? ['left', 'right'].map((channel) => this.statement(`
                 SELECT channel, message, created_at FROM messages
                 WHERE sess_id = ? AND channel = ? ORDER BY id DESC LIMIT 1
             `).get(sessId, channel)).filter(Boolean)
             : [];
         
         // Delete all messages for this session
-        this.db.prepare('DELETE FROM messages WHERE sess_id = ?').run(sessId);
-        const insert = this.db.prepare('INSERT INTO messages (sess_id, channel, stamp, message, created_at) VALUES (?, ?, 0, ?, ?)');
+        this.statement('DELETE FROM messages WHERE sess_id = ?').run(sessId);
+        const insert = this.statement('INSERT INTO messages (sess_id, channel, stamp, message, created_at) VALUES (?, ?, 0, ?, ?)');
         for (const row of kept) {
             insert.run(sessId, row.channel, row.message, row.created_at);
         }
         
         // Reset session start time
-        this.db.prepare('UPDATE sessions SET session_start_time = ? WHERE sess_id = ?').run(now, sessId);
+        this.statement('UPDATE sessions SET session_start_time = ? WHERE sess_id = ?').run(now, sessId);
 
         this.updateMessageStamps(sessId);
         
@@ -446,7 +446,7 @@ class ElectronState {
 
     updateMessageStamps(sessId, channel=null) {
         const now = Date.now();
-        const updateStamp = this.db.prepare('INSERT OR REPLACE INTO message_stamps (sess_id, channel, stamp) VALUES (?, ?, ?)');
+        const updateStamp = this.statement('INSERT OR REPLACE INTO message_stamps (sess_id, channel, stamp) VALUES (?, ?, ?)');
 
         if (channel !== null) {
             updateStamp.run(sessId, channel, now);
@@ -459,7 +459,7 @@ class ElectronState {
 
     getMessageOffset(sessId, channel) {
         const now = Date.now();
-        const stampRow = this.db.prepare('SELECT stamp FROM message_stamps WHERE sess_id = ? AND channel = ?').get(sessId, channel);
+        const stampRow = this.statement('SELECT stamp FROM message_stamps WHERE sess_id = ? AND channel = ?').get(sessId, channel);
         const previousStamp = stampRow?.stamp || now;
         return now - previousStamp;
     }
@@ -509,7 +509,7 @@ class ElectronState {
     }
 
     getLastMessage(sessId, channel) {
-        const result = this.db.prepare(`
+        const result = this.statement(`
             SELECT stamp, message, created_at 
             FROM messages 
             WHERE sess_id = ? AND channel = ? 
@@ -530,7 +530,7 @@ class ElectronState {
         const sessionFlags = this.getSessionFlags(sessId);
 
         // Get all messages for this session grouped by channel
-        const messages = this.db.prepare(`
+        const messages = this.statement(`
             SELECT channel, stamp, message
             FROM messages
             WHERE sess_id = ?
@@ -643,7 +643,7 @@ class ElectronState {
             delete this.driverGrace[sessId];
             if (this.driverSockets[sessId] || this.automatedDrivers[sessId]) return;
 
-            this.db.prepare('UPDATE sessions SET driver_token = NULL WHERE sess_id = ?').run(sessId);
+            this.statement('UPDATE sessions SET driver_token = NULL WHERE sess_id = ?').run(sessId);
             if (this.riders[sessId] && this.riders[sessId].length > 0) {
                 this.riders[sessId].forEach(function(s) {
                     const rider_ip = s.handshake.headers['x-forwarded-for'] || s.handshake.address;
@@ -729,8 +729,41 @@ class ElectronState {
         return true;
     }
     
+    // The prepared statement for sql, prepared on its first use
+    statement(sql) {
+        let statement = this.statements.get(sql);
+        if (!statement) {
+            statement = this.db.prepare(sql);
+            this.statements.set(sql, statement);
+        }
+        return statement;
+    }
+
+    // Deletes saved session files older than savedSessionsDays. Run at startup and then
+    // hourly; at every session's end, it read the whole folder each time.
+    expireSavedSessions() {
+        if (!this.config.savedSessionsPath || !(this.config.savedSessionsDays > 0)) return;
+        try {
+            const maxAgeMs = this.config.savedSessionsDays * 86400000;
+            const now = Date.now();
+            const dir = path.resolve(this.config.savedSessionsPath);
+            if (!fs.existsSync(dir)) return;
+            for (const file of fs.readdirSync(dir)) {
+                const filePath = path.join(dir, file);
+                const stat = fs.statSync(filePath);
+                if (stat.isFile() && now - stat.mtime.getTime() > maxAgeMs) {
+                    fs.unlinkSync(filePath);
+                    logger("[] Removed expired savedSession file %s", file);
+                }
+            }
+        } catch (e) {
+            logger("[] Error deleting expired savedSession files: %s", e);
+        }
+    }
+
     close() {
         // Graceful shutdown
+        clearInterval(this.savedSessionsTimer);
         this.db.close();
         logger("[] Database connection closed");
     }
