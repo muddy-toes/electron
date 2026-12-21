@@ -232,9 +232,16 @@ $(function () {
         const rate = 100 / PAUSE_RAMP_SECS;
         let secs = 0;
         ['left', 'right'].forEach(function(ch) {
-            let message = { ...script[ch][channel_pos[ch]]['message'] };
-            const current_vol = $(`#${ch}-channel-column input[name=volume]`).val();
-            if (message['volume'] == current_vol) return;
+            // A channel with no step to come, or none at all, has nothing to fade up to;
+            // reading the missing step threw, and Play did nothing
+            const step = script[ch] && script[ch][channel_pos[ch]];
+            if (!step || !step['message']) return;
+            let message = { ...step['message'] };
+            // A channel stopped meanwhile, by STOP, fades in from silence: left alone it
+            // stayed silent until the script's next step for it
+            const playing = (ch == 'left' ? leftOsc : rightOsc).started;
+            const current_vol = playing ? $(`#${ch}-channel-column input[name=volume]`).val() : 0;
+            if (playing && message['volume'] == current_vol) return;
             secs = Math.max(secs, Math.abs(parseFloat(message['volume']) - parseFloat(current_vol)) / rate || 0);
             message['rampTarget'] = message['volume'];
             message['rampRate'] = rate;
@@ -265,6 +272,12 @@ $(function () {
             }
         }
     }
+
+    // A STOP, by button or Escape, pauses a playing script. It stopped only the channels,
+    // and the script's next step started them again, for every rider. Play resumes it.
+    $(window).on('stopped-left stopped-right', function () {
+        if (window.script_player_interval !== undefined) stopScriptPlaying(false);
+    });
 
     function formatTime(seconds) {
         let minutes = Math.floor(seconds / 60);
