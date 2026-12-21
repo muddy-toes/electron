@@ -52,9 +52,16 @@ class ElectronState {
     // returns carries on, the rest are opened to a new driver or, with no riders, ended.
     // Without this a session left by a crash stayed listed, and kept its driver's token,
     // until something else happened to sweep it.
+    // An automated session ends at once: its driver ran in the process that stopped, and
+    // no one may take it over, so its riders would play its last settings for good.
     awaitReturningDrivers() {
         for (const { sess_id } of this.db.prepare('SELECT sess_id FROM sessions').all()) {
-            this.startDriverGrace(sess_id, STARTUP_GRACE_MS);
+            if (sess_id.startsWith('AUTO')) {
+                logger('[%s] Automated session from before the restart, ending it', sess_id);
+                this.endSession(sess_id);
+            } else {
+                this.startDriverGrace(sess_id, STARTUP_GRACE_MS);
+            }
         }
     }
 

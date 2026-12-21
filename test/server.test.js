@@ -188,6 +188,24 @@ test('after a restart, a returning driver keeps the session and the rest are end
     assert.ok(!after.state.driverTokenExists('riddenonly'));
 });
 
+test('after a restart, an automated session ends at once and its riders are turned away', (t) => {
+    // The automated driver's own timers never fire: the process it ran in is gone
+    t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+    t.mock.method(console, 'log', () => {});
+    const dbPath = tempDbPath(t);
+    const before = startServer(t, { dbPath });
+    before.state.startAutomatedDriver('AUTO123456', { publicSession: true, proMode: false, driverComments: '' });
+    ride(before, 'AUTO123456');
+    before.state.close();
+
+    const after = startServer(t, { dbPath });
+    assert.equal(after.state.sessionActive('AUTO123456'), false);
+    assert.deepEqual(after.state.getPublicSessions(), []);
+    const rider = after.connect();
+    rider.receive('registerRider', { sessId: 'AUTO123456' });
+    assert.equal(rider.sentNamed('riderRejected').length, 1);
+});
+
 test('a channel update reaches riders with the fields the player reads, and no others', (t) => {
     const server = startServer(t);
     const { driver, token } = drive(server, 'channels01');
