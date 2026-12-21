@@ -4,18 +4,20 @@ This guide covers deploying Electron to various cloud providers.
 
 ## Prerequisites
 
-- Node.js 18+ (20 recommended)
+- Node.js 22.22.2+ or 24.15+ (24 recommended); the Docker image uses Node 24
 - npm or yarn
 - Git (for version tracking)
 
 ## Environment Variables
 
-| Variable   | Default | Description                         |
-|------------|---------|-------------------------------------|
-| `PORT`     | `5000`  | Server listen port                  |
-| `NODE_ENV` | -       | Set to `production` for deployments |
+| Variable      | Default                    | Description                                              |
+|---------------|----------------------------|----------------------------------------------------------|
+| `PORT`        | `5000`                     | Server listen port                                       |
+| `NODE_ENV`    | -                          | Set to `production` for deployments                      |
+| `DB_PATH`     | `./electron-state.sqlite3` | Database file; the Docker image sets it into `/app/data` |
+| `TRUST_PROXY` | not set                    | The proxies in front of the server; see [Behind a proxy](#behind-a-proxy-trust_proxy) |
 
-For additional configuration, create a `config.js` file based on `config.js-dist`.
+`DB_PATH` and `TRUST_PROXY` override `dbPath` and `security.trustProxy` in `config.js`. For other configuration, create a `config.js` file based on `config.js-dist`. The Docker image leaves `config.js` out, so in a container, mount it (see below) or use the variables.
 
 ## Important: SQLite Persistence
 
@@ -24,6 +26,10 @@ Electron uses SQLite for session state. Most cloud platforms have **ephemeral fi
 - `electron-state.sqlite3` (and `-wal`, `-shm` files)
 - `saved_sessions/` (if enabled in config)
 - `session_files/` (if using playlist driver)
+
+The Docker image, and Render's config, put the database in `/app/data` through `DB_PATH`, where every config here mounts its volume. Elsewhere, set `DB_PATH` to a file in your volume.
+
+Sessions are kept in the database so that their drivers can come back after a restart: for 60 seconds after a start, a driver who returns gets their session back. On SIGTERM the server closes the database and exits at once, so a deploy does not wait for the platform's stop timeout.
 
 Each deployment method below addresses this requirement.
 
@@ -104,6 +110,23 @@ server {
 
 ---
 
+## Behind a proxy: TRUST_PROXY
+
+Every host below, and any reverse proxy you run, sits in front of the server, so every connection comes from the proxy's address. The server limits how many new sessions one address may start (10 an hour) and how often it may start an automated session. Without `TRUST_PROXY`, all your visitors count as one address and share those limits.
+
+Each proxy appends the address it was reached from to the `X-Forwarded-For` header. `TRUST_PROXY` tells the server how many of those entries, counted from the right, its own proxies added. Set it too high and a visitor can write their own address into the header.
+
+To find the number:
+
+1. Deploy without `TRUST_PROXY`.
+2. Open the site in a browser.
+3. Look in the logs for the line that starts "A connection came through a proxy". It shows the header, for example `x-forwarded-for: 198.51.100.7, 10.0.4.2, from 10.0.1.9`. Your browser sent no header, so every entry was added by a proxy.
+4. Set `TRUST_PROXY` to the number of entries, here 2, and deploy again. The warning no longer appears.
+
+If the number of entries differs between requests, a hop count is not safe. `TRUST_PROXY` also takes the proxies' addresses or ranges, comma-separated, or `loopback`, as Express's [trust proxy setting](https://expressjs.com/en/guide/behind-proxies.html) does.
+
+---
+
 ## Fly.io
 
 Best for: Global deployment, automatic scaling, WebSocket support.
@@ -178,9 +201,9 @@ Best for: Simple deploys, automatic builds from Git.
 
 1. Create a new Web Service
 2. Set:
-   - **Build Command**: `npm ci --only=production`
+   - **Build Command**: `npm ci --omit=dev`
    - **Start Command**: `node index.js`
-   - **Environment**: `NODE_ENV=production`, `PORT=5000`
+   - **Environment**: `NODE_ENV=production`, `PORT=5000`, `DB_PATH=/app/data/electron-state.sqlite3`
 3. Add a Disk:
    - **Mount Path**: `/app/data`
    - **Size**: 1 GB
@@ -219,6 +242,7 @@ Best for: Easy deploys, good free tier.
 Set in the Railway dashboard:
 - `NODE_ENV=production`
 - `PORT=5000` (Railway sets this automatically)
+- `DB_PATH=/app/data/electron-state.sqlite3`, so the database is in the volume
 
 ### HTTPS
 
@@ -287,7 +311,7 @@ For platforms without file mounts (Railway, Render, Heroku):
 
 ### Database Path for Persistent Storage
 
-When using mounted volumes, update `config.js` to store the database in the mounted directory:
+When using mounted volumes, store the database in the mounted directory: set `DB_PATH`, or `dbPath` in `config.js`:
 
 ```javascript
 module.exports = {
@@ -310,7 +334,7 @@ All platforms listed support WebSockets. Ensure:
 
 ### Health Checks
 
-The app serves the home page at `/` which can be used for health checks. All deployment configs include this.
+`/healthz` answers `ok` while the server runs and its database answers, and `503` if the database does not. It logs nothing. The Fly, Render, Railway and Docker Compose configs check it.
 
 ### Logs
 
@@ -330,6 +354,7 @@ The app serves the home page at `/` which can be used for health checks. All dep
 - Ensure Python 3, make, and g++ are available
 - The Dockerfile handles this in the builder stage
 - For Heroku/Railway, buildpacks usually include these
+- npm 11 runs a package's install script only when the project allows it; `package.json` allows better-sqlite3's under `allowScripts`. If a build skips it, the server cannot open its database
 
 ### WebSocket Connection Issues
 
