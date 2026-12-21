@@ -334,12 +334,28 @@ div.color-header div[style*="clear"] {
     margin-top: 0;
 }
 
-/* Pain Tool and Apply on one line; a rider has neither */
+/* A channel's column as tall as the other's: its card's body fills it, and Pain Tool
+   and Apply sit at its foot, so both channels' line up, with the shorter one's spare
+   room above them rather than the column's background below */
+.channel-column {
+    display: flex;
+    flex-direction: column;
+}
+
+.channel-column > .content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+/* Pain Tool and Apply on one line; a rider has neither. Their 24 px from the groups is
+   padding, as the margin goes to the room above them. */
 .channel-actions {
     display: grid;
     gap: 12px;
     grid-template-columns: 1fr 2fr;
-    margin-top: 24px;
+    margin-top: auto;
+    padding-top: 24px;
 }
 
 .channel-actions:not(:has(button)) {
