@@ -570,6 +570,11 @@ $(document).ready(function () {
     };
 
 
+    // Whether a pain sequence is running on the channel
+    window.painRunning = function (channelName) {
+        return painInProgress[channelName] === true;
+    };
+
     // quick and dirty function that handles the generation of the shocks for
     // the pain tool
     window.executePain = function (channelName, requested) {

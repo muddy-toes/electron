@@ -263,7 +263,7 @@ $(function () {
         return secs;
     }
 
-    function stopScriptPlaying(ramp_down=true) {
+    function stopScriptPlaying(ramp_down=true, stop_pain=ramp_down) {
         if (window.script_player_interval !== undefined) {
             clearInterval(window.script_player_interval);
             window.script_player_interval = undefined;
@@ -275,8 +275,16 @@ $(function () {
             // oscillator only a pain sequence runs, once the sequence ended.
             if (ramp_down) {
                 ['left', 'right'].forEach(function (ch) {
-                    if (!channelPlaying[ch]) return;
                     const $channelCol = $(`#${ch}-channel-column`);
+                    // A pain sequence running on the channel, from a step, is stopped
+                    // with it, here and for riders, by its STOP: it shocked on through a
+                    // Pause or a Cancel, and its channel came back at its old volume
+                    // after. Play fades a stopped channel in from silence.
+                    if (stop_pain && window.painRunning && window.painRunning(ch)) {
+                        $channelCol.find('.stop-btn').click();
+                        return;
+                    }
+                    if (!channelPlaying[ch]) return;
                     $channelCol.find('input[name=ramp-target]').val(0);
                     $channelCol.find('input[name=ramp-rate]').val(100 / PAUSE_RAMP_SECS);
                     $channelCol.find('.apply-btn').click();
@@ -355,7 +363,9 @@ $(function () {
             $('.show-playing').hide();
             $('#progressBar').css('width', '0%');
             $('#progressHandle').css('left', '0%');
-            stopScriptPlaying();
+            // A pain sequence its last step started plays out, and the channel fades
+            // after it
+            stopScriptPlaying(true, false);
             socket.emit('setFilePlaying', { sessId: sessId, driverToken: driverToken, filePlaying: '', fileDriver: '', duration: 0 });
         } else {
             $('#progressBar').css('width', `${percent}%`);
