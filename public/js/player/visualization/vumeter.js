@@ -33,15 +33,15 @@ function drawVuMeter() {
     textSize(18);
 
     if (leftOsc.started) {
-        let amplL = wavLa.waveform();
-        let amplL2 = wavLa2.waveform();
+        const amplL = wavLa.waveform();
+        const amplL2 = wavLa2.waveform();
         // NOTE: Need to pass a string to wavLf.waveform() otherwise clips to [-1,1]
-        let freqL = wavLf.waveform('float');
+        const freqL = wavLf.waveform('float');
         // NOTE: Total amplitude (volume + AM depth) can be greater than 1,
         // resulting in clipping and distortion of the tone.
         // However, we clamp the VU Meter to a maximum of 1.
-        let leftMax = Math.abs(leftOsc.getAmp() + amplL[0] + amplL2[0]) * leftOsc.envelope.gain.value;
-        let leftAmpl = Math.min(leftMax, 1);
+        const leftMax = Math.abs(leftOsc.getAmp() + amplL[0] + amplL2[0]) * leftOsc.envelope.gain.value;
+        const leftAmpl = Math.min(leftMax, 1);
         leftFreq = leftOsc.getFreq() + freqL[0];
 
         // Fill left rectangle
@@ -54,11 +54,11 @@ function drawVuMeter() {
     }
 
     if (rightOsc.started) {
-        let amplR = wavRa.waveform();
-        let amplR2 = wavRa2.waveform();
-        let freqR = wavRf.waveform('float');
-        let rightMax = Math.abs(rightOsc.getAmp() + amplR[0] + amplR2[0]) * rightOsc.envelope.gain.value;
-        let rightAmpl = Math.min(rightMax, 1);
+        const amplR = wavRa.waveform();
+        const amplR2 = wavRa2.waveform();
+        const freqR = wavRf.waveform('float');
+        const rightMax = Math.abs(rightOsc.getAmp() + amplR[0] + amplR2[0]) * rightOsc.envelope.gain.value;
+        const rightAmpl = Math.min(rightMax, 1);
         rightFreq = rightOsc.getFreq() + freqR[0];
 
         // Fill right rectangle
@@ -73,7 +73,7 @@ function drawVuMeter() {
     if (leftOsc.started && rightOsc.started) {
         fill(textColor);
         noStroke();
-        let deltaFreq = rightFreq - leftFreq;
-        text('Delta Frequency: ' + deltaFreq.toFixed(2) + ' Hz.', width / 2, 185);
+        const deltaFreq = rightFreq - leftFreq;
+        text(`Delta Frequency: ${deltaFreq.toFixed(2)} Hz.`, width / 2, 185);
     }
 }

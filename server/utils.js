@@ -28,7 +28,7 @@ function validSessId(sessId) {
 }
 
 function logger(...args) {
-    args[0] = '[%s] ' + args[0];
+    args[0] = `[%s] ${args[0]}`;
     args.splice(1, 0, (new Date()).toLocaleString());
     console.log(...args);
 }

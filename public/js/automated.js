@@ -1,11 +1,11 @@
-$(document).ready(function () {
+$(document).ready(() => {
     function initSpinners() {
         $('.spinner-volume').spinner(electronConfig.dataTypes['volume']);
         $('.spinner-frequency').spinner(electronConfig.dataTypes['frequency']);
     }
 
     function initValidation() {
-        document.getElementById('automated-session-form').addEventListener('submit', function (event) {
+        document.getElementById('automated-session-form').addEventListener('submit', (event) => {
             event.preventDefault();
 
             const minFrequencyInput = document.getElementsByName('min-frequency')[0];

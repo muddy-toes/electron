@@ -1,12 +1,15 @@
 'use strict';
 
-// A small set of correctness rules, not a style guide. Run with `npm run lint`.
+// ESLint's recommended rules, and a few that keep the code in today's JavaScript: const,
+// arrow callbacks, template strings, shorthand. Layout is dprint's (`npm run format`).
+// Run with `npm run lint`; most findings fix themselves with `npx eslint --fix`.
 //
 // The player's page scripts are classic scripts that share globals, loaded by the
 // views in the order they need. The names below are those globals, listed so the lint
 // passes and catches new ones; restructuring the front end into ES modules is meant
 // to replace each with an import, and to empty these lists.
 
+const js = require('@eslint/js');
 const globals = require('globals');
 
 // p5's global mode: the functions and constants the page scripts call without a prefix
@@ -83,19 +86,11 @@ const sharedGlobals = Object.fromEntries([
     'modR2',
     'fModL',
     'fModR',
-    'fftL',
-    'fftR',
-    'wavL',
-    'wavR',
     // sketch.js's gain ramps, on the branches that fix the fades
     'rampGain',
     'setGainNow',
     'rampVolume',
     'fadeOutAndStop',
-    'leftColor',
-    'rightColor',
-    'textColor',
-    'lissajousColor',
     // player/visualization/*.js
     'drawLissajous',
     'drawSpectrum',
@@ -130,6 +125,18 @@ const sharedGlobals = Object.fromEntries([
     'TwoBDevice',
 ].map((name) => [name, 'readonly']));
 
+// Declared by sketch.js and assigned in its setup(): the analysers and the colours
+const setupGlobals = Object.fromEntries([
+    'fftL',
+    'fftR',
+    'wavL',
+    'wavR',
+    'leftColor',
+    'rightColor',
+    'textColor',
+    'lissajousColor',
+].map((name) => [name, 'writable']));
+
 // Assigned without a declaration, so they are globals by accident: sketch.js's level
 // analysers, and the waveforms the visualizations read
 const undeclaredGlobals = Object.fromEntries([
@@ -153,11 +160,19 @@ const moduleScripts = [
 
 module.exports = [
     { ignores: ['node_modules/', 'public/js/vendor/'] },
+    js.configs.recommended,
     {
         files: ['**/*.js'],
         rules: {
             'no-undef': 'error',
             'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }],
+            'prefer-const': 'error',
+            'no-var': 'error',
+            'object-shorthand': 'error',
+            'prefer-arrow-callback': 'error',
+            'prefer-template': 'error',
+            'no-else-return': 'error',
+            curly: ['error', 'multi-line'],
         },
     },
     {
@@ -174,11 +189,16 @@ module.exports = [
                 ...p5Globals,
                 ...viewGlobals,
                 ...sharedGlobals,
+                ...setupGlobals,
                 ...undeclaredGlobals,
             },
         },
-        // A classic script's top-level names are what the others use
-        rules: { 'no-unused-vars': ['warn', { vars: 'local', args: 'none', caughtErrors: 'none' }] },
+        rules: {
+            // A classic script's top-level names are what the others use
+            'no-unused-vars': ['warn', { vars: 'local', args: 'none', caughtErrors: 'none' }],
+            // The script that defines a shared global, listed above, is not redeclaring it
+            'no-redeclare': ['error', { builtinGlobals: false }],
+        },
     },
     {
         files: moduleScripts,

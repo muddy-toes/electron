@@ -51,7 +51,7 @@ class CoyoteDevice extends DeviceOutput {
             // Only while connected: a write that fails after its drop was reported would
             // put itself over the dropped message, which says why the link ended
             if (this.connected) {
-                this.reportError(new Error('Could not send to the Coyote (' + describeError(e) + ')', { cause: e }));
+                this.reportError(new Error(`Could not send to the Coyote (${describeError(e)})`, { cause: e }));
             }
             // A drop whose event never came shows here first
             this.checkLinkLost();
@@ -189,7 +189,7 @@ class CoyoteDevice extends DeviceOutput {
             const link = await withTimeout(
                 this.openLink(attempt, config),
                 CoyoteDevice.connectTimeout,
-                'The Coyote did not answer within ' + CoyoteDevice.connectTimeout / 1000 + ' seconds',
+                `The Coyote did not answer within ${CoyoteDevice.connectTimeout / 1000} seconds`,
             );
 
             if (this.current !== attempt) {
@@ -242,7 +242,7 @@ class CoyoteDevice extends DeviceOutput {
             device.gatt.disconnect();
             attempt.connecting = false;
 
-            this.trace(attempt, 'failed (' + error.message + ')');
+            this.trace(attempt, `failed (${error.message})`);
             this.handleDisconnect();
             throw error;
         }
@@ -334,11 +334,11 @@ class CoyoteDevice extends DeviceOutput {
     droppedError(attempt, cause) {
         let message = 'The Coyote dropped the connection';
         if (attempt.drop) {
-            message += ' ' + (attempt.drop.at / 1000).toFixed(1) + ' s into connecting, while ' + attempt.drop.step;
+            message += ` ${(attempt.drop.at / 1000).toFixed(1)} s into connecting, while ${attempt.drop.step}`;
         } else {
-            message += ' ' + (this.attemptTime(attempt) / 1000).toFixed(1) + ' s into connecting';
+            message += ` ${(this.attemptTime(attempt) / 1000).toFixed(1)} s into connecting`;
         }
-        if (cause && cause.message) message += ' (' + cause.message + ')';
+        if (cause && cause.message) message += ` (${cause.message})`;
         const error = new Error(message);
         error.dropped = true;
         return error;
@@ -349,7 +349,7 @@ class CoyoteDevice extends DeviceOutput {
     }
 
     trace(attempt, what) {
-        console.info('Coyote connect: ' + what + ' at ' + Math.round(this.attemptTime(attempt)) + ' ms');
+        console.info(`Coyote connect: ${what} at ${Math.round(this.attemptTime(attempt))} ms`);
     }
 
     // The one gattserverdisconnected listener of a device object. It goes by what is
@@ -364,7 +364,7 @@ class CoyoteDevice extends DeviceOutput {
             attempt.drop = { at: this.attemptTime(attempt), step: attempt.step };
             attempt.drops++;
             console.warn(
-                'Coyote connect: disconnect event at ' + Math.round(attempt.drop.at) + ' ms, while ' + attempt.step,
+                `Coyote connect: disconnect event at ${Math.round(attempt.drop.at)} ms, while ${attempt.step}`,
             );
             return;
         }
@@ -380,7 +380,7 @@ class CoyoteDevice extends DeviceOutput {
         if (attempt.device.gatt.connected !== false) return;
 
         const seconds = ((performance.now() - attempt.connectedAt) / 1000).toFixed(1);
-        const message = 'The Coyote dropped the connection after ' + seconds + ' s connected';
+        const message = `The Coyote dropped the connection after ${seconds} s connected`;
         console.warn(message);
         this.handleDisconnect();
         if (this.onConnectionLost) this.onConnectionLost(message);
@@ -525,7 +525,7 @@ class CoyoteDevice extends DeviceOutput {
         } catch (e) {
             console.error('Coyote sample error:', e);
             this.reportError(
-                new Error('Could not read the audio for the Coyote (' + describeError(e) + ')', { cause: e }),
+                new Error(`Could not read the audio for the Coyote (${describeError(e)})`, { cause: e }),
             );
 
             // A sample that throws goes out as silence, as the 2B's does, so the device

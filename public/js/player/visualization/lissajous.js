@@ -54,10 +54,10 @@ function drawLissajous() {
     /*************/
     /* Amplitude */
     /*************/
-    let amplL = wavLa.waveform();
-    let amplL2 = wavLa2.waveform();
-    let amplR = wavRa.waveform();
-    let amplR2 = wavRa2.waveform();
+    const amplL = wavLa.waveform();
+    const amplL2 = wavLa2.waveform();
+    const amplR = wavRa.waveform();
+    const amplR2 = wavRa2.waveform();
 
     // vertical line at left channel volume
     const xA = map(leftOsc.getAmp(), 0, 1, (width - height) / 2, (width + height) / 2);
@@ -73,8 +73,8 @@ function drawLissajous() {
     plotLength = Math.min(amplL.length, amplL2.length, amplR.length, amplR2.length);
     beginShape();
     for (let iLR = 0; iLR < plotLength; iLR++) {
-        let ml = Math.abs(leftOsc.getAmp() + amplL[iLR] + amplL2[iLR]) * leftOsc.envelope.gain.value;
-        let mr = Math.abs(rightOsc.getAmp() + amplR[iLR] + amplR2[iLR]) * rightOsc.envelope.gain.value;
+        const ml = Math.abs(leftOsc.getAmp() + amplL[iLR] + amplL2[iLR]) * leftOsc.envelope.gain.value;
+        const mr = Math.abs(rightOsc.getAmp() + amplR[iLR] + amplR2[iLR]) * rightOsc.envelope.gain.value;
         let al = Math.min(ml, 1);
         let ar = Math.min(mr, 1);
         if (ml > 1 || mr > 1) {
@@ -98,8 +98,8 @@ function drawLissajous() {
     /*************/
     /* Frequency */
     /*************/
-    let freqL = wavLf.waveform('float');
-    let freqR = wavRf.waveform('float');
+    const freqL = wavLf.waveform('float');
+    const freqR = wavRf.waveform('float');
 
     const [freqMin, freqMax] = getFrequencyLimits();
 

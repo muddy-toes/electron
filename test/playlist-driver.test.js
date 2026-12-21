@@ -19,8 +19,9 @@ test('a shuffled playlist comes out in every order about as often', () => {
     }
     assert.equal(Object.keys(counts).length, 24);
     const expected = runs / 24;
-    for (const n of Object.values(counts))
+    for (const n of Object.values(counts)) {
         assert.ok(Math.abs(n - expected) < expected * 0.1, `${n} against ${expected}`);
+    }
 });
 
 test('a playlist whose session ID the player would refuse is not started', (t) => {
@@ -42,8 +43,9 @@ function playlistSession(t, files) {
     // The files in a folder of their own: the database's would be played too
     const filesDir = path.join(dir, 'files');
     fs.mkdirSync(filesDir);
-    for (const [name, script] of Object.entries(files))
+    for (const [name, script] of Object.entries(files)) {
         fs.writeFileSync(path.join(filesDir, name), JSON.stringify(script));
+    }
     const state = new ElectronState({ dbPath: path.join(dir, 'state.sqlite3') });
     t.after(() => {
         state.endSession('jukebox001');

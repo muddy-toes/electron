@@ -68,7 +68,7 @@ class LatestWinsWriter {
 function describeError(e) {
     if (!e) return 'unknown error';
     const message = e.message || String(e);
-    return e.name && e.name !== 'Error' ? e.name + ': ' + message : message;
+    return e.name && e.name !== 'Error' ? `${e.name}: ${message}` : message;
 }
 
 class DeviceOutput {
@@ -122,7 +122,7 @@ class DeviceOutput {
                 return settings;
             }
         } catch (e) {
-            console.warn('Failed to load ' + this.storageKey + ':', e);
+            console.warn(`Failed to load ${this.storageKey}:`, e);
         }
         return { ...this.defaultSettings };
     }
@@ -131,7 +131,7 @@ class DeviceOutput {
         try {
             localStorage.setItem(this.storageKey, JSON.stringify(this.settings));
         } catch (e) {
-            console.warn('Failed to save ' + this.storageKey + ':', e);
+            console.warn(`Failed to save ${this.storageKey}:`, e);
         }
     }
 
@@ -276,7 +276,7 @@ DeviceOutput.devices = [];
 
 // Escape is the E-STOP of every connected device, wherever focus is
 if (typeof document !== 'undefined') {
-    document.addEventListener('keydown', function (e) {
+    document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') DeviceOutput.stopAll();
     });
 }

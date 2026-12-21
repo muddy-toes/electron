@@ -106,18 +106,17 @@ class PlaylistDriver {
             const filenames = fs.readdirSync(path.resolve(this.directory));
             if (!force && this.filenames_joined === filenames.join()) {
                 return;
-            } else {
-                logger('[] Files in playlist directory changed, resetting playlist.');
-                this.playlist_index = 0;
-                this.filenames_joined = filenames.join();
-                if (filenames.length === 0) {
-                    logger('[] Playlist directory is empty: %s', this.directory);
-                    this.playlist = [];
-                    return;
-                }
-
-                this.playlist = shuffled(filenames);
             }
+            logger('[] Files in playlist directory changed, resetting playlist.');
+            this.playlist_index = 0;
+            this.filenames_joined = filenames.join();
+            if (filenames.length === 0) {
+                logger('[] Playlist directory is empty: %s', this.directory);
+                this.playlist = [];
+                return;
+            }
+
+            this.playlist = shuffled(filenames);
         } catch (error) {
             logger('[] Error reading directory: %s', error);
             return;
@@ -145,33 +144,41 @@ class PlaylistDriver {
         const out = {};
         Object.keys(ss4TagMap).forEach((key) => {
             let val = this.getSubtrackValue(step, ss4TagMap[key]);
-            if (val === undefined)
+            if (val === undefined) {
                 return;
+            }
 
             /* ss4 expresses volume as 0-1 */
-            if (key == 'volume')
+            if (key == 'volume') {
                 val *= 100;
-            else if (key.match(/Depth$/) && typeof val == 'number' && val < 0)
+            }
+            else if (key.match(/Depth$/) && typeof val == 'number' && val < 0) {
                 val = val * -1;
+            }
 
             out[key] = val;
         });
 
         if (Number.isFinite(out['rampRate'])) {
-            if (out['rampRate'] > 0)
+            if (out['rampRate'] > 0) {
                 out['rampTarget'] = 100;
-            else
+            }
+            else {
                 out['rampTarget'] = 0;
+            }
         }
 
-        if (out['amType'] === undefined && out['amFreq'] !== 0 && out['amDepth'] !== 0)
+        if (out['amType'] === undefined && out['amFreq'] !== 0 && out['amDepth'] !== 0) {
             out['amType'] = 'sine';
+        }
 
-        if (out['amType2'] === undefined && out['amFreq2'] !== 0 && out['amDepth2'] !== 0)
+        if (out['amType2'] === undefined && out['amFreq2'] !== 0 && out['amDepth2'] !== 0) {
             out['amType2'] = 'sine';
+        }
 
-        if (out['fmType'] === undefined && out['fmFreq'] !== 0 && out['fmDepth'] !== 0)
+        if (out['fmType'] === undefined && out['fmFreq'] !== 0 && out['fmDepth'] !== 0) {
             out['fmType'] = 'sine';
+        }
 
         return out;
     }
@@ -191,8 +198,9 @@ class PlaylistDriver {
             const session = xml.getElementsByTagName('Session')[0];
             if (session !== undefined) {
                 out['meta']['driverName'] = session.getAttribute('Creator');
-                out['meta']['driverComments'] = session.getAttribute('Name') + ' ' +
-                    session.getAttribute('Description');
+                out['meta']['driverComments'] = `${session.getAttribute('Name')} ${
+                    session.getAttribute('Description')
+                }`;
             }
 
             const tracks = xml.getElementsByTagName('Track');
@@ -204,14 +212,16 @@ class PlaylistDriver {
                 const left = subtracks[0];
                 const leftstep = { ...ss4DefaultStep, ...this.convertSS4Step(left) };
                 if (firstStep && leftstep['volume'] === undefined) leftstep['volume'] = 50;
-                if (Object.keys(leftstep).length > 0)
+                if (Object.keys(leftstep).length > 0) {
                     out['left'].push({ stamp: scriptTime, message: leftstep });
+                }
 
                 const right = subtracks[1];
                 const rightstep = { ...ss4DefaultStep, ...this.convertSS4Step(right) };
                 if (firstStep && rightstep['volume'] === undefined) rightstep['volume'] = 50;
-                if (Object.keys(rightstep).length > 0)
+                if (Object.keys(rightstep).length > 0) {
                     out['right'].push({ stamp: scriptTime, message: rightstep });
+                }
 
                 scriptTime += trackTime + 1000;
                 firstStep = false;
@@ -251,11 +261,12 @@ class PlaylistDriver {
                 playing = true;
                 // If we were stopped for  more than a minute, start a new file
                 if (Date.now() - stoppedPlayingAt > 60000) {
-                    if (electronState.getVerbose())
+                    if (electronState.getVerbose()) {
                         logger(
                             'Starting new file for new rider, was stopped for %f mins',
                             ((Date.now() - stoppedPlayingAt) / 60000).toFixed(1),
                         );
+                    }
                     script = false;
                 } else {
                     if (electronState.getVerbose()) logger('Resuming play for new rider');
@@ -303,7 +314,7 @@ class PlaylistDriver {
                     script = false;
                     return;
                 } else if (scriptVersion < 2) {
-                    channels.forEach(function (ch) {
+                    channels.forEach((ch) => {
                         if (
                             script[ch] !== undefined && script[ch][0] !== undefined &&
                             script[ch][0]['stamp'] !== undefined
@@ -323,12 +334,12 @@ class PlaylistDriver {
                 try {
                     let firstStep = Number.MAX_SAFE_INTEGER;
                     let lastStep = 0;
-                    channels.forEach(function (ch) {
+                    channels.forEach((ch) => {
                         if (
                             script[ch] !== undefined && script[ch][0] !== undefined &&
                             script[ch][0]['stamp'] !== undefined
                         ) {
-                            script[ch].forEach(function (step) {
+                            script[ch].forEach((step) => {
                                 if (step['stamp'] < firstStep) {
                                     firstStep = step['stamp'];
                                 }
@@ -358,7 +369,7 @@ class PlaylistDriver {
                 electronState.setSessionFlag(sessId, 'fileDriver', fileDriver);
                 const flags = electronState.getSessionFlags(sessId);
                 // if (electronState.getVerbose()) logger("[%s] updateRidersFlags, flags=%o", sessId, flags);
-                electronState.getRiderSockets(sessId).forEach(function (s) {
+                electronState.getRiderSockets(sessId).forEach((s) => {
                     s.emit('updateFlags', flags);
                 });
 
@@ -368,7 +379,7 @@ class PlaylistDriver {
             } /* end of loading new file */
 
             scriptTimer += 250;
-            channels.forEach(function (ch) {
+            channels.forEach((ch) => {
                 const ch_pos = channel_pos[ch];
                 if (
                     script[ch] !== undefined && script[ch][ch_pos] !== undefined &&
@@ -388,7 +399,7 @@ class PlaylistDriver {
                         const secs = cleanBottleSeconds(bottleDuration);
                         // if (electronState.getVerbose()) logger("[%s] triggerBottle, duration=%d", sessId, secs);
                         electronState.storeLastMessage(sessId, 'bottle', { bottleDuration: secs });
-                        electronState.getRiderSockets(sessId).forEach(function (s) {
+                        electronState.getRiderSockets(sessId).forEach((s) => {
                             s.emit('bottle', { bottleDuration: secs });
                         });
                     } else if (ch == 'left' || ch == 'right' || ch == 'pain-left' || ch == 'pain-right') {
@@ -401,7 +412,7 @@ class PlaylistDriver {
                         delete cleaned.sessId;
                         electronState.storeLastMessage(sessId, ch, cleaned);
                         const update = electronState.forRiders(cleaned);
-                        electronState.getRiderSockets(sessId).forEach(function (s) {
+                        electronState.getRiderSockets(sessId).forEach((s) => {
                             s.emit(ch, update);
                         });
                     }

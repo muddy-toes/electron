@@ -13,7 +13,7 @@ class DevicePanel {
     }
 
     el(name) {
-        return document.getElementById(this.prefix + '-' + name);
+        return document.getElementById(`${this.prefix}-${name}`);
     }
 
     // Shows the panel, opened if it was left open. Its Enable button stays, as Disable.
@@ -79,14 +79,14 @@ class DevicePanel {
     }
 
     showMax(channel, value) {
-        this.el('max-' + channel + '-slider').value = value;
-        this.el('max-' + channel + '-display').textContent = this.maxText(value);
+        this.el(`max-${channel}-slider`).value = value;
+        this.el(`max-${channel}-display`).textContent = this.maxText(value);
     }
 
     // The percentage, then the strength it sends where the device has a scale to show
     maxText(value) {
         const strength = this.device.strengthOf ? this.device.strengthOf(value) : null;
-        return value + '%' + (strength === null ? '' : ' · ' + strength);
+        return `${value}%${strength === null ? '' : ` · ${strength}`}`;
     }
 
     // After a disconnect, or a connect that failed or was cancelled: both max intensities
@@ -156,7 +156,7 @@ class DevicePanel {
     // An error while connected (a send, a sample), with the time it happened, as it stays
     // until the next connect. The device has logged it already.
     reportError(error) {
-        this.showError(new Date().toLocaleTimeString() + ': ' + describeError(error));
+        this.showError(`${new Date().toLocaleTimeString()}: ${describeError(error)}`);
     }
 
     clearError() {
@@ -201,7 +201,7 @@ const DEVICE_PANEL_KEYS = {
     m: { setting: 'maxIntensityB', delta: 1 },
 };
 
-document.addEventListener('keydown', function (e) {
+document.addEventListener('keydown', (e) => {
     // A keydown can come without a key, as Chrome's autofill sends one
     const key = typeof e.key === 'string' && DEVICE_PANEL_KEYS[e.key.toLowerCase()];
     if (!key) return;

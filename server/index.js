@@ -1,4 +1,4 @@
-let config = {
+const config = {
     // if true, log all actions to console instead of just join/part sessions
     verbose: false,
 
@@ -30,8 +30,9 @@ try {
             ? require('path').resolve(process.env.ELECTRON_CONFIG)
             : '../config.js',
     );
-    if (siteConfig && typeof siteConfig == 'object')
+    if (siteConfig && typeof siteConfig == 'object') {
         Object.assign(config, siteConfig);
+    }
 } catch (err) {
     if (err.code != 'MODULE_NOT_FOUND') {
         logger('[] Error loading config.js: %s', err);
@@ -146,7 +147,7 @@ app.set('views', path.join(__dirname, '..', 'views'));
 
 // For a host's health checks, which rendered the home page every 30 seconds: answers
 // ok while the server runs and its database answers, and logs nothing
-app.get('/healthz', function (req, res) {
+app.get('/healthz', (req, res) => {
     try {
         electronState.statement('SELECT 1').get();
         res.type('text/plain').send('ok');
@@ -162,7 +163,7 @@ const footnotesFile = config.indexFootnotesFile
     : config.indexFootnotesFile;
 
 // home page
-app.get('/', function (req, res) {
+app.get('/', (req, res) => {
     logger('[] %s GET /', remote_ip(req));
     res.render('pages/index', { publicSessions: electronState.getPublicSessions(), indexFootnotesFile: footnotesFile });
 });
@@ -170,7 +171,7 @@ app.get('/', function (req, res) {
 // actually start new automated driver
 app.use('/start-automated-driver', automatedDriverLimiter);
 app.use('/start-automated-driver', inputValidationMiddleware.validateAutomatedDriverInput);
-app.post('/start-automated-driver', function (req, res) {
+app.post('/start-automated-driver', (req, res) => {
     logger('[] %s GET /start-automated-driver', remote_ip(req));
     const minFrequency = parseInt(req.body['min-frequency']);
     const maxFrequency = parseInt(req.body['max-frequency']);
@@ -209,42 +210,42 @@ app.post('/start-automated-driver', function (req, res) {
     const sessionConfig = {
         ...automatedDriverConfig,
         verbose: config.verbose,
-        bottlePromptingMin: bottlePromptingMin,
-        bottlePromptingMax: bottlePromptingMax,
-        sessionDuration: sessionDuration,
+        bottlePromptingMin,
+        bottlePromptingMax,
+        sessionDuration,
         minFMDepth: fmPreset,
         maxFMDepth: fmPreset * 3,
         minAMDepth: amPreset,
         maxAMDepth: amPreset * 3,
         minAMDepth2: amPreset2,
         maxAMDepth2: amPreset2 * 3,
-        minFrequency: minFrequency,
-        maxFrequency: maxFrequency,
+        minFrequency,
+        maxFrequency,
         initialFrequency: startFrequency,
-        startVolume: startVolume,
-        painProbability: painProbability,
-        painIntensity: painIntensity,
+        startVolume,
+        painProbability,
+        painIntensity,
         proMode: amPreset2 != 0,
-        driverComments: driverComments,
-        publicSession: publicSession,
+        driverComments,
+        publicSession,
     };
 
     if (config.verbose) logger('[%s] Starting AutomatedDriver with config: %o', sessId, sessionConfig);
     if (electronState.startAutomatedDriver(sessId, sessionConfig)) {
-        res.render('pages/automated', { sessId: sessId, sessDuration: sessionConfig.sessionDuration });
+        res.render('pages/automated', { sessId, sessDuration: sessionConfig.sessionDuration });
     } else {
         res.status(500).send('Failed to start automated driver');
     }
 });
 
 // set parameters for new automated driver
-app.get('/config-automated-driver', function (req, res) {
+app.get('/config-automated-driver', (req, res) => {
     logger('[] %s GET /config-automated-driver', remote_ip(req));
     res.render('pages/automated-config');
 });
 
 // player page
-app.get('/player/:mode/:sessId', function (req, res) {
+app.get('/player/:mode/:sessId', (req, res) => {
     const mode = req.params.mode;
     const sessId = req.params.sessId;
     logger('[%s] %s GET /player/%s/%s', sessId, remote_ip(req), mode, sessId);
@@ -254,7 +255,7 @@ app.get('/player/:mode/:sessId', function (req, res) {
         const flags = { driverName: 'Anonymous', ...electronState.getSessionFlags(sessId) };
         res.render('pages/player', {
             automatedSession: sessId.match(/^AUTO/) ? true : false,
-            flags: flags,
+            flags,
             features: config.features,
             camUrlList: config.camUrlList,
             bottleImage: config.bottleImage || 'bottle.png',

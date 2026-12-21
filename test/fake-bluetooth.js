@@ -115,7 +115,7 @@ class FakeService {
             if (!fake.connected || this.gen !== fake.gen) throw networkError();
             if (fake.missing.has(uuid)) {
                 throw new DOMException(
-                    'No Characteristics matching UUID ' + uuid + ' found in Service.',
+                    `No Characteristics matching UUID ${uuid} found in Service.`,
                     'NotFoundError',
                 );
             }
@@ -172,7 +172,7 @@ class FakeGatt {
         }, () => {
             if (!fake.connected) throw networkError();
             if (fake.missing.has(uuid)) {
-                throw new DOMException('No Services matching UUID ' + uuid + ' found in Device.', 'NotFoundError');
+                throw new DOMException(`No Services matching UUID ${uuid} found in Device.`, 'NotFoundError');
             }
         });
     }
@@ -234,7 +234,7 @@ class FakeBluetooth {
 
     // The next call of op pends until the returned Step is resolved or rejected
     hold(op, options) {
-        if (!this.holds.has(op)) throw new Error('Unknown operation ' + op);
+        if (!this.holds.has(op)) throw new Error(`Unknown operation ${op}`);
         const step = new Step(this, op, options);
         this.holds.get(op).push(step);
         return step;

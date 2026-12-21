@@ -1,11 +1,13 @@
 module.exports = {
-    validateAutomatedDriverInput: function (req, res, next) {
-        if (req.body === undefined)
+    validateAutomatedDriverInput(req, res, next) {
+        if (req.body === undefined) {
             return res.status(400).send('Invalid input values');
+        }
 
         // A field sent twice arrives as an array, which the reads below would throw on
-        if (Object.values(req.body).some((value) => typeof value !== 'string'))
+        if (Object.values(req.body).some((value) => typeof value !== 'string')) {
             return res.status(400).send('Invalid input values');
+        }
 
         const minFrequency = parseInt(req.body['min-frequency']);
         const maxFrequency = parseInt(req.body['max-frequency']);
@@ -15,8 +17,9 @@ module.exports = {
         const amPreset = parseInt(req.body['am-preset']);
         const amPreset2 = parseInt(req.body['am2-preset']);
         const bottlePromptingRaw = req.body['bottle-prompting']?.split(/-/);
-        if (bottlePromptingRaw === undefined)
+        if (bottlePromptingRaw === undefined) {
             return res.status(400).send('Invalid input values');
+        }
 
         const bottlePromptingMin = bottlePromptingRaw[0] == '0' ? 0 : parseInt(bottlePromptingRaw[0]);
         const bottlePromptingMax = bottlePromptingRaw[0] == '0' ? 0 : parseInt(bottlePromptingRaw[1]);

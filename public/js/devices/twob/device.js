@@ -48,14 +48,14 @@ const LOST_OUTPUT = 'The 2B stops its output on its own within 2 seconds.';
 // An error in brackets, without the full stop its message may end in, as the sentence
 // it sits in has its own; nothing for no error
 function inBrackets(cause) {
-    return cause ? ' (' + describeError(cause).replace(/\.$/, '') + ')' : '';
+    return cause ? ` (${describeError(cause).replace(/\.$/, '')})` : '';
 }
 
 // What a lost link lost, as the panel tells it, in place of the USB connection dropping
 const LOSSES = {
     [TWO_B_LOSSES.unplugged]: () => 'The USB cable or its adapter was unplugged.',
-    [TWO_B_LOSSES.readEnded]: cause => 'The USB port stopped giving data' + inBrackets(cause) + '.',
-    [TWO_B_LOSSES.writeFailed]: cause => 'Writing to the USB port failed' + inBrackets(cause) + '.',
+    [TWO_B_LOSSES.readEnded]: cause => `The USB port stopped giving data${inBrackets(cause)}.`,
+    [TWO_B_LOSSES.writeFailed]: cause => `Writing to the USB port failed${inBrackets(cause)}.`,
     [TWO_B_LOSSES.noHeartbeat]: () =>
         'The 2B stopped answering over the cable: three heartbeats in a row went unanswered.',
 };
@@ -70,7 +70,7 @@ function endingOf(error, cable, loss = null) {
         detail: typeof error === 'string' ? error : describeError(error),
     };
     const lost = code === TWO_B_ERRORS.connectionLost && loss && LOSSES[loss.kind];
-    const detail = lost ? lost(loss.cause) + ' ' + LOST_OUTPUT : ending.detail;
+    const detail = lost ? `${lost(loss.cause)} ${LOST_OUTPUT}` : ending.detail;
     return { ...ending, detail, cable };
 }
 
@@ -242,8 +242,8 @@ class TwoBDevice extends DeviceOutput {
             } catch (e) {
                 console.error('2B emergency stop failed:', e);
                 this.reportError(new Error(
-                    'The E-STOP could not reach the 2B (' + describeError(e) + '): '
-                        + 'turn its knobs down or switch it off',
+                    `The E-STOP could not reach the 2B (${describeError(e)}): `
+                        + `turn its knobs down or switch it off`,
                     { cause: e },
                 ));
             }
@@ -258,11 +258,11 @@ class TwoBDevice extends DeviceOutput {
         const mode = this.deviceStatus?.mode ?? null;
         if (mode === 'menu') return;
         const message = mode && mode !== 'unknown'
-            ? 'The 2B is playing its own ' + mode + ' mode, which the E-STOP here does not stop: '
-                + 'turn its knobs down or switch it off'
+            ? `The 2B is playing its own ${mode} mode, which the E-STOP here does not stop: `
+                + `turn its knobs down or switch it off`
             : 'The 2B did not say it was in Bridge, so the E-STOP here could not stop it: '
                 + 'if it is playing, turn its knobs down or switch it off';
-        console.error('2B emergency stop: not in Bridge (' + (mode ?? 'no state') + ')');
+        console.error(`2B emergency stop: not in Bridge (${mode ?? 'no state'})`);
         this.reportError(new Error(message));
     }
 
@@ -329,7 +329,7 @@ class TwoBDevice extends DeviceOutput {
             } catch (e) {
                 console.error('2B sample error:', e);
                 this.reportError(
-                    new Error('Could not read the audio for the 2B (' + describeError(e) + ')', { cause: e }),
+                    new Error(`Could not read the audio for the 2B (${describeError(e)})`, { cause: e }),
                 );
                 command = this.silentCommand();
             }

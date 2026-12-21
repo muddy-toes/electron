@@ -1,6 +1,6 @@
 // functions that handle sending and receiving stuff to/from the server via
 // a socket and updating the UI accordingly
-$(function () {
+$(() => {
     // helper function to keep values in the correct ranges
     function clamp(a, b, c) {
         return Math.max(b, Math.min(c, a));
@@ -38,13 +38,13 @@ $(function () {
             return;
         }
         $('#status-message .not-sent').remove();
-        $('#status-message').append('<p class="not-sent"><b>Not connected to the server: ' + notSent + '.</b></p>');
+        $('#status-message').append(`<p class="not-sent"><b>Not connected to the server: ${notSent}.</b></p>`);
     }
     // Whether each channel is playing as the session has it: started by Apply or a
     // channel update, stopped by STOP or one. Not the oscillator's own state: a pain
     // sequence plays on a stopped channel's oscillator, and the channel stays stopped.
     const channelPlaying = { left: false, right: false };
-    $(window).on('applied-left applied-right stopped-left stopped-right', function (e) {
+    $(window).on('applied-left applied-right stopped-left stopped-right', (e) => {
         const [kind, channel] = e.type.split('-');
         channelPlaying[channel] = kind === 'applied';
     });
@@ -76,16 +76,16 @@ $(function () {
     let idleDisconnected = false;
 
     if (sessId !== 'solo' && IDLE_TIMEOUT_MS > 0) {
-        $('#idle-reconnect-btn').on('click', function () {
+        $('#idle-reconnect-btn').on('click', () => {
             $('#idle-disconnect-overlay').css('display', 'none');
             idleDisconnected = false;
             socket.connect();
         });
 
-        document.addEventListener('visibilitychange', function () {
+        document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
                 if (!idleDisconnected) {
-                    idleTimer = setTimeout(function () {
+                    idleTimer = setTimeout(() => {
                         if (window.console) console.log('Tab idle, disconnecting');
                         idleDisconnected = true;
                         socket.disconnect();
@@ -133,36 +133,44 @@ $(function () {
     }
 
     function convertSS4Step(step) {
-        let out = {};
-        Object.keys(ss4TagMap).forEach(function (key) {
+        const out = {};
+        Object.keys(ss4TagMap).forEach((key) => {
             let val = getSubtrackValue(step, ss4TagMap[key]);
-            if (val === undefined)
+            if (val === undefined) {
                 return;
+            }
 
             /* ss4 expresses volume as 0-1 and ramp rate accordingly */
-            if (key == 'volume' || key == 'rampRate')
+            if (key == 'volume' || key == 'rampRate') {
                 val *= 100;
-            else if (key.match(/Depth$/) && typeof val == 'number' && val < 0)
+            }
+            else if (key.match(/Depth$/) && typeof val == 'number' && val < 0) {
                 val = val * -1;
+            }
 
             out[key] = val;
         });
 
         if (Number.isFinite(out['rampRate'])) {
-            if (out['rampRate'] > 0)
+            if (out['rampRate'] > 0) {
                 out['rampTarget'] = 100;
-            else
+            }
+            else {
                 out['rampTarget'] = 0;
+            }
         }
 
-        if (out['amType'] === undefined && out['amFreq'] !== 0 && out['amDepth'] !== 0)
+        if (out['amType'] === undefined && out['amFreq'] !== 0 && out['amDepth'] !== 0) {
             out['amType'] = 'sine';
+        }
 
-        if (out['amType2'] === undefined && out['amFreq2'] !== 0 && out['amDepth2'] !== 0)
+        if (out['amType2'] === undefined && out['amFreq2'] !== 0 && out['amDepth2'] !== 0) {
             out['amType2'] = 'sine';
+        }
 
-        if (out['fmType'] === undefined && out['fmFreq'] !== 0 && out['fmDepth'] !== 0)
+        if (out['fmType'] === undefined && out['fmFreq'] !== 0 && out['fmDepth'] !== 0) {
             out['fmType'] = 'sine';
+        }
 
         return out;
     }
@@ -180,29 +188,31 @@ $(function () {
     function convertSS4ToElectron(xmlstring) {
         const parser = new DOMParser();
         const xml = parser.parseFromString(xmlstring, 'text/xml');
-        let out = { meta: { version: 2 }, left: [], right: [] };
+        const out = { meta: { version: 2 }, left: [], right: [] };
         let scriptTime = 0;
 
         const session = xml.getElementsByTagName('Session')[0];
         if (session !== undefined) {
             out['meta']['driverName'] = session.getAttribute('Creator');
-            out['meta']['driverComments'] = session.getAttribute('Name') + ' ' + session.getAttribute('Description');
+            out['meta']['driverComments'] = `${session.getAttribute('Name')} ${session.getAttribute('Description')}`;
         }
 
         const tracks = xml.getElementsByTagName('Track');
-        Array.from(tracks).forEach(function (track) {
+        Array.from(tracks).forEach((track) => {
             const trackTime = parseFloat(track.getAttribute('Time').replace(/,/g, '.')) * 1000;
             if (isNaN(trackTime)) return;
             const subtracks = track.getElementsByTagName('Subtrack');
             const left = subtracks[0];
             const leftstep = convertSS4Step(left);
-            if (Object.keys(leftstep).length > 0)
+            if (Object.keys(leftstep).length > 0) {
                 out['left'].push({ stamp: scriptTime, message: leftstep });
+            }
 
             const right = subtracks[1];
             const rightstep = convertSS4Step(right);
-            if (Object.keys(rightstep).length > 0)
+            if (Object.keys(rightstep).length > 0) {
                 out['right'].push({ stamp: scriptTime, message: rightstep });
+            }
 
             scriptTime += trackTime + 1000;
         });
@@ -227,7 +237,7 @@ $(function () {
             // timer of an earlier Play is cleared: left, it let steps apply in the middle
             // of this one's fade, which they cut short with a jump.
             clearTimeout(holdTimer);
-            holdTimer = setTimeout(function () {
+            holdTimer = setTimeout(() => {
                 holdTimer = null;
                 applysteps = true;
                 continueResumedRamps();
@@ -285,7 +295,7 @@ $(function () {
         const rate = 100 / PAUSE_RAMP_SECS;
         let secs = 0;
         resumedRamps = {};
-        ['left', 'right'].forEach(function (ch) {
+        ['left', 'right'].forEach((ch) => {
             // A channel with no steps has nothing to fade up to; reading the missing step
             // threw, and Play did nothing. Nor does a step that sets no volume.
             const step = stepInEffect(ch);
@@ -315,7 +325,7 @@ $(function () {
     // Once Play's fade up has ended, each step with a ramp of its own carries on with it,
     // from where the fade left the channel, unless the script has gone on to its next step
     function continueResumedRamps() {
-        Object.entries(resumedRamps).forEach(function ([ch, step]) {
+        Object.entries(resumedRamps).forEach(([ch, step]) => {
             if (stepInEffect(ch) !== step) return;
             const at = stepAfter(step['message'], scriptTimer - (step['stamp'] || 0));
             if (!(at['rampRate'] > 0)) return;
@@ -338,7 +348,7 @@ $(function () {
             // it, at its old volume, to fade it out from there; so would one whose
             // oscillator only a pain sequence runs, once the sequence ended.
             if (ramp_down) {
-                ['left', 'right'].forEach(function (ch) {
+                ['left', 'right'].forEach((ch) => {
                     const $channelCol = $(`#${ch}-channel-column`);
                     // A pain sequence running on the channel, from a step, is stopped
                     // with it, here and for riders, by its STOP: it shocked on through a
@@ -359,7 +369,7 @@ $(function () {
 
     // A STOP, by button or Escape, pauses a playing script. It stopped only the channels,
     // and the script's next step started them again, for every rider. Play resumes it.
-    $(window).on('stopped-left stopped-right', function () {
+    $(window).on('stopped-left stopped-right', () => {
         if (window.script_player_interval !== undefined) stopScriptPlaying(false);
     });
 
@@ -381,23 +391,28 @@ $(function () {
 
     function resumeAtPosition(msecs, ramp_up = true) {
         stopScriptPlaying(false);
-        channels.forEach(function (ch) {
-            if (script[ch] === undefined)
+        channels.forEach((ch) => {
+            if (script[ch] === undefined) {
                 return;
+            }
 
             channel_pos[ch] = 0;
             for (let ch_pos = 0; script[ch][ch_pos] !== undefined; ch_pos++) {
-                if (window.console)
+                if (window.console) {
                     console.log('ch_pos=%d, channel=%s, step=%o, msecs=%d', ch_pos, ch, script[ch][ch_pos], msecs);
-                if (script[ch][ch_pos]['stamp'] !== undefined && script[ch][ch_pos]['stamp'] <= msecs)
+                }
+                if (script[ch][ch_pos]['stamp'] !== undefined && script[ch][ch_pos]['stamp'] <= msecs) {
                     channel_pos[ch] = ch_pos;
-                else
+                }
+                else {
                     break;
+                }
             }
 
             // We only want left & right to start with the previous step, the rest should start with the next future step:
-            if (ch != 'left' && ch != 'right')
+            if (ch != 'left' && ch != 'right') {
                 channel_pos[ch]++;
+            }
 
             if (window.console) {
                 try {
@@ -421,7 +436,7 @@ $(function () {
         }
         scriptTimer += scriptInterval;
         if (applysteps) {
-            channels.forEach(function (ch) {
+            channels.forEach((ch) => {
                 const ch_pos = channel_pos[ch];
                 if (
                     script[ch] !== undefined && script[ch][ch_pos] !== undefined &&
@@ -445,8 +460,8 @@ $(function () {
             // after it
             stopScriptPlaying(true, false);
             socket.emit('setFilePlaying', {
-                sessId: sessId,
-                driverToken: driverToken,
+                sessId,
+                driverToken,
                 filePlaying: '',
                 fileDriver: '',
                 duration: 0,
@@ -460,7 +475,7 @@ $(function () {
 
     // Whether a channel has a step due that is not applied yet
     function stepsDue() {
-        return channels.some(function (ch) {
+        return channels.some((ch) => {
             const step = script[ch] !== undefined ? script[ch][channel_pos[ch]] : undefined;
             return step !== undefined && step['stamp'] !== undefined && step['stamp'] <= scriptTimer;
         });
@@ -476,7 +491,7 @@ $(function () {
             emitNow(channel, step);
         } else if (channel == 'bottle' && step['bottleDuration']) {
             const secs = parseInt(step['bottleDuration']) || 0;
-            emitNow('triggerBottle', { sessId: sessId, driverToken: driverToken, bottleDuration: secs });
+            emitNow('triggerBottle', { sessId, driverToken, bottleDuration: secs });
             bottleCountdown(secs);
         } else {
             // These fields may not be in all json files.  If they're not there, set them to their inactive defaults:
@@ -488,22 +503,26 @@ $(function () {
             const $channelCol = $(`#${channel}-channel-column`);
             if (step['volume'] !== undefined) $channelCol.find('input[name="volume"]').val(step['volume']);
             if (step['freq'] !== undefined) $channelCol.find('input[name="frequency"]').val(step['freq']);
-            if (step['amType'] !== undefined)
+            if (step['amType'] !== undefined) {
                 $channelCol.find('select[name="am-type"]').val(step['amType']).selectmenu('refresh');
+            }
             if (step['amDepth'] !== undefined) $channelCol.find('input[name="am-depth"]').val(step['amDepth']);
             if (step['amFreq'] !== undefined) $channelCol.find('input[name="am-frequency"]').val(step['amFreq']);
-            if (step['amType2'] !== undefined)
+            if (step['amType2'] !== undefined) {
                 $channelCol.find('select[name="am2-type"]').val(step['amType2']).selectmenu('refresh');
+            }
             if (step['amDepth2'] !== undefined) $channelCol.find('input[name="am2-depth"]').val(step['amDepth2']);
             if (step['amFreq2'] !== undefined) $channelCol.find('input[name="am2-frequency"]').val(step['amFreq2']);
-            if (step['fmType'] !== undefined)
+            if (step['fmType'] !== undefined) {
                 $channelCol.find('select[name="fm-type"]').val(step['fmType']).selectmenu('refresh');
+            }
             if (step['fmDepth'] !== undefined) $channelCol.find('input[name="fm-depth"]').val(step['fmDepth']);
             if (step['fmFreq'] !== undefined) $channelCol.find('input[name="fm-frequency"]').val(step['fmFreq']);
             if (step['rampTarget'] !== undefined) $channelCol.find('input[name="ramp-target"]').val(step['rampTarget']);
             if (step['rampRate'] !== undefined) $channelCol.find('input[name="ramp-rate"]').val(step['rampRate']);
-            if (step['freqRampRate'] !== undefined)
+            if (step['freqRampRate'] !== undefined) {
                 $channelCol.find('input[name="freq-ramp-rate"]').val(step['freqRampRate']);
+            }
             if (step['tOn'] !== undefined) $channelCol.find('input[name="ton"]').val(step['tOn']);
             if (step['tOff'] !== undefined) $channelCol.find('input[name="toff"]').val(step['tOff']);
             if (step['tAtt'] !== undefined) $channelCol.find('input[name="tatt"]').val(step['tAtt']);
@@ -557,7 +576,7 @@ $(function () {
         $('.bottle-countdown').css('display', 'inline-block');
         rider_seconds_div.css('left', `${center_line_px - (rider_seconds_div.width() / 2)}px`).css('opacity', '1');
         $('.bottle-countdown').fadeOut(800);
-        bottleTimer = setTimeout(function () {
+        bottleTimer = setTimeout(() => {
             if (bottleSecs > 0) {
                 bottleSecs--;
                 bottleCountdown();
@@ -568,7 +587,7 @@ $(function () {
     function highlightDriveInfo(durationSecs) {
         const $driveInfo = $('#drive-info');
         $driveInfo.addClass('bottle-highlight');
-        setTimeout(function () {
+        setTimeout(() => {
             $driveInfo.removeClass('bottle-highlight');
         }, durationSecs * 1000);
     }
@@ -590,9 +609,9 @@ $(function () {
         const delaySecs = Math.floor(Math.random() * (maxSecs - minSecs + 1)) + minSecs;
         autoBottleNextFireTime = Date.now() + delaySecs * 1000;
 
-        autoBottleTimerId = setTimeout(function () {
+        autoBottleTimerId = setTimeout(() => {
             const secs = parseInt($('#bottle-duration').val()) || 5;
-            emitNow('triggerBottle', { sessId: sessId, driverToken: driverToken, bottleDuration: secs });
+            emitNow('triggerBottle', { sessId, driverToken, bottleDuration: secs });
             bottleCountdown(secs);
             highlightDriveInfo(secs);
 
@@ -605,7 +624,7 @@ $(function () {
             }
             $('#auto-bottle-status').text('');
             const countdownMs = secs * 1000 + 500;
-            setTimeout(function () {
+            setTimeout(() => {
                 if ($('#auto-bottle-intensity').val() !== 'off') {
                     scheduleAutoBottle();
                 }
@@ -637,7 +656,7 @@ $(function () {
         const remainingSecs = Math.max(0, Math.round((autoBottleNextFireTime - Date.now()) / 1000));
         const mins = Math.floor(remainingSecs / 60);
         if (mins > 0) {
-            $('#auto-bottle-status').text('(next in ~' + mins + 'm)');
+            $('#auto-bottle-status').text(`(next in ~${mins}m)`);
         } else {
             $('#auto-bottle-status').text('(next in <1m)');
         }
@@ -646,24 +665,25 @@ $(function () {
     function initSaveLoadScript() {
         initLoadScriptOnly();
 
-        $('#clear-steps').on('click', function () {
-            if (confirm('Clear Steps - Are you sure?'))
-                socket.emit('clearSessionMessages', { sessId: sessId, driverToken: driverToken });
+        $('#clear-steps').on('click', () => {
+            if (confirm('Clear Steps - Are you sure?')) {
+                socket.emit('clearSessionMessages', { sessId, driverToken });
+            }
         });
 
-        $('#save-session-messages').on('click', function () {
-            socket.emit('getSessionMessages', { sessId: sessId, driverToken: driverToken });
+        $('#save-session-messages').on('click', () => {
+            socket.emit('getSessionMessages', { sessId, driverToken });
         });
         $('#save-session-messages').show();
 
-        socket.on('connect_error', function (msg) {
+        socket.on('connect_error', (msg) => {
             if (window.console) console.log('socket connect error: %o', msg);
         });
 
-        socket.on('sessionMessages', function (msg) {
+        socket.on('sessionMessages', (msg) => {
             if (window.File && window.FileReader && window.FileList && window.Blob) {
-                let element = document.createElement('a');
-                element.setAttribute('href', 'data:application/json;charset=utf-8,' + encodeURIComponent(msg));
+                const element = document.createElement('a');
+                element.setAttribute('href', `data:application/json;charset=utf-8,${encodeURIComponent(msg)}`);
                 element.setAttribute('download', `${sessId}.json`);
                 element.style.display = 'none';
                 document.body.appendChild(element);
@@ -680,7 +700,7 @@ $(function () {
         const tidx = transient_idx++;
         // As text: messages can carry a loaded file's comments, which must not run as HTML
         $('#status-message').append($(`<p class="transient" id="transient${tidx}"></p>`).text(msg));
-        setTimeout(function () {
+        setTimeout(() => {
             $(`#transient${tidx}`).slideUp(1000, function () {
                 $(this).remove();
             });
@@ -690,7 +710,7 @@ $(function () {
     function initLoadScriptOnly() {
         $('.save-load-bar').show();
 
-        $('#cancel-script').on('click', function () {
+        $('#cancel-script').on('click', () => {
             try {
                 stopScriptPlaying();
                 script = {};
@@ -698,8 +718,8 @@ $(function () {
                 $('.show-playing').hide();
                 transient_message('Cancelled script');
                 socket.emit('setFilePlaying', {
-                    sessId: sessId,
-                    driverToken: driverToken,
+                    sessId,
+                    driverToken,
                     filePlaying: '',
                     fileDriver: '',
                     duration: 0,
@@ -756,13 +776,13 @@ $(function () {
                             $('#status-message').append(`<p>Cannot load version ${scriptVersion} script.</p>`);
                             return false;
                         } else if (scriptVersion < 2) {
-                            channels.forEach(function (ch) {
+                            channels.forEach((ch) => {
                                 if (
                                     script[ch] !== undefined && script[ch][0] !== undefined &&
                                     script[ch][0]['stamp'] !== undefined
                                 ) {
                                     let channelSum = 0;
-                                    for (var j = 0; j < script[ch].length; j++) {
+                                    for (let j = 0; j < script[ch].length; j++) {
                                         channelSum += script[ch][j]['stamp'];
                                         script[ch][j]['stamp'] = channelSum;
                                     }
@@ -773,12 +793,12 @@ $(function () {
 
                         let scriptUsesPromode = false;
                         try {
-                            channels.forEach(function (ch) {
+                            channels.forEach((ch) => {
                                 if (
                                     script[ch] !== undefined && script[ch][0] !== undefined &&
                                     script[ch][0]['stamp'] !== undefined
                                 ) {
-                                    script[ch].forEach(function (step) {
+                                    script[ch].forEach((step) => {
                                         const msg = step['message'];
                                         if (
                                             (msg['amType2'] !== undefined && msg['amType2'] != 'none') ||
@@ -802,12 +822,12 @@ $(function () {
                         try {
                             let firstStep = Number.MAX_SAFE_INTEGER;
                             let lastStep = 0;
-                            channels.forEach(function (ch) {
+                            channels.forEach((ch) => {
                                 if (
                                     script[ch] !== undefined && script[ch][0] !== undefined &&
                                     script[ch][0]['stamp'] !== undefined
                                 ) {
-                                    script[ch].forEach(function (step) {
+                                    script[ch].forEach((step) => {
                                         if (step['stamp'] < firstStep) {
                                             firstStep = step['stamp'];
                                         }
@@ -824,17 +844,18 @@ $(function () {
                             }
                             firstStepStamp = scriptTimer;
                             scriptDuration = lastStep;
-                            if (window.console)
+                            if (window.console) {
                                 console.log('firstStepStamp=%d, scriptDuration=%d', firstStepStamp, scriptDuration);
+                            }
                         } catch (e) {
                             if (window.console) console.log('Failed to adjust first step start times: %o', e);
                         }
 
                         socket.emit('setFilePlaying', {
-                            sessId: sessId,
-                            driverToken: driverToken,
+                            sessId,
+                            driverToken,
                             filePlaying: filename,
-                            fileDriver: fileDriver,
+                            fileDriver,
                             duration: scriptDuration,
                         });
                         $('.show-not-playing').hide();
@@ -850,7 +871,7 @@ $(function () {
             }
         });
 
-        $('#playPauseButton').on('click', function () {
+        $('#playPauseButton').on('click', () => {
             if (window.script_player_interval !== undefined) { // is playing
                 stopScriptPlaying();
             } else {
@@ -858,12 +879,12 @@ $(function () {
             }
         });
 
-        $('#progressHandle').on('mousedown', function () {
+        $('#progressHandle').on('mousedown', () => {
             position_dragging = true;
             stopScriptPlaying(false);
         });
 
-        $(document).on('mousemove', function (e) {
+        $(document).on('mousemove', (e) => {
             if (!position_dragging) return;
 
             const containerRect = $('.progress-container')[0].getBoundingClientRect();
@@ -881,7 +902,7 @@ $(function () {
             }
         });
 
-        $(document).on('mouseup', function () {
+        $(document).on('mouseup', () => {
             if (!position_dragging) return;
             position_dragging = false;
             resumeAtPosition(scriptTimer);
@@ -889,9 +910,9 @@ $(function () {
     }
 
 
-    ['left', 'right'].forEach(function (channel) {
-        socket.on(channel, function (msg) {
-            if (window.console)
+    ['left', 'right'].forEach((channel) => {
+        socket.on(channel, (msg) => {
+            if (window.console) {
                 console.log(
                     'UPD %s, %s, %o, %o, %o, %o',
                     channel,
@@ -901,6 +922,7 @@ $(function () {
                     msg.volume,
                     msg['volume'],
                 );
+            }
             if (!authorizedPlaying && mode == 'play') return;
 
             const $channelCol = $(`#${channel}-channel-column`);
@@ -948,7 +970,7 @@ $(function () {
         let connectedBefore = false;
         let currentEmoji = null;
 
-        socket.on('disconnect', function (reason) {
+        socket.on('disconnect', (reason) => {
             if (window.console) console.log('Disconnected (%s), reconnecting...', reason);
             clearTimeout(linkLostTimer);
             // The idle timeout disconnects on purpose, and nothing reconnects until the
@@ -971,15 +993,15 @@ $(function () {
         // socket.io 4 fires connect on every reconnect; it has no reconnect event on the
         // socket. Join again, and catch up with the driver: a change or a STOP sent while
         // this page was offline never reached it.
-        socket.on('connect', function () {
+        socket.on('connect', () => {
             clearTimeout(linkLostTimer);
             linkLostTimer = null;
             if (connectedBefore) {
                 if (window.console) console.log('Reconnected, re-registering with session...');
-                socket.emit('registerRider', { sessId: sessId });
-                if (authorizedPlaying) socket.emit('requestLast', { sessId: sessId });
+                socket.emit('registerRider', { sessId });
+                if (authorizedPlaying) socket.emit('requestLast', { sessId });
                 $(window).trigger('traffic-light');
-                if (currentEmoji) socket.emit('emojiResponse', { sessId: sessId, emoji: currentEmoji });
+                if (currentEmoji) socket.emit('emojiResponse', { sessId, emoji: currentEmoji });
                 if (stoppedForLostLink && authorizedPlaying) {
                     $('#status-message').html('<p>Reconnected: following the driver again.</p>');
                 }
@@ -991,29 +1013,29 @@ $(function () {
         // let the server know we want to join this session and display an error
         // message if it fails
         $('#status-message').html(
-            '<p>Joined session with Session ID ' + sessId + '. To start riding, click the button below.</p>',
+            `<p>Joined session with Session ID ${sessId}. To start riding, click the button below.</p>`,
         );
-        socket.emit('registerRider', { sessId: sessId });
+        socket.emit('registerRider', { sessId });
         // Turned away on joining, or on joining again after a reconnect: the session has
         // ended meanwhile. A rider who was riding is stopped, since nothing can change or
         // stop their channels any more; they played on, for good.
-        socket.on('riderRejected', function () {
+        socket.on('riderRejected', () => {
             $('#initialize-audio').hide();
             if (authorizedPlaying) {
                 authorizedPlaying = false;
                 stopChannel('left');
                 stopChannel('right');
                 $('#rider-stop').hide();
-                $('#status-message').html('<p>Session ' + sessId + ' has ended, so the audio is stopped.</p>');
+                $('#status-message').html(`<p>Session ${sessId} has ended, so the audio is stopped.</p>`);
                 return;
             }
-            $('#status-message').html('<p>Could not join session ' + sessId + '. Please check the Session ID.</p>');
+            $('#status-message').html(`<p>Could not join session ${sessId}. Please check the Session ID.</p>`);
         });
 
         $('#initialize-audio').show();
-        $('#initialize-audio a').click(function () {
+        $('#initialize-audio a').click(() => {
             authorizedPlaying = true;
-            socket.emit('requestLast', { sessId: sessId });
+            socket.emit('requestLast', { sessId });
             $('#initialize-audio').hide();
             $('#rider-stop').show();
             $('#status-message').html('<p>Have a good ride!</p>');
@@ -1038,21 +1060,22 @@ $(function () {
         }
 
         $('#rider-stop button').on('click', stopRiding);
-        document.addEventListener('keyup', function (e) {
+        document.addEventListener('keyup', (e) => {
             if (e.key === 'Escape') stopRiding();
         });
 
         $('#ride-info').show();
 
         // show traffic light / emoji response container
-        if (!sessId.match(/^AUTO\d+/))
+        if (!sessId.match(/^AUTO\d+/)) {
             $('#response-items').show();
+        }
 
         // event listeners for traffic light system
         if (typeof feature_trafficLight !== 'undefined' && feature_trafficLight) {
-            $(window).on('traffic-light', function () {
+            $(window).on('traffic-light', () => {
                 const data = {
-                    sessId: sessId,
+                    sessId,
                     color: $('#traffic-light button.active').data('traffic-light'),
                 };
                 socket.emit('trafficLight', data);
@@ -1061,18 +1084,18 @@ $(function () {
         }
 
         // emoji response system
-        $(window).on('emoji-response', function (e, emoji) {
+        $(window).on('emoji-response', (e, emoji) => {
             currentEmoji = emoji || null;
-            socket.emit('emojiResponse', { sessId: sessId, emoji: emoji });
+            socket.emit('emojiResponse', { sessId, emoji });
         });
 
         function initialize_cam_url_warning_dismissal() {
-            $('#cam-url .cam-url-link a').on('click', function () {
+            $('#cam-url .cam-url-link a').on('click', () => {
                 $('#cam-url .cam-url-warning').slideUp();
             });
         }
 
-        socket.on('driverLost', function () {
+        socket.on('driverLost', () => {
             const driveUrl = document.location.href.replace('/play/', '/drive/');
             $('#status-message').html(
                 '<p><b>The driver has left.</b>  Give this url to someone else and they can become the driver:<br/><b></b></p>',
@@ -1080,12 +1103,12 @@ $(function () {
             $('#status-message b:last').text(driveUrl);
         });
 
-        socket.on('driverGained', function () {
+        socket.on('driverGained', () => {
             $(window).trigger('traffic-light');
             $('#status-message').html('<p>A new driver has arrived!</p>');
         });
 
-        socket.on('driverReturned', function () {
+        socket.on('driverReturned', () => {
             $(window).trigger('traffic-light');
             if ($('#status-message').text().match(/driver has left/)) {
                 $('#status-message').html('<p>Your driver has returned!</p>');
@@ -1093,8 +1116,8 @@ $(function () {
         });
 
         // receive pain events
-        ['pain-left', 'pain-right'].forEach(function (channel) {
-            socket.on(channel, function (msg) {
+        ['pain-left', 'pain-right'].forEach((channel) => {
+            socket.on(channel, (msg) => {
                 if (window.console) console.log('PAIN %o, %o', channel, msg);
                 if (!authorizedPlaying) return;
                 const channelName = channel == 'pain-left' ? 'left' : 'right';
@@ -1102,14 +1125,14 @@ $(function () {
             });
         });
 
-        socket.on('bottle', function (msg) {
+        socket.on('bottle', (msg) => {
             if (!authorizedPlaying) return;
             if (!msg || !msg.bottleDuration || isNaN(parseInt(msg.bottleDuration))) return;
             bottleCountdown(parseInt(msg.bottleDuration));
         });
 
         // This is the rider updateFlags.  There is another for drivers
-        socket.on('updateFlags', function (msg) {
+        socket.on('updateFlags', (msg) => {
             if (msg['blindfoldRiders']) {
                 $('#controls').slideUp();
                 $('#file-playing-blindfold').hide();
@@ -1121,10 +1144,12 @@ $(function () {
             }
 
             if (msg['proMode'] !== undefined) {
-                if (msg['proMode'])
+                if (msg['proMode']) {
                     $('.promode').slideDown();
-                else
+                }
+                else {
                     $('.promode').slideUp();
+                }
             }
 
             const name = (msg['driverName'] || 'Anonymous').replace(/[^A-Za-z0-9' !@.\^\&\-]/g, '');
@@ -1182,40 +1207,40 @@ $(function () {
         // ---DRIVER---
         // The Pro Mode fields play as they say only with Pro Mode on (promode.js)
         window.drivesProFields = true;
-        $('#status-message').html('<p>Attempting to register as driver of Session ID ' + sessId + '.</p>');
+        $('#status-message').html(`<p>Attempting to register as driver of Session ID ${sessId}.</p>`);
         // Each session's driver token is kept under its own key, for a driver who reloads
         // the page to get the session back. There was one slot for all sessions, so a
         // second driver tab overwrote the first's: opening it lost the first's token.
         // A token in the old slot for this session is carried over.
-        const tokenKey = 'driverToken:' + sessId;
+        const tokenKey = `driverToken:${sessId}`;
         if (localStorage.sessId === sessId && localStorage.storedToken && !localStorage.getItem(tokenKey)) {
             localStorage.setItem(tokenKey, localStorage.storedToken);
         }
-        if (window.console)
+        if (window.console) {
             console.log(
                 'Attempting to register as driver of %s, with a stored token: %s',
                 sessId,
                 !!localStorage.getItem(tokenKey),
             );
-        socket.emit('registerDriver', { sessId: sessId, driverToken: localStorage.getItem(tokenKey) || undefined });
+        }
+        socket.emit('registerDriver', { sessId, driverToken: localStorage.getItem(tokenKey) || undefined });
 
         // The server sends a driverToken on every registration, the first and each one after
         // a reconnect. The listeners and the timer below are set up on the first only:
         // setting them up again would double each of them on every reconnect.
         let driverSetUp = false;
 
-        socket.on('driverToken', function (msg) {
+        socket.on('driverToken', (msg) => {
             driverToken = msg;
             localStorage.setItem(tokenKey, driverToken);
-            const link = ('' + window.location).replace('/drive/', '/play/');
-            const line1 = 'Registered successfully on the network! Driving session with Session ID ' + sessId + '.';
-            const line2 = 'Send the following link to the people you want to drive:<br>' + '<strong>' + link +
-                '</strong>';
-            $('#status-message').html('<p>' + line1 + '<br>' + line2 + '</p>');
+            const link = (`${window.location}`).replace('/drive/', '/play/');
+            const line1 = `Registered successfully on the network! Driving session with Session ID ${sessId}.`;
+            const line2 = `Send the following link to the people you want to drive:<br>` + `<strong>${link}</strong>`;
+            $('#status-message').html(`<p>${line1}<br>${line2}</p>`);
 
             // initialize box that displays how many riders are connected
             $('#drive-info').show();
-            socket.emit('getRiderCount', { sessId: sessId, driverToken: driverToken });
+            socket.emit('getRiderCount', { sessId, driverToken });
 
             // Registered again after a reconnect: what this page shows is the driver's
             // latest, changes made while offline included, so riders are sent that. On the
@@ -1226,31 +1251,31 @@ $(function () {
                 $(window).trigger('resend-right');
                 return;
             }
-            socket.emit('requestLast', { sessId: sessId });
+            socket.emit('requestLast', { sessId });
             driverSetUp = true;
 
-            $('#public-session').on('change', function (e) {
+            $('#public-session').on('change', (e) => {
                 const new_state = $(e.currentTarget).is(':checked');
-                socket.emit('setPublicSession', { sessId: sessId, driverToken: driverToken, publicSession: new_state });
+                socket.emit('setPublicSession', { sessId, driverToken, publicSession: new_state });
             });
 
-            $('#blindfold-riders').on('change', function (e) {
+            $('#blindfold-riders').on('change', (e) => {
                 const new_state = $(e.currentTarget).is(':checked');
                 socket.emit('setBlindfoldRiders', {
-                    sessId: sessId,
-                    driverToken: driverToken,
+                    sessId,
+                    driverToken,
                     blindfoldRiders: new_state,
                 });
             });
 
-            $(document).on('promode-off', function () {
-                socket.emit('setPromode', { sessId: sessId, driverToken: driverToken, proMode: false });
+            $(document).on('promode-off', () => {
+                socket.emit('setPromode', { sessId, driverToken, proMode: false });
             });
-            $(document).on('promode-on', function () {
-                socket.emit('setPromode', { sessId: sessId, driverToken: driverToken, proMode: true });
+            $(document).on('promode-on', () => {
+                socket.emit('setPromode', { sessId, driverToken, proMode: true });
             });
 
-            $('.set-settings').on('click', function () {
+            $('.set-settings').on('click', () => {
                 const name = $('#driver-name').val().replace(/[^A-Za-z0-9' !@.\^\&\-]/g, '');
                 const comments = $('#driver-comments').val().slice(0, 100);
                 const url = $('#driver-cam-url').val();
@@ -1266,28 +1291,28 @@ $(function () {
                     }
                 }
                 socket.emit('setSettings', {
-                    sessId: sessId,
-                    driverToken: driverToken,
+                    sessId,
+                    driverToken,
                     driverName: name,
                     camUrl: url,
                     driverComments: comments,
                 });
             });
 
-            $('#bottle-duration').on('input', function () {
+            $('#bottle-duration').on('input', () => {
                 $('#bottle-duration-val').text($('#bottle-duration').val());
             });
 
-            $('#trigger-bottle-prompt').on('click', function () {
+            $('#trigger-bottle-prompt').on('click', () => {
                 const secs = parseInt($('#bottle-duration').val()) || 0;
-                emitNow('triggerBottle', { sessId: sessId, driverToken: driverToken, bottleDuration: secs });
+                emitNow('triggerBottle', { sessId, driverToken, bottleDuration: secs });
                 bottleCountdown(secs);
                 highlightDriveInfo(secs);
                 // Reset auto-bottle timer so we don't get back-to-back bottles
                 if ($('#auto-bottle-intensity').length && $('#auto-bottle-intensity').val() !== 'off') {
                     clearAutoBottle();
                     const countdownMs = secs * 1000 + 500;
-                    setTimeout(function () {
+                    setTimeout(() => {
                         if ($('#auto-bottle-intensity').val() !== 'off') {
                             scheduleAutoBottle();
                         }
@@ -1295,13 +1320,13 @@ $(function () {
                 }
             });
 
-            $('#auto-bottle-intensity').on('change', function () {
+            $('#auto-bottle-intensity').on('change', () => {
                 scheduleAutoBottle();
             });
 
             $('#rider-bottle-countdown-container').hide();
 
-            socket.on('disconnect', function (reason) {
+            socket.on('disconnect', (reason) => {
                 if (window.console) console.log('Disconnected (%s), reconnecting...', reason);
             });
 
@@ -1311,33 +1336,35 @@ $(function () {
             // tab took over another tab's session, and its own changes went nowhere.
             // resume: the server sends this page none of the session's last settings, which
             // would undo what the driver changed while offline.
-            socket.on('connect', function () {
+            socket.on('connect', () => {
                 if (window.console) console.log('Reconnected, registering again as driver');
-                socket.emit('registerDriver', { sessId: sessId, driverToken: driverToken, resume: true });
+                socket.emit('registerDriver', { sessId, driverToken, resume: true });
             });
 
             // This is the driver updateFlags, there is another for riders
-            socket.on('updateFlags', function (msg) {
+            socket.on('updateFlags', (msg) => {
                 $('#blindfold-riders').prop('checked', msg['blindfoldRiders'] ? true : false);
                 $('#public-session').prop('checked', msg['publicSession'] ? true : false);
                 $('#driver-name').val(msg['driverName']);
                 $('#driver-cam-url').val(msg['camUrl']);
                 $('#driver-comments').val(msg['driverComments']);
                 if (msg['proMode'] !== undefined) {
-                    if (msg['proMode'])
+                    if (msg['proMode']) {
                         $('.promode').slideDown();
-                    else
+                    }
+                    else {
                         $('.promode').slideUp();
+                    }
                 }
             });
 
             // update the rider count every 5 seconds
-            setInterval(function () {
+            setInterval(() => {
                 // Not queued while offline, where these piled up and went out at once
-                if (socket.connected) socket.emit('getRiderCount', { sessId: sessId, driverToken: driverToken });
+                if (socket.connected) socket.emit('getRiderCount', { sessId, driverToken });
             }, 5000);
 
-            socket.on('riderCount', function (msg) {
+            socket.on('riderCount', (msg) => {
                 // render traffic light bars, based on the status of the riders
                 if (typeof feature_trafficLight !== 'undefined' && feature_trafficLight) {
                     const total = msg.total;
@@ -1348,7 +1375,7 @@ $(function () {
                         { colorClass: 'none', value: msg.N },
                     ];
 
-                    bars.forEach(function (bar) {
+                    bars.forEach((bar) => {
                         const element = document.querySelector(`.traffic-bar.${bar.colorClass}`);
                         if (element) element.style.width = `${total === 0 ? 0 : (bar.value / total) * 100}%`;
                     });
@@ -1362,7 +1389,7 @@ $(function () {
                     const row = document.getElementById('emoji-responses-row');
                     if (row) {
                         row.innerHTML = '';
-                        msg.emojis.sort().forEach(function (emoji) {
+                        msg.emojis.sort().forEach((emoji) => {
                             const span = document.createElement('span');
                             span.className = 'emoji-response';
                             span.textContent = emoji;
@@ -1376,7 +1403,7 @@ $(function () {
                             const emWidth = containerWidth / count / 16; // approximate em per emoji
                             if (emWidth < 1.6) {
                                 const size = Math.max(0.8, containerWidth / (count * 16 * 1.6));
-                                row.style.fontSize = size + 'em';
+                                row.style.fontSize = `${size}em`;
                             } else {
                                 row.style.fontSize = '1.2em';
                             }
@@ -1386,21 +1413,21 @@ $(function () {
             });
 
             initSaveLoadScript();
-            socket.on('sessionMessagesCleared', function () {
+            socket.on('sessionMessagesCleared', () => {
                 transient_message('Steps Cleared');
             });
         });
 
         // Why the server refused: a server from before the reason says nothing, and meant
         // someone else was driving
-        socket.on('driverRejected', function (msg) {
+        socket.on('driverRejected', (msg) => {
             const reasons = {
                 invalid: 'This session ID cannot be driven. Please create a new session.',
                 sessionLimit:
                     'Too many new sessions were started from your address in the last hour. Please try again later, or drive one you already started.',
                 driven: 'Someone else is already driving this session. Please create a new one.',
             };
-            const reason = reasons[msg && msg.reason] || reasons.driven;
+            const reason = reasons[msg?.reason] || reasons.driven;
             $('#status-message').append(
                 $('<p>').text(reason).append('<br>Any changes you make will NOT be sent to riders.'),
             );
@@ -1410,15 +1437,15 @@ $(function () {
         // Each channel's settings as this page last sent them, or meant to while offline,
         // its volume and frequency moved along by its ramps
         const lastSent = {};
-        ['left', 'right'].forEach(function (channel) {
+        ['left', 'right'].forEach((channel) => {
             const $channelCol = $(`#${channel}-channel-column`);
 
             // helper function to assemble the data we want to send to the server,
             // including all signal generation parameters
             const getDataToSend = function () {
                 return {
-                    sessId: sessId,
-                    driverToken: driverToken,
+                    sessId,
+                    driverToken,
                     active: true,
                     volume: parseFloat($channelCol.find('input[name="volume"]').val()),
                     freq: parseFloat($channelCol.find('input[name="frequency"]').val()),
@@ -1443,8 +1470,8 @@ $(function () {
             // helper function to assemble the pain function data to send it to the server
             const getPainDataToSend = function () {
                 return {
-                    sessId: sessId,
-                    driverToken: driverToken,
+                    sessId,
+                    driverToken,
                     volume: 0.01 * parseFloat($('input[name="pain-volume"]').val()),
                     frequency: parseFloat($('input[name="pain-frequency"]').val()),
                     shockDuration: parseFloat($('input[name="pain-duration"]').val()),
@@ -1456,7 +1483,7 @@ $(function () {
             // register event listeners for applying changes, stopping a channel and using
             // the pain tool (total 6 events, 3 per channel)
             const channelNotSent = 'riders get these settings once it is back';
-            $(window).on('applied-' + channel, function () {
+            $(window).on(`applied-${channel}`, () => {
                 const data = getDataToSend();
                 data.active = true;
                 lastSent[channel] = data;
@@ -1464,7 +1491,7 @@ $(function () {
                 return false;
             });
 
-            $(window).on('stopped-' + channel, function () {
+            $(window).on(`stopped-${channel}`, () => {
                 const data = getDataToSend();
                 data.active = false;
                 lastSent[channel] = data;
@@ -1473,7 +1500,7 @@ $(function () {
             });
 
             // A ramp's progress, so a resend starts riders where the driver's ramp is
-            $(window).on('ramped-' + channel, function (e, values) {
+            $(window).on(`ramped-${channel}`, (e, values) => {
                 if (lastSent[channel]) Object.assign(lastSent[channel], values);
             });
 
@@ -1481,16 +1508,16 @@ $(function () {
             // reconnect: the fields may hold changes the driver has not applied, which
             // riders must not get. A channel this page has sent nothing for keeps what the
             // server has.
-            $(window).on('resend-' + channel, function () {
+            $(window).on(`resend-${channel}`, () => {
                 if (!lastSent[channel]) return false;
                 const data = { ...lastSent[channel], active: channelPlaying[channel] };
                 emitNow(channel, data, channelNotSent);
                 return false;
             });
 
-            $(window).on('pain-' + channel, function () {
+            $(window).on(`pain-${channel}`, () => {
                 const data = getPainDataToSend();
-                emitNow('pain-' + channel, data);
+                emitNow(`pain-${channel}`, data);
                 return false;
             });
         });

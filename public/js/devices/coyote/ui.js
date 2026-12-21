@@ -71,7 +71,7 @@
         let text;
         if (lastStatus === 'connected' && device.eStopped) {
             cls = 'estopped';
-            text = 'Status: E-STOPPED: press Resume to play again (connected to ' + (lastDeviceName || 'device') + ')';
+            text = `Status: E-STOPPED: press Resume to play again (connected to ${lastDeviceName || 'device'})`;
         } else if (lastStatus === 'connected' && isPausedWhilePlaying()) {
             cls = 'paused';
             text = "Status: Silent: the page's audio is paused. Click here to resume it";
@@ -80,7 +80,7 @@
                 disconnected: 'Status: Disconnected',
                 scanning: 'Status: Scanning...',
                 connecting: 'Status: Connecting...',
-                connected: 'Status: Connected to ' + (lastDeviceName || 'device'),
+                connected: `Status: Connected to ${lastDeviceName || 'device'}`,
             }[lastStatus];
         }
 
@@ -138,8 +138,7 @@
         // What keeps it silent goes first, so a closed panel shows it too
         const state = window.coyoteDevice.getState();
         const silent = window.coyoteDevice.eStopped ? '· E-STOPPED ' : isPausedWhilePlaying() ? '· audio paused ' : '';
-        summary.textContent = silent + '· A ' + state.intensityA + '/' + state.maxA + ' · B ' + state.intensityB + '/' +
-            state.maxA;
+        summary.textContent = `${silent}· A ${state.intensityA}/${state.maxA} · B ${state.intensityB}/${state.maxA}`;
         // Escape can E-STOP without a click here
         updateResumeButton();
     }
@@ -173,7 +172,7 @@
             console.error('Scan failed:', e);
             updateStatusUI('disconnected', null);
             if (e.message !== 'No device selected') {
-                panel.showError('Connection failed: ' + describeError(e));
+                panel.showError(`Connection failed: ${describeError(e)}`);
             }
         }
     };

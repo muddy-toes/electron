@@ -23,8 +23,8 @@ function drawSpectrum() {
         span = 10000;
     }
 
-    let startFreq = centerFreq - span / 2;
-    let stopFreq = centerFreq + span / 2;
+    const startFreq = centerFreq - span / 2;
+    const stopFreq = centerFreq + span / 2;
 
     strokeWeight(4);
     noFill();
@@ -43,22 +43,22 @@ function drawSpectrum() {
         noStroke();
         textAlign(LEFT, BASELINE);
         textSize(18);
-        text('Center: ' + centerFreq.toFixed(2) + ' Hz.', 20, 35);
-        text('Span: ' + span.toFixed(2) + ' Hz.', 20, 55);
+        text(`Center: ${centerFreq.toFixed(2)} Hz.`, 20, 35);
+        text(`Span: ${span.toFixed(2)} Hz.`, 20, 55);
     }
 }
 
 function drawSpectrumChannel(fft, startFreq, stopFreq) {
-    let spectrum = fft.analyze('db'); // NOTE: Without 'db' peak gets desctructively clipped to 255
-    let binWidth = sampleRate() / (2 * spectrum.length);
-    let iStart = Math.floor(startFreq / binWidth);
-    let iStop = Math.ceil(stopFreq / binWidth);
+    const spectrum = fft.analyze('db'); // NOTE: Without 'db' peak gets desctructively clipped to 255
+    const binWidth = sampleRate() / (2 * spectrum.length);
+    const iStart = Math.floor(startFreq / binWidth);
+    const iStop = Math.ceil(stopFreq / binWidth);
 
     beginShape();
     for (let i = iStart; i <= iStop; i++) {
-        let x = map(i * binWidth, startFreq, stopFreq, 0, width);
+        const x = map(i * binWidth, startFreq, stopFreq, 0, width);
         // let y = map(spectrum[i], 0, 255, height, 0); // without 'db', peaks get squashed
-        let y = map(spectrum[i], -63, -13, height, 0); // with 'db'
+        const y = map(spectrum[i], -63, -13, height, 0); // with 'db'
         vertex(x, y);
     }
     endShape();

@@ -2,7 +2,7 @@ import EmojiPicker from './emoji-picker.js';
 
 const DEFAULT_EMOJI = '\u2754\uFE0F';
 
-$(document).ready(function () {
+$(document).ready(() => {
     const currentEmoji = document.getElementById('current-emoji');
     const clearBtn = document.getElementById('emoji-clear-btn');
     const popup = document.getElementById('emoji-picker-popup');
@@ -16,7 +16,7 @@ $(document).ready(function () {
         const cfg = (typeof emojiPickerConfig !== 'undefined') ? emojiPickerConfig : {};
 
         const options = {
-            onEmojiClick: function (emoji) {
+            onEmojiClick(emoji) {
                 setEmoji(emoji.unicode);
                 closePicker();
             },
@@ -52,7 +52,7 @@ $(document).ready(function () {
         popup.classList.add('open');
 
         // close on outside click
-        setTimeout(function () {
+        setTimeout(() => {
             document.addEventListener('click', outsideClickHandler);
         }, 0);
     }
@@ -77,14 +77,14 @@ $(document).ready(function () {
         setEmoji(DEFAULT_EMOJI);
     }
 
-    clearBtn.addEventListener('click', function (e) {
+    clearBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         clearEmoji();
         closePicker();
     });
 
     // clicking the emoji itself also opens the picker
-    currentEmoji.addEventListener('click', function (e) {
+    currentEmoji.addEventListener('click', (e) => {
         e.stopPropagation();
         openPicker();
     });

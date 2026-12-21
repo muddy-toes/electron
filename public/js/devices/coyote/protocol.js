@@ -149,9 +149,8 @@ class CoyoteV3Protocol {
             return period;
         } else if (period <= 600) {
             return Math.round((period - 100) / 5 + 100);
-        } else {
-            return Math.round((period - 600) / 10 + 200);
         }
+        return Math.round((period - 600) / 10 + 200);
     }
 
     // Simple B0 command with same values for all 4 segments

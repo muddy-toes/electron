@@ -96,14 +96,14 @@ function drawScale() {
     translate(250, 150);
 
     // Scale marks only (no numbers)
-    let numTicks = 15; // More tick marks for finer resolution
+    const numTicks = 15; // More tick marks for finer resolution
 
     for (let i = 0; i <= numTicks; i++) {
-        let angle = map(i, 0, numTicks, PI, 0); // Half circle from left to right (top half)
-        let x1 = cos(angle) * 90;
-        let y1 = -sin(angle) * 90; // NEGATIVE for top half
-        let x2 = cos(angle) * 105;
-        let y2 = -sin(angle) * 105; // NEGATIVE for top half
+        const angle = map(i, 0, numTicks, PI, 0); // Half circle from left to right (top half)
+        const x1 = cos(angle) * 90;
+        const y1 = -sin(angle) * 90; // NEGATIVE for top half
+        const x2 = cos(angle) * 105;
+        const y2 = -sin(angle) * 105; // NEGATIVE for top half
 
         // Color coding - last few marks in red zone
         if (i > numTicks * 0.8) {
@@ -131,8 +131,8 @@ function drawNeedle(level) {
 
     // Convert level (0-100) to angle: 0% = PI (straight left), 100% = 0 (straight right)
     // But we need to reverse the direction so it goes upward (counter-clockwise)
-    let clampedLevel = constrain(level, 0, 100);
-    let angle = map(clampedLevel, 0, 100, PI, 0);
+    const clampedLevel = constrain(level, 0, 100);
+    const angle = map(clampedLevel, 0, 100, PI, 0);
     rotate(-angle); // NEGATIVE rotation for counter-clockwise movement
 
     // Needle shadow
@@ -174,13 +174,13 @@ function drawLabels(channel) {
 
 function drawLEDs(level) {
     // Peak LEDs
-    let ledY = 170;
-    let ledSpacing = 25;
-    let startX = 200;
+    const ledY = 170;
+    const ledSpacing = 25;
+    const startX = 200;
 
     for (let i = 0; i < 5; i++) {
-        let ledX = startX + i * ledSpacing;
-        let threshold = 60 + i * 8;
+        const ledX = startX + i * ledSpacing;
+        const threshold = 60 + i * 8;
 
         if (level > threshold) {
             if (i < 3) {

@@ -219,7 +219,7 @@ function assertReset(h) {
 
 function assertNoNaN(h, extra = []) {
     for (const message of [...h.messages(), ...extra]) {
-        assert.ok(!message.includes('NaN'), 'message contains NaN: ' + message);
+        assert.ok(!message.includes('NaN'), `message contains NaN: ${message}`);
     }
 }
 
@@ -389,7 +389,7 @@ test('4. V2: a drop during getCharacteristic with the link back connects with fr
     assert.equal(scan.error, null, scan.error && scan.error.message);
     assert.equal(h.coyote.connected, true);
     for (const name of ['service', 'charIntensity', 'charWaveA', 'charWaveB']) {
-        assert.equal(h.bt.isFresh(h.coyote[name]), true, name + ' is from after the drop');
+        assert.equal(h.bt.isFresh(h.coyote[name]), true, `${name} is from after the drop`);
     }
     assert.equal(h.lost.length, 0);
 });
@@ -558,7 +558,7 @@ for (const how of ['emergencyStop', 'stopAll']) {
 
         await h.tick(16);
         const packets = h.bt.packets();
-        assert.ok(packets.length >= 3, 'packets were sent: ' + packets.length);
+        assert.ok(packets.length >= 3, `packets were sent: ${packets.length}`);
         for (const packet of packets) assert.deepEqual(packet.bytes, zeroBytes(h));
 
         h.coyote.clearEmergencyStop();
@@ -739,7 +739,7 @@ test('18. a write that fails after its drop was reported leaves the dropped mess
 
     write.reject();
     await settle();
-    assert.equal(h.errors.length, 0, 'no send error over the dropped message: ' + h.errors.map(e => e.message));
+    assert.equal(h.errors.length, 0, `no send error over the dropped message: ${h.errors.map(e => e.message)}`);
 });
 
 // 19

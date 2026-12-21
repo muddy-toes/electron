@@ -1,4 +1,4 @@
-$(document).ready(function () {
+$(document).ready(() => {
     // A playlist session's page, or one with the traffic light turned off, has none
     const trafficLight = document.querySelector('#traffic-light');
     if (!trafficLight) return;

@@ -51,7 +51,7 @@ class AutomatedDriver {
             now +
                 (Math.random() * (this.bottlePromptingMax - this.bottlePromptingMin) + this.bottlePromptingMin) * 1000,
         );
-        if (this.verbose)
+        if (this.verbose) {
             logger(
                 '[%s] Automated driver setNextBottle min/max/next %o/%o/%o',
                 this.sessId,
@@ -59,6 +59,7 @@ class AutomatedDriver {
                 this.bottlePromptingMax,
                 parseInt((this.next_bottle - now) / 1000),
             );
+        }
     }
 
     updateVolume(channel, elapsedMinutes) {
@@ -193,7 +194,7 @@ class AutomatedDriver {
             rampRate: 0,
         };
 
-        electronState.getRiderSockets(this.sessId).forEach(function (s) {
+        electronState.getRiderSockets(this.sessId).forEach((s) => {
             s.emit(channelName, msg);
         });
         electronState.storeLastMessage(this.sessId, channelName, msg);
@@ -217,7 +218,7 @@ class AutomatedDriver {
             rampRate: 1,
         };
 
-        electronState.getRiderSockets(this.sessId).forEach(function (s) {
+        electronState.getRiderSockets(this.sessId).forEach((s) => {
             s.emit(channelName, msg);
         });
         electronState.storeLastMessage(this.sessId, channelName, msg);
@@ -226,12 +227,13 @@ class AutomatedDriver {
     processChannel(channel, channelName, otherChannel, elapsedMinutes, electronState) {
         // first, we consider the possibility of pain!
         if (Math.random() < (this.painProbability * 0.01) && elapsedMinutes > 0) {
-            if (electronState.getVerbose())
+            if (electronState.getVerbose()) {
                 logger(
                     '[%s] Automated driver is sending PAIN signal to the %s channel',
                     this.sessId,
                     channelName.toUpperCase(),
                 );
+            }
             this.processPain(channel, channelName, electronState);
             return;
         }
@@ -252,7 +254,7 @@ class AutomatedDriver {
 
         this.varyFrequency(channel, otherChannel.freq);
         this.emitToRiders(channel, channelName, electronState);
-        if (electronState.getVerbose())
+        if (electronState.getVerbose()) {
             logger(
                 '[%s] Automated driver made changes to the %s channel. Elapsed minutes: %f, remaining: %f',
                 this.sessId,
@@ -260,6 +262,7 @@ class AutomatedDriver {
                 elapsedMinutes.toFixed(2),
                 this.minutesRemaining(),
             );
+        }
     }
 
     processPain(channel, channelName, electronState) {
@@ -271,8 +274,8 @@ class AutomatedDriver {
             numberOfShocks: Math.round(this.painMinShocks + Math.random() * (this.painMaxShocks - this.painMinShocks)),
         };
 
-        electronState.getRiderSockets(this.sessId).forEach(function (s) {
-            s.emit('pain-' + channelName, msg);
+        electronState.getRiderSockets(this.sessId).forEach((s) => {
+            s.emit(`pain-${channelName}`, msg);
         });
     }
 
@@ -283,7 +286,7 @@ class AutomatedDriver {
         ) {
             const duration = parseInt(Math.random() * 5 + 5);
             this.setNextBottle();
-            if (electronState.getVerbose())
+            if (electronState.getVerbose()) {
                 logger(
                     '[%s] Automated driver sending bottle prompt for %ds.  Next eligible in %ds.  Elapsed minutes: %f, remaining: %f',
                     this.sessId,
@@ -292,7 +295,8 @@ class AutomatedDriver {
                     elapsedMinutes.toFixed(2),
                     this.minutesRemaining(),
                 );
-            electronState.getRiderSockets(this.sessId).forEach(function (s) {
+            }
+            electronState.getRiderSockets(this.sessId).forEach((s) => {
                 s.emit('bottle', { bottleDuration: duration });
             });
         }

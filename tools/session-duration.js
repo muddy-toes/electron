@@ -19,9 +19,8 @@ function formatDuration(ms) {
     } else if (minutes > 0) {
         const remainingSeconds = seconds % 60;
         return `${minutes}m ${remainingSeconds}s`;
-    } else {
-        return `${seconds}s`;
     }
+    return `${seconds}s`;
 }
 
 async function analyzeDuration() {

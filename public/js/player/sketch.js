@@ -101,7 +101,7 @@ let visualization = 'Waveform';
 // Handle onclick events from tablinks in player.html
 function selectVisualization(evt, vis) {
     // Get all elements with class="tablinks" and remove the class "active"
-    let tablinks = document.getElementsByClassName('tablinks');
+    const tablinks = document.getElementsByClassName('tablinks');
     for (let i = 0; i < tablinks.length; i++) {
         tablinks[i].className = tablinks[i].className.replace(' active', '');
     }

@@ -1,6 +1,6 @@
 // code that handles most of the UI and also takes care of creating the
 // waveforms according to the parameters selected by the user
-$(document).ready(function () {
+$(document).ready(() => {
     let currentPainToolChannel;
     // Whether a pain sequence is running, per channel: one channel's shocks do not hold
     // up the other's
@@ -87,13 +87,13 @@ $(document).ready(function () {
     initPainTool('left');
     initPainTool('right');
 
-    $('#clear-steps-help').on('click', function () {
+    $('#clear-steps-help').on('click', () => {
         const dialog = $('#clear-steps-help-dialog').dialog({
             autoOpen: true,
             width: 600,
             modal: true,
             buttons: {
-                Close: function () {
+                Close() {
                     dialog.dialog('close');
                 },
             },
@@ -103,11 +103,11 @@ $(document).ready(function () {
     function addListenerToApply(channelName, osc, ampModulator, freqModulator, ampModulator2) {
         const $channelCol = $(`#${channelName}-channel-column`);
 
-        $channelCol.find('.apply-btn').click(function () {
+        $channelCol.find('.apply-btn').click(() => {
             // window.applyChanges, which holds the change back during a pain sequence
             window.applyChanges(channelName);
             // send event to communication module can capture it
-            $(window).trigger('applied-' + channelName);
+            $(window).trigger(`applied-${channelName}`);
         });
     }
 
@@ -115,7 +115,7 @@ $(document).ready(function () {
     // controls or with nothing focused: in the session settings, a dialog or a device
     // panel, and on any button, Enter is that element's own, and it used to send both
     // channels, as the form stood, to every rider.
-    $('body').on('keyup', function (e) {
+    $('body').on('keyup', (e) => {
         if (e.key === 'Escape') {
             $('.channel-column .stop-btn').click();
         } else if (e.key === 'Enter' && enterApplies(e.target)) {
@@ -249,7 +249,7 @@ $(document).ready(function () {
         const attackSecs = tOn[ch] > 0 ? tAtt[ch] : START_FADE_SECS;
         rampGain(osc.envelope.gain, 1, attackSecs, fromSilence ? 0 : osc.envelope.gain.value);
         clearTimeout(onOffTimeouts[ch]);
-        onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(function () {
+        onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(() => {
             onOffCycle_Off(ch);
         }, tOn[ch] * 1000);
     }
@@ -260,7 +260,7 @@ $(document).ready(function () {
         // Off: fall silent over 5 ms and stay silent for tOff
         rampGain(osc.envelope.gain, 0, OFF_FADE_SECS);
         clearTimeout(onOffTimeouts[ch]);
-        onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(function () {
+        onOffTimeouts[ch] = noOnOffCycle(ch) ? null : setTimeout(() => {
             onOffCycle_On(ch);
         }, tOff[ch] * 1000);
     }
@@ -309,7 +309,7 @@ $(document).ready(function () {
         $('input[name=ramp-rate]').spinner('option', 'max', 10);
         $('.spinner-on-off').spinner(electronConfig.dataTypes['on-off']);
 
-        $('input[name=tatt], input[name=ton]').change(function (e) {
+        $('input[name=tatt], input[name=ton]').change((e) => {
             const $tgt = $(e.currentTarget);
             const $col = $tgt.parents('.channel-column').first();
             if (window.console) console.log('target %o col %o', $tgt, $col);
@@ -331,12 +331,12 @@ $(document).ready(function () {
         $('.slider-wrapper').each(function () {
             const targetFieldName = $(this).data('target-field');
             const sliderType = $(this).data('slider-type');
-            const targetField = $(this).parent().parent().find('input[name="' + targetFieldName + '"]');
+            const targetField = $(this).parent().parent().find(`input[name="${targetFieldName}"]`);
             const sliderOptions = jQuery.extend(
                 electronConfig.dataTypes[sliderType],
                 {
                     value: targetField.val(),
-                    slide: function (event, ui) {
+                    slide(event, ui) {
                         targetField.val(ui.value);
                     },
                 },
@@ -344,7 +344,7 @@ $(document).ready(function () {
 
             const currentSlider = $(this).slider(sliderOptions);
 
-            targetField.change(function () {
+            targetField.change(() => {
                 currentSlider.slider('value', targetField.val());
             });
         });
@@ -352,13 +352,13 @@ $(document).ready(function () {
 
 
     function initStopButtons() {
-        $('#left-channel-column .stop-btn').click(function () {
+        $('#left-channel-column .stop-btn').click(() => {
             stopChannel('left');
             // send event to communication module can capture it
             $(window).trigger('stopped-left');
         });
 
-        $('#right-channel-column .stop-btn').click(function () {
+        $('#right-channel-column .stop-btn').click(() => {
             stopChannel('right');
             // send event to communication module can capture it
             $(window).trigger('stopped-right');
@@ -372,7 +372,7 @@ $(document).ready(function () {
             width: 600,
             modal: true,
             buttons: {
-                'Start Shocks': function () {
+                'Start Shocks'() {
                     executePain(currentPainToolChannel, {
                         volume: 0.01 * parseFloat($('input[name="pain-volume"]').val()),
                         frequency: parseFloat($('input[name="pain-frequency"]').val()),
@@ -380,16 +380,16 @@ $(document).ready(function () {
                         shockDuration: parseFloat($('input[name="pain-duration"]').val()),
                         numberOfShocks: parseInt($('input[name="pain-number"]').val()),
                     });
-                    $(window).trigger('pain-' + currentPainToolChannel);
+                    $(window).trigger(`pain-${currentPainToolChannel}`);
                     dialog.dialog('close');
                 },
-                Cancel: function () {
+                Cancel() {
                     dialog.dialog('close');
                 },
             },
         });
 
-        $('#' + channelName + '-channel-column .pain-btn').click(function () {
+        $(`#${channelName}-channel-column .pain-btn`).click(() => {
             dialog.dialog('open');
             currentPainToolChannel = channelName;
         });
@@ -397,7 +397,7 @@ $(document).ready(function () {
 
 
     // object to store the latest ramp information that was applied
-    let rampInfo = {
+    const rampInfo = {
         left: {
             target: 50,
             rate: 0,
@@ -408,7 +408,7 @@ $(document).ready(function () {
         },
     };
 
-    let freqRampInfo = {
+    const freqRampInfo = {
         left: {
             rate: 0,
         },
@@ -418,8 +418,8 @@ $(document).ready(function () {
     };
 
     // monitor volume ramps every 100 ms
-    setInterval(function () {
-        ['left', 'right'].forEach(function (channelName) {
+    setInterval(() => {
+        ['left', 'right'].forEach((channelName) => {
             // Each channel apart: an error in one, as from a field that is not a number,
             // froze the other's ramps with it
             try {
@@ -465,7 +465,7 @@ $(document).ready(function () {
                 rampInfo[channelName].rate = 0;
                 ramped.rampRate = 0;
             }
-            $(window).trigger('ramped-' + channelName, [ramped]);
+            $(window).trigger(`ramped-${channelName}`, [ramped]);
 
             // Over the 100 ms to the next step. The on/off cycle shapes the envelope,
             // so the volume reaches the channel in either phase.
@@ -492,7 +492,7 @@ $(document).ready(function () {
             $channelCol.find('input[name="frequency"]').val(freq.toFixed(1));
             noteRamped(channelName, 'frequency', freq.toFixed(1));
             $channelCol.find('input[name="frequency"]').change();
-            $(window).trigger('ramped-' + channelName, [ramped]);
+            $(window).trigger(`ramped-${channelName}`, [ramped]);
 
             // Sets the base frequency only: an FM modulator stays connected to it
             if (!isNaN(freq)) {

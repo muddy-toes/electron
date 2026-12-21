@@ -167,7 +167,7 @@ class ElectronState {
             const sessionflags = this.getSessionFlags(sessId);
             this.driverSockets[sessId].emit('updateFlags', sessionflags);
             if (this.riders[sessId]) {
-                this.riders[sessId].forEach(function (s) {
+                this.riders[sessId].forEach((s) => {
                     s.emit('updateFlags', sessionflags);
                 });
             }
@@ -188,8 +188,9 @@ class ElectronState {
         this.sweepStaleSessions();
 
         this.logActiveSessionCount();
-        if (this.config.memoryMonitor)
+        if (this.config.memoryMonitor) {
             logger('[%s] memoryMonitor: cleanupSessionData %o', sessId, process.memoryUsage());
+        }
     }
 
     // A session nobody is in: no driver, none who may still reconnect, no automated
@@ -315,7 +316,7 @@ class ElectronState {
             } catch (_e) {
                 name = session.driver_name || sessId;
             }
-            return { sessId: sessId, name: name, riders: ridercount };
+            return { sessId, name, riders: ridercount };
         });
     }
 
@@ -371,9 +372,8 @@ class ElectronState {
     validateRider(sessId, socket) {
         if (this.riders[sessId]) {
             return this.riders[sessId].includes(socket);
-        } else {
-            return false;
         }
+        return false;
     }
 
     getRiderSockets(sessId) {
@@ -452,8 +452,9 @@ class ElectronState {
 
         this.updateMessageStamps(sessId);
 
-        if (this.config.memoryMonitor)
+        if (this.config.memoryMonitor) {
             logger('[%s] memoryMonitor: clearLastMessages %o', sessId, process.memoryUsage());
+        }
     }
 
     updateMessageStamps(sessId, channel = null) {
@@ -637,8 +638,9 @@ class ElectronState {
                     this.cleanupSessionData(sessId);
                 }
 
-                if (this.config.memoryMonitor)
+                if (this.config.memoryMonitor) {
                     logger('[%s] memoryMonitor: onDisconnect-rider-left %o', sessId, process.memoryUsage());
+                }
             }
         }
 
@@ -670,14 +672,15 @@ class ElectronState {
 
             this.statement('UPDATE sessions SET driver_token = NULL WHERE sess_id = ?').run(sessId);
             if (this.riders[sessId] && this.riders[sessId].length > 0) {
-                this.riders[sessId].forEach(function (s) {
+                this.riders[sessId].forEach((s) => {
                     const rider_ip = s.handshake.headers['x-forwarded-for'] || s.handshake.address;
                     logger('[%s] Send driverLost to rider at %s', sessId, rider_ip);
                     s.emit('driverLost');
                 });
 
-                if (this.config.memoryMonitor)
+                if (this.config.memoryMonitor) {
                     logger('[%s] memoryMonitor: onDisconnect-driver-lost %o', sessId, process.memoryUsage());
+                }
             } else {
                 logger('[%s] Driver left, no riders present, ending session', sessId);
                 this.cleanupSessionData(sessId);
@@ -712,9 +715,8 @@ class ElectronState {
             this.setSessionFlag(sessId, 'driverComments', automatedDriverConfig['driverComments']);
             this.automatedDrivers[sessId].run(this);
             return true;
-        } else {
-            return false;
         }
+        return false;
     }
 
     unregisterAutomatedDriver(sessId) {
@@ -764,7 +766,7 @@ class ElectronState {
     forRiders(message) {
         const m = { ...message };
         if (!this.config?.features?.promode) {
-            this.config?.promodeKeys?.forEach(function (key) {
+            this.config?.promodeKeys?.forEach((key) => {
                 delete m[key];
             });
         }

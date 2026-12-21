@@ -141,7 +141,7 @@ function renderSummary(state, ending) {
         const silent = twoB.eStopped ? '· E-STOPPED ' : paused ? '· audio paused ' : '';
         const knobs = state.volumeA === null
             ? ''
-            : '· A ' + knobText(state.volumeA) + ' · B ' + knobText(state.volumeB);
+            : `· A ${knobText(state.volumeA)} · B ${knobText(state.volumeB)}`;
         summary = (silent + knobs).trim();
         tone = isPlayable(state) && twoB.playing && !paused ? 'ok' : 'warn';
     }
@@ -157,7 +157,7 @@ function modeOf(state) {
     if (state.supply?.kind === 'switchedOff') return ['warn', 'Switch the 2B on'];
     if (state.mode === null) return ['warn', 'Waiting for the 2B'];
     if (state.mode === 'bridge') return state.playing ? ['ok', 'In Bridge'] : ['warn', 'In Bridge: press Start output'];
-    return ['warn', 'In ' + (MODE_LABELS[state.mode] || 'an unknown mode') + ': switch the 2B to Bridge'];
+    return ['warn', `In ${MODE_LABELS[state.mode] || 'an unknown mode'}: switch the 2B to Bridge`];
 }
 
 function isPlayable(state) {
@@ -166,7 +166,7 @@ function isPlayable(state) {
 
 function factsText(state) {
     const facts = [];
-    if (state.version) facts.push('firmware ' + state.version);
+    if (state.version) facts.push(`firmware ${state.version}`);
     const supply = supplyText(state.supply);
     if (supply) facts.push(supply);
     return facts.join(' · ');
@@ -184,9 +184,9 @@ function showKnob(svg, letter, volume) {
     const share = volume === null ? 0 : Math.min(volume / KNOB_TOP, 1);
     const text = knobText(volume);
     const arc = (KNOB_ARC * share).toFixed(1);
-    svg.querySelector('.value').setAttribute('stroke-dasharray', arc + ' ' + KNOB_CIRCUMFERENCE.toFixed(1));
+    svg.querySelector('.value').setAttribute('stroke-dasharray', `${arc} ${KNOB_CIRCUMFERENCE.toFixed(1)}`);
     svg.querySelector('text').textContent = text;
-    svg.setAttribute('aria-label', volume === null ? 'Knob ' + letter : 'Knob ' + letter + ' at ' + text);
+    svg.setAttribute('aria-label', volume === null ? `Knob ${letter}` : `Knob ${letter} at ${text}`);
 }
 
 // The box's supply as the strip shows it, from the firmware's thresholds.
@@ -199,7 +199,7 @@ function supplyText(supply) {
         case 'empty':
             return 'Battery empty';
         case 'battery':
-            return 'Battery ' + supply.percent + '%';
+            return `Battery ${supply.percent}%`;
         default:
             return '';
     }
@@ -207,16 +207,16 @@ function supplyText(supply) {
 
 function showMinimum() {
     for (const letter of ['a', 'b']) {
-        const value = device().settings['minimum' + letter.toUpperCase()];
-        $('twob-minimum-' + letter).value = value;
-        $('twob-minimum-' + letter + '-display').textContent = value + '%';
+        const value = device().settings[`minimum${letter.toUpperCase()}`];
+        $(`twob-minimum-${letter}`).value = value;
+        $(`twob-minimum-${letter}-display`).textContent = `${value}%`;
     }
 }
 
 function showStartRamp() {
     const seconds = device().settings.startRampSeconds;
     $('twob-start-ramp').value = seconds;
-    $('twob-start-ramp-display').textContent = seconds.toFixed(1) + ' s';
+    $('twob-start-ramp-display').textContent = `${seconds.toFixed(1)} s`;
 }
 
 // While the page's audio is paused, the status line resumes it
@@ -260,7 +260,7 @@ window.twoBDisconnect = async function () {
         await device().disconnect();
     } catch (e) {
         console.error('2B disconnect failed:', e);
-        panel?.showError('Disconnect failed: ' + describeError(e));
+        panel?.showError(`Disconnect failed: ${describeError(e)}`);
     }
 };
 
