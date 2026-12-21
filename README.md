@@ -36,7 +36,7 @@ Listeners can always stop the sound on their own end with their STOP button or E
 
 Copy `config.js-dist` to `config.js` and edit it to specify your site preferences.  Options are documented in the file.
 
-Two settings can also come from the environment, which is how a container sets them: `DB_PATH`, the database file, and `TRUST_PROXY`, the proxies in front of the server. See [DEPLOY.md](DEPLOY.md).
+Two settings can also come from the environment, which is how a container sets them: `DB_PATH`, the database file, and `TRUST_PROXY`, the proxies in front of the server. See [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Upgrading
 
@@ -48,7 +48,7 @@ If you see a `NODE_MODULE_VERSION` mismatch error for `better-sqlite3` on startu
 
 ## Cloud deployment
 
-See [DEPLOY.md](DEPLOY.md) for instructions.
+See [docs/DEPLOY.md](docs/DEPLOY.md) for instructions.
 
 ## SmartStim4 file support
 
@@ -153,7 +153,7 @@ emojiPicker: {
 
 **Emoji Tab Builder** - Building the unicode arrays for `customTabs` by hand is tedious. Visit `/emoji-tab-builder.html` on your running server to use an interactive tool: click emoji from the picker to collect them in a textarea, rearrange or remove as needed, then hit "Generate Array" to get a JSON array of unicode escapes ready to paste into your config.
 
-For complete picker documentation including theming and reuse outside of electron, see [EMOJI-PICKER.md](EMOJI-PICKER.md).
+For complete picker documentation including theming and reuse outside of electron, see [docs/EMOJI-PICKER.md](docs/EMOJI-PICKER.md).
 
 # Devices
 
