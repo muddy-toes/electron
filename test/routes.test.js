@@ -175,6 +175,30 @@ test('the page scripts, the shared ranges, styles, fonts, images and standalone 
     assert.equal((await get('/js/no-such-file.js')).status, 404);
 });
 
+test("every page runs only the site's own scripts, none inline, but the analyzer, which may use its CDNs", async () => {
+    for (
+        const url of [
+            '/',
+            '/player/drive/csptest001',
+            '/player/play/solo',
+            '/config-automated-driver',
+            '/emoji-tab-builder/',
+        ]
+    ) {
+        const res = await get(url);
+        const csp = res.headers.get('content-security-policy');
+        assert.match(csp, /(^|;)script-src 'self';/, url);
+        assert.match(csp, /script-src-attr 'none'/, url);
+        // A script with no src would not run: only the JSON settings block may be inline
+        const html = await res.text();
+        const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>/g)].map((m) => m[1]);
+        assert.deepEqual(inline.filter((attrs) => !/type="application\/json"/.test(attrs)), [], url);
+        assert.doesNotMatch(html, /\son[a-z]+="/, `${url} has an inline handler`);
+    }
+    const analyzer = (await get('/analyze/')).headers.get('content-security-policy');
+    assert.match(analyzer, /script-src 'self' 'unsafe-eval' https:\/\/cdn\.tailwindcss\.com/);
+});
+
 test("the emoji tab builder's old address leads to its folder", async () => {
     const res = await get('/emoji-tab-builder.html');
     assert.equal(res.status, 301);

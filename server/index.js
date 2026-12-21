@@ -126,10 +126,39 @@ function version() {
 // middleware we need for form submission
 app.use(express.urlencoded({ extended: false }));
 
-// Security headers via helmet
-app.use(helmet({
-    contentSecurityPolicy: false, // Disable CSP as it would break inline scripts
-}));
+// Security headers via helmet, with a Content-Security-Policy: the pages run only the
+// site's own scripts, none inline. Inline styles stay allowed, as the markup sets
+// style attributes. p5.sound runs its clock in a worker from a blob: URL. Requests are
+// not upgraded to https, as a server on a home network is reached over http.
+const PAGE_CSP = {
+    useDefaults: false,
+    directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        scriptSrcAttr: ["'none'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        fontSrc: ["'self'"],
+        connectSrc: ["'self'"],
+        mediaSrc: ["'self'", 'blob:'],
+        workerSrc: ["'self'", 'blob:'],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        frameAncestors: ["'self'"],
+    },
+};
+// The script analyzer loads Tailwind, Plotly and html2canvas from their CDNs, and
+// Plotly 1.x compiles code with eval when it loads. The analyzer has no session or
+// socket: only it gets those.
+const ANALYZER_CDNS = ['https://cdn.tailwindcss.com', 'https://cdn.plot.ly', 'https://cdnjs.cloudflare.com'];
+const ANALYZER_CSP = {
+    ...PAGE_CSP,
+    directives: { ...PAGE_CSP.directives, scriptSrc: ["'self'", "'unsafe-eval'", ...ANALYZER_CDNS] },
+};
+const pageHelmet = helmet({ contentSecurityPolicy: PAGE_CSP });
+const analyzerHelmet = helmet({ contentSecurityPolicy: ANALYZER_CSP });
+app.use((req, res, next) => (req.path.startsWith('/analyze') ? analyzerHelmet : pageHelmet)(req, res, next));
 
 // Rate limiting for automated session creation
 const rateLimitConfig = securityConfig.rateLimit || {};
