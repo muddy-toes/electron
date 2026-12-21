@@ -1,57 +1,24 @@
 /*
  * The light and dark themes, with the toggler in each page's header, the choice
- * remembered in a cookie.
+ * remembered in a cookie. The server sends each page in the theme picked, or with none
+ * picked in the system's (the dark stylesheet's media, in partials/head.ejs): the toggle
+ * flips the one showing.
  */
 
-let lightTheme = true;
+const THEME_COOKIE_DAYS = 30;
+
 function toggleTheme() {
-    const darkmodeStylesheet = document.getElementById('darkmode-stylesheet');
-
-    if (lightTheme) {
-        lightTheme = false;
-        darkmodeStylesheet.href = '/css/styles-dark.css';
-        setThemeCookie('dark', 30); // Save the user's choice in a cookie
-    } else {
-        lightTheme = true;
-        darkmodeStylesheet.href = '';
-        setThemeCookie('light', 30); // Save the user's choice in a cookie
-    }
+    const stylesheet = document.getElementById('darkmode-stylesheet');
+    const dark = !window.matchMedia(stylesheet.media).matches;
+    stylesheet.media = dark ? 'all' : 'not all';
+    setThemeCookie(dark ? 'dark' : 'light', THEME_COOKIE_DAYS);
 }
-
-function loadTheme() {
-    const savedTheme = getThemeCookie();
-    if (savedTheme) {
-        if (savedTheme === 'dark') {
-            lightTheme = true;
-        } else {
-            lightTheme = false;
-        }
-        toggleTheme();
-    }
-}
-
 
 function setThemeCookie(value, days) {
-    const name = 'theme';
-    const d = new Date();
-    d.setTime(d.getTime() + (days * 24 * 60 * 60 * 1000));
-    const expires = `expires=${d.toUTCString()}`;
-    document.cookie = `${name}=${value};${expires};path=/`;
-}
-
-function getThemeCookie() {
-    const name = 'theme';
-    const nameEQ = `${name}=`;
-    const ca = document.cookie.split(';');
-    for (let i = 0; i < ca.length; i++) {
-        let c = ca[i];
-        while (c.charAt(0) === ' ') c = c.substring(1, c.length);
-        if (c.indexOf(nameEQ) === 0) return c.substring(nameEQ.length, c.length);
-    }
-    return null;
+    const expires = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toUTCString();
+    document.cookie = `theme=${value};expires=${expires};path=/;SameSite=Lax`;
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    loadTheme();
     document.getElementById('theme-toggler')?.addEventListener('click', toggleTheme);
 });

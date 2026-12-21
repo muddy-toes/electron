@@ -14,7 +14,9 @@
 <% for (const href of locals.styles || []) { %>
 <link rel="stylesheet" href="<%= href %>">
 <% } %>
-<link rel="stylesheet" href="" id='darkmode-stylesheet'>
+<%# The dark theme: as picked (theme, from the cookie), or else as the system's %>
+<link rel="stylesheet" href="/css/styles-dark.css" id="darkmode-stylesheet"
+  media="<%= locals.theme === 'dark' ? 'all' : locals.theme === 'light' ? 'not all' : '(prefers-color-scheme: dark)' %>">
 
 <script src="/js/vendor/jquery-3.7.1.min.js"></script>
 <% for (const src of locals.scripts || []) { %>

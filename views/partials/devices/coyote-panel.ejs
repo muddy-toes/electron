@@ -56,17 +56,17 @@
                 </div>
                 <div class="coyote-freq-mapping">
                     <div class="coyote-freq-option" id="coyote-freq-fixed-option" data-freq-mode="fixed">
-                        <input type="checkbox" id="coyote-freq-fixed-check">
-                        <input type="number" id="coyote-freq-low" min="10" max="3000" value="300" data-setting="freqBandLow">
+                        <input type="checkbox" id="coyote-freq-fixed-check" aria-label="Map the frequency over a fixed band">
+                        <input type="number" id="coyote-freq-low" aria-label="Band from, in Hz" min="10" max="3000" value="300" data-setting="freqBandLow">
                         <span>to</span>
-                        <input type="number" id="coyote-freq-high" min="10" max="3000" value="700" data-setting="freqBandHigh">
+                        <input type="number" id="coyote-freq-high" aria-label="Band to, in Hz" min="10" max="3000" value="700" data-setting="freqBandHigh">
                         <span>Hz</span>
                     </div>
                     <div class="coyote-freq-divider">- or -</div>
                     <div class="coyote-freq-option" id="coyote-freq-centered-option" data-freq-mode="centered">
-                        <input type="checkbox" id="coyote-freq-centered-check">
+                        <input type="checkbox" id="coyote-freq-centered-check" aria-label="Map the frequency over a band centred on the channel's">
                         <span>Width:</span>
-                        <input type="number" id="coyote-freq-width" min="10" max="2000" value="200" data-setting="freqCenterWidth">
+                        <input type="number" id="coyote-freq-width" aria-label="Band width, in Hz" min="10" max="2000" value="200" data-setting="freqCenterWidth">
                         <span>Hz</span>
                     </div>
                 </div>

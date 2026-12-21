@@ -78,6 +78,7 @@ const moduleScripts = [
     'public/js/emoji-tab-builder.js',
     'public/js/player/**/*.js',
     'public/js/pro-mode.js',
+    'public/js/select-menus.js',
     'public/js/themes.js',
     'public/js/traffic-light.js',
 ];

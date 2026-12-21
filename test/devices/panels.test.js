@@ -83,3 +83,15 @@ test("an open panel's max keys move its max one step a press, and pass over a ke
     doc.dispatchEvent(new page.window.Event('keydown', { bubbles: true }));
     assert.deepEqual(page.errors, [], 'a keydown with no key is passed over');
 });
+
+test("the channels' select menus are named by their labels", async (t) => {
+    const page = await loadPlayer({ features: { promode: true } });
+    t.after(() => page.close());
+    const doc = page.window.document;
+    const boxes = [...doc.querySelectorAll('[role=combobox]')];
+    assert.equal(boxes.length, 6);
+    const names = boxes.map((box) =>
+        doc.getElementById(box.getAttribute('aria-labelledby'))?.textContent.replace(/\s+/g, ' ')
+    );
+    assert.deepEqual(names, ['A.M. Type', 'A.M. Type 2', 'F.M. Type', 'A.M. Type', 'A.M. Type 2', 'F.M. Type']);
+});

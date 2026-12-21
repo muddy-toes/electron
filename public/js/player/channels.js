@@ -6,6 +6,7 @@
 
 import { CHANNEL_LIMITS, CONTROLS, PAIN_LIMITS } from '/shared/limits.js';
 import { loadPromode, proModeField } from '../pro-mode.js';
+import { makeSelectMenus } from '../select-menus.js';
 import {
     fadeOutAndStop,
     fModL,
@@ -73,7 +74,7 @@ export function initChannels() {
     initSpinners();
     initSliders();
     initStopButtons();
-    $('select.selectmenu').selectmenu();
+    makeSelectMenus($('select.selectmenu'));
 
     loadPromode();
 

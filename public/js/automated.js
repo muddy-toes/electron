@@ -3,6 +3,7 @@
  */
 
 import { CONTROLS } from '/shared/limits.js';
+import { makeSelectMenus } from './select-menus.js';
 
 $(document).ready(() => {
     function initSpinners() {
@@ -59,5 +60,5 @@ $(document).ready(() => {
 
     initValidation();
     initSpinners();
-    $('select').selectmenu();
+    makeSelectMenus($('select'));
 });

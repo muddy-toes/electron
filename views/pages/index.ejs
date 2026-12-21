@@ -1,5 +1,5 @@
 <!doctype html>
-<html>
+<html lang="en">
 
 <head>
   <%- include('../partials/head', { modules: ['/js/home.js'] }) %>
@@ -14,7 +14,7 @@
           <h1>Join Session</h1>
           <p>Join an existing session created by a driver using the Session ID provided by them.</p>
           <div class="form-row">
-            <input type="text" id="session-id" maxlength="10" placeholder="Session ID">
+            <input type="text" id="session-id" maxlength="10" placeholder="Session ID" aria-label="Session ID">
           </div>
         </div>
         <p id="join-session-warning-text" style="display:none">That session does not exist!</p>

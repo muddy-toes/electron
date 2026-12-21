@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const { JSDOM } = require('jsdom');
 
 const ROOT = path.join(__dirname, '..', '..');
 let dir;
@@ -193,6 +194,18 @@ test('no page gives two elements the same id', async () => {
     }
 });
 
+test("every form field on the site's own pages has a label, or a name of its own", async () => {
+    for (const url of ['/', '/player/drive/labeltest1', '/player/play/solo', '/config-automated-driver']) {
+        const doc = new JSDOM(await (await get(url)).text()).window.document;
+        const fields = [...doc.querySelectorAll('input:not([type=hidden]), select, textarea')];
+        assert.ok(fields.length > 0, url);
+        const unnamed = fields.filter((el) =>
+            !(el.labels?.length || el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.title)
+        );
+        assert.deepEqual(unnamed.map((el) => el.id || el.name), [], url);
+    }
+});
+
 test("every page runs only the site's own scripts, none inline, but the analyzer, which may use its CDNs", async () => {
     for (
         const url of [
@@ -216,6 +229,18 @@ test("every page runs only the site's own scripts, none inline, but the analyzer
     }
     const analyzer = (await get('/analyze/')).headers.get('content-security-policy');
     assert.match(analyzer, /script-src 'self' 'unsafe-eval' https:\/\/cdn\.tailwindcss\.com/);
+});
+
+test("pages come in the theme picked in the cookie, or else in the system's", async () => {
+    const media = async (cookie) => {
+        const res = await fetch(`${base}/`, { headers: cookie ? { cookie } : {} });
+        return /id="darkmode-stylesheet"\s+media="([^"]*)"/.exec(await res.text())?.[1];
+    };
+    assert.equal(await media(null), '(prefers-color-scheme: dark)');
+    assert.equal(await media('theme=dark'), 'all');
+    assert.equal(await media('other=1; theme=light'), 'not all');
+    assert.equal(await media('theme=purple'), '(prefers-color-scheme: dark)');
+    assert.equal(await media('notheme=dark'), '(prefers-color-scheme: dark)');
 });
 
 test("the analyzer's and the emoji tab builder's old addresses lead to them", async () => {

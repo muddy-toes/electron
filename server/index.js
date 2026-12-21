@@ -126,6 +126,13 @@ function version() {
 // middleware we need for form submission
 app.use(express.urlencoded({ extended: false }));
 
+// The theme the visitor picked, from the cookie themes.js sets: the pages are sent in
+// it, rather than switched to it once they show. Unset, they follow the system's.
+app.use((req, res, next) => {
+    res.locals.theme = /(?:^|;\s*)theme=(dark|light)(?:;|$)/.exec(req.headers.cookie || '')?.[1] ?? null;
+    next();
+});
+
 // Security headers via helmet, with a Content-Security-Policy: the pages run only the
 // site's own scripts, none inline. Inline styles stay allowed, as the markup sets
 // style attributes. p5.sound runs its clock in a worker from a blob: URL, and loads its
