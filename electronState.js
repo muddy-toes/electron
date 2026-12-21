@@ -199,8 +199,9 @@ class ElectronState {
     }
 
     endSession(sessId) {
-        // Save session script file if enabled
-        if (this.config.savedSessionsPath && ! this.automatedDrivers[sessId]) {
+        // Save session script file if enabled. Not an automated session's: one left from
+        // before a restart has no driver in automatedDrivers to say so, but its ID does.
+        if (this.config.savedSessionsPath && ! this.automatedDrivers[sessId] && ! sessId.startsWith('AUTO')) {
             try {
                 const sessionMessages = this.getSessionMessages(sessId);
                 if (sessionMessages !== 'No messages stored') {

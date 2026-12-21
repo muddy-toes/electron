@@ -219,6 +219,21 @@ test('after a restart, an automated session ends at once and its riders are turn
     assert.equal(rider.sentNamed('riderRejected').length, 1);
 });
 
+test('an automated session ended by a restart is not saved as a recording', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+    t.mock.method(console, 'log', () => {});
+    const dbPath = tempDbPath(t);
+    const saved = path.join(path.dirname(dbPath), 'saved');
+    const before = startServer(t, { dbPath, savedSessionsPath: saved });
+    before.state.startAutomatedDriver('AUTO123456', { publicSession: true, proMode: false, driverComments: '' });
+    before.state.storeLastMessage('AUTO123456', 'left', { active: true, volume: 40 });
+    before.state.close();
+
+    const after = startServer(t, { dbPath, savedSessionsPath: saved });
+    assert.equal(after.state.sessionActive('AUTO123456'), false);
+    assert.deepEqual(fs.existsSync(saved) ? fs.readdirSync(saved) : [], []);
+});
+
 test('a channel update reaches riders with the fields the player reads, and no others', (t) => {
     const server = startServer(t);
     const { driver, token } = drive(server, 'channels01');
