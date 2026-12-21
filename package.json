@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "format": "dprint fmt",
     "format:check": "dprint check",
-    "test": "node --test --test-timeout=10000 test/"
+    "test": "node --experimental-vm-modules --test --test-timeout=10000 test/"
   },
   "dependencies": {
     "better-sqlite3": "^13.2",

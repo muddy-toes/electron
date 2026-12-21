@@ -8,6 +8,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const ejs = require('ejs');
 const { JSDOM, VirtualConsole, requestInterceptor } = require('jsdom');
 const { FakeAudioContext, FakeOfflineAudioContext, FakeAudioParam, FakeAudioNode, FakeOscillator } = require(
@@ -198,6 +199,44 @@ function labeller(win) {
     };
 }
 
+// jsdom runs no module scripts. The page's are taken out of its HTML and run, in their
+// order, where a browser runs them: after the classic scripts, before DOMContentLoaded,
+// from one classic script that takes their place at the end of the body. They run as ES
+// modules, in the page's own context, with node:vm's SourceTextModule, which needs
+// --experimental-vm-modules (npm test passes it).
+const MODULE_SCRIPT = /[ \t]*<script type="module" src="([^"]+)"><\/script>\n?/g;
+const RUN_MODULES = '/__run-modules.js';
+
+function takeModuleScripts(html) {
+    const entries = [];
+    const rest = html.replace(MODULE_SCRIPT, (_, src) => {
+        entries.push(new URL(src, ORIGIN).href);
+        return '';
+    });
+    if (entries.length === 0) return { html, entries };
+    if (!vm.SourceTextModule) throw new Error('The page has module scripts: run node with --experimental-vm-modules');
+    return { html: rest.replace('</body>', `<script src="${RUN_MODULES}"></script>\n</body>`), entries };
+}
+
+// The modules from each entry on, read from public/ and linked in context
+async function linkModules(context, entries) {
+    const modules = new Map();
+    const load = (url) => {
+        if (!modules.has(url)) {
+            const file = path.join(PUBLIC, decodeURIComponent(new URL(url).pathname));
+            modules.set(url, new vm.SourceTextModule(fs.readFileSync(file, 'utf8'), { context, identifier: url }));
+        }
+        return modules.get(url);
+    };
+    const roots = entries.map(load);
+    for (const module of roots) {
+        if (module.status === 'unlinked') {
+            await module.link((specifier, referrer) => load(new URL(specifier, referrer.identifier).href));
+        }
+    }
+    return roots;
+}
+
 // Loads the player page at /player/<mode>/<sessId>. Returns the window, the clock, the
 // fake socket and the log, which only holds what happened after the page had loaded
 // unless `fromStart`.
@@ -218,11 +257,24 @@ async function loadPlayer({ mode = 'play', sessId = 'reference1', features = {},
     virtualConsole.on('jsdomError', (e) => errors.push(e.stack || String(e)));
     virtualConsole.on('error', (...args) => errors.push(args.map(String).join(' ')));
 
-    const html = renderPlayer({ ...DEFAULT_FEATURES, ...features });
+    const { html, entries } = takeModuleScripts(renderPlayer({ ...DEFAULT_FEATURES, ...features }));
+    // The module scripts' place: linked first, then run as the page reaches it. A module
+    // body runs as evaluate() is called, so they run in order and before the next script.
+    const runModules = requestInterceptor(async (request) => {
+        if (new URL(request.url).pathname !== RUN_MODULES) return undefined;
+        const roots = await linkModules(dom.getInternalVMContext(), entries);
+        dom.window.__runModules = () => {
+            for (const module of roots) {
+                module.evaluate().catch((e) => errors.push(e.stack || String(e)));
+            }
+        };
+        return new Response('__runModules();', { status: 200, headers: { 'content-type': 'text/javascript' } });
+    });
+    // Asked for only once the page is parsed, so dom is set by then
     const dom = new JSDOM(html, {
         url: `${ORIGIN}/player/${mode}/${sessId}`,
         runScripts: 'dangerously',
-        resources: { interceptors: [serveLocally] },
+        resources: { interceptors: [runModules, serveLocally] },
         virtualConsole,
         beforeParse(win) {
             win.setTimeout = (fn, ms, ...a) => clock.setTimeout(fn, ms, ...a);
