@@ -44,7 +44,7 @@ import {
     containsVendorStatusLine,
     VENDOR_PROBE,
     FrameReader,
-} from "./two-b-protocol.js";
+} from "./protocol.js";
 
 
 const STALL_MILLISECONDS = 1000;

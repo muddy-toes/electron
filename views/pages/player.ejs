@@ -32,15 +32,15 @@
   <script src="https://code.jquery.com/jquery-2.2.4.min.js" integrity="sha256-BbhdlvQf/xTY9gja0Dq3HiwQF8LaCRTXxZKRutelT44=" crossorigin="anonymous"></script>
   <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js" integrity="sha256-VazP97ZCwtekAsvgPBSUwPFKdrwD3unUfSGVYrahUqU=" crossorigin="anonymous"></script>
   <script src="/socket.io/socket.io.js" type="application/javascript"></script>
-  <script src="/js/p5.min.js"></script>
-  <script src="/js/addons/p5.dom.min.js"></script>
-  <script src="/js/addons/p5.sound.min.js"></script>
-  <script src="/js/visualization.lissajous.js"></script>
-  <script src="/js/visualization.spectrum.js"></script>
-  <script src="/js/visualization.vumeter.js"></script>
-  <script src="/js/visualization.vugauges.js"></script>
-  <script src="/js/visualization.waveform.js"></script>
-  <script src="/js/sketch.js"></script>
+  <script src="/js/vendor/p5.min.js"></script>
+  <script src="/js/vendor/p5.dom.min.js"></script>
+  <script src="/js/vendor/p5.sound.min.js"></script>
+  <script src="/js/player/visualization/lissajous.js"></script>
+  <script src="/js/player/visualization/spectrum.js"></script>
+  <script src="/js/player/visualization/vumeter.js"></script>
+  <script src="/js/player/visualization/vugauges.js"></script>
+  <script src="/js/player/visualization/waveform.js"></script>
+  <script src="/js/player/sketch.js"></script>
   <script src="/js/themes.js"></script>
   <script src="/js/promode.js"></script>
 
@@ -374,8 +374,8 @@
   </div>
 
   <script src="/js/config.js"></script>
-  <script src="/js/electron.js"></script>
-  <script src="/js/communication.js"></script>
+  <script src="/js/player/electron.js"></script>
+  <script src="/js/player/communication.js"></script>
   <% if (features['trafficLight']) { %>
   <script src="/js/trafficlight.js"></script>
   <% } %>
@@ -383,18 +383,18 @@
   <script type="module" src="/js/emojiresponse.js"></script>
   <% } %>
   <% if (features['coyote'] || features['twobridge']) { %>
-  <script src="/js/oscillator-sample.js"></script>
-  <script src="/js/device-output.js"></script>
-  <script src="/js/device-panel.js"></script>
+  <script src="/js/devices/oscillator-sample.js"></script>
+  <script src="/js/devices/device-output.js"></script>
+  <script src="/js/devices/device-panel.js"></script>
   <% } %>
   <% if (features['twobridge']) { %>
-  <script type="module" src="/js/twob-device.js"></script>
-  <script type="module" src="/js/twob-ui.js"></script>
+  <script type="module" src="/js/devices/twob/device.js"></script>
+  <script type="module" src="/js/devices/twob/ui.js"></script>
   <% } %>
   <% if (features['coyote']) { %>
-  <script src="/js/coyote-protocol.js"></script>
-  <script src="/js/coyote.js"></script>
-  <script src="/js/coyote-ui.js"></script>
+  <script src="/js/devices/coyote/protocol.js"></script>
+  <script src="/js/devices/coyote/coyote.js"></script>
+  <script src="/js/devices/coyote/ui.js"></script>
   <% } %>
 
   <div id="idle-disconnect-overlay">

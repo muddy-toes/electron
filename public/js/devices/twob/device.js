@@ -10,8 +10,8 @@
 // reconnect. The E-STOP ends it on the box (back to its menu); a stall or a lost link
 // ends it too, and Start output is needed again afterwards.
 
-import { TwoB, SerialTransport, TWO_B_ERRORS, TWO_B_LOSSES, TWO_B_STOPS } from './twob/two-b.js';
-import { mapAmplitude, mapStrobe, STROBE_HZ_MIN } from './twob/two-b-protocol.js';
+import { TwoB, SerialTransport, TWO_B_ERRORS, TWO_B_LOSSES, TWO_B_STOPS } from './two-b.js';
+import { mapAmplitude, mapStrobe, STROBE_HZ_MIN } from './protocol.js';
 
 // What ended a connection, as the panel tells it. Reconnect is offered unless only new
 // firmware would help.

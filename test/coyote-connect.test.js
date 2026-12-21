@@ -10,8 +10,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { FakeBluetooth, settle } = require('./fake-bluetooth.js');
 
-const SCRIPTS = ['device-output.js', 'coyote-protocol.js', 'coyote.js']
-    .map(name => path.join(__dirname, '..', 'public', 'js', name));
+const SCRIPTS = ['device-output.js', 'coyote/protocol.js', 'coyote/coyote.js']
+    .map(name => path.join(__dirname, '..', 'public', 'js', 'devices', name));
 
 const DROPPED = 'The Coyote dropped the connection';
 const CANCELLED = 'Connection cancelled';

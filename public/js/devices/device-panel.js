@@ -1,7 +1,7 @@
 // Device panels: what every device panel shares
 // A panel's elements are named after its prefix (coyote-max-a-slider, coyote-error), so
 // this fills in the settings, follows the sliders and the frequency mapping, opens and
-// closes the panel and shows errors for any device. coyote-ui.js adds what is the
+// closes the panel and shows errors for any device. coyote/ui.js adds what is the
 // Coyote's own: scanning, the status line and its buttons.
 
 class DevicePanel {

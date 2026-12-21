@@ -3,7 +3,7 @@
 // knobs and supply, min power, Swap A/B, the start ramp, Start output and E-STOP. What
 // every device panel shares (settings, frequency mapping) is DevicePanel, in
 // device-panel.js.
-// Loaded as a module after twob-device.js, so window.twoBDevice exists when this runs.
+// Loaded as a module after device.js, so window.twoBDevice exists when this runs.
 
 const MODE_LABELS = {
     menu: 'Menu',

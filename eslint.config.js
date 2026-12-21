@@ -36,13 +36,13 @@ const sharedGlobals = Object.fromEntries([
     // sketch.js's gain ramps, on the branches that fix the fades
     'rampGain', 'setGainNow', 'rampVolume', 'fadeOutAndStop',
     'leftColor', 'rightColor', 'textColor', 'lissajousColor',
-    // visualization.*.js
+    // player/visualization/*.js
     'drawLissajous', 'drawSpectrum', 'drawVuGauges', 'drawVuMeter', 'drawWaveform',
     // electron.js and communication.js
     'applyChanges', 'executePain', 'stopChannel',
     // promode.js
     'loadPromode', 'proModeField', 'togglePromode',
-    // device-output.js, oscillator-sample.js, coyote*.js, device-panel.js
+    // devices/: device-output.js, oscillator-sample.js, coyote/*.js, device-panel.js
     'DeviceOutput', 'LatestWinsWriter', 'sampleOscillators', 'startDeviceClock',
     'frequencyBandsOf', 'isAudioRunning', 'isPausedWhilePlaying', 'describeError',
     'mapAmplitudeToIntensity', 'mapFrequencyToPeriod', 'CoyoteV2Protocol',
@@ -60,11 +60,11 @@ const undeclaredGlobals = Object.fromEntries([
 // The page scripts loaded as ES modules
 const moduleScripts = [
     'public/js/emoji-picker.js', 'public/js/emojiresponse.js',
-    'public/js/twob-device.js', 'public/js/twob-ui.js', 'public/js/twob/**/*.js',
+    'public/js/devices/twob/**/*.js',
 ];
 
 module.exports = [
-    { ignores: ['node_modules/', 'public/js/p5.min.js', 'public/js/addons/'] },
+    { ignores: ['node_modules/', 'public/js/vendor/'] },
     {
         files: ['**/*.js'],
         rules: {

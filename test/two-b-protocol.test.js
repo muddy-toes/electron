@@ -7,14 +7,14 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
-// two-b-protocol.js is an ES module in a package without "type", which the browser loads
+// devices/twob/protocol.js is an ES module in a package without "type", which the browser loads
 // as one; Node warns when it finds that out. Every other warning still shows.
 process.removeAllListeners('warning');
 process.on('warning', warning => {
     if (warning.code !== 'MODULE_TYPELESS_PACKAGE_JSON') console.warn(warning);
 });
 
-const protocol = import(pathToFileURL(path.join(__dirname, '..', 'public', 'js', 'twob', 'two-b-protocol.js')).href);
+const protocol = import(pathToFileURL(path.join(__dirname, '..', 'public', 'js', 'devices', 'twob', 'protocol.js')).href);
 
 function frameOf(crc8, command, payload) {
     const body = [command, ...payload];
