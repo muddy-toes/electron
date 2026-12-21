@@ -15,7 +15,7 @@ function getFrequencyLimits() {
     }
     let freqMin = Math.min(leftMin, rightMin);
     let freqMax = Math.max(leftMax, rightMax);
-    if (freqMin == freqMax) {
+    if (freqMin === freqMax) {
         freqMin = freqMin - 1;
         freqMax = freqMax + 1;
     }

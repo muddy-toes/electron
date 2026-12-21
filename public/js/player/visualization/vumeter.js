@@ -1,10 +1,10 @@
 function drawRectangle(x, y, w, h, fillColor = 'none', strokeColor = 'none') {
-    if (fillColor == 'none') {
+    if (fillColor === 'none') {
         noFill();
     } else {
         fill(fillColor);
     }
-    if (strokeColor == 'none') {
+    if (strokeColor === 'none') {
         noStroke();
     } else {
         stroke(strokeColor);

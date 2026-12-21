@@ -176,8 +176,8 @@ $(document).ready(() => {
 
         freqRampInfo[channelName].rate = parseFloat($channelCol.find('input[name="freq-ramp-rate"]').val());
 
-        const amActive = amFrequency > 0 && amDepth > 0 && amType != 'none';
-        const amActive2 = amFrequency2 > 0 && amDepth2 > 0 && amType2 != 'none';
+        const amActive = amFrequency > 0 && amDepth > 0 && amType !== 'none';
+        const amActive2 = amFrequency2 > 0 && amDepth2 > 0 && amType2 !== 'none';
 
         if (amActive && amActive2) {
             amDepth /= 2;
@@ -220,7 +220,7 @@ $(document).ready(() => {
 
 
         // handle F.M.
-        if (fmFrequency > 0 && fmDepth > 0 && fmType != 'none') {
+        if (fmFrequency > 0 && fmDepth > 0 && fmType !== 'none') {
             // F.M. is on
             freqModulator.freq(fmFrequency);
             freqModulator.amp(fmDepth);
@@ -242,7 +242,7 @@ $(document).ready(() => {
     // included; the volume and its ramps are left alone.
     function onOffCycle_On(ch, fromSilence = false) {
         onOffPhase[ch] = 'on';
-        const osc = ch == 'left' ? leftOsc : rightOsc;
+        const osc = ch === 'left' ? leftOsc : rightOsc;
         // Attack: rise from where the envelope is (silent after an off phase), or from
         // silence on a start, to full over tAtt, then hold it for the rest of tOn.
         // Without an on time the channel just fades in.
@@ -256,7 +256,7 @@ $(document).ready(() => {
 
     function onOffCycle_Off(ch) {
         onOffPhase[ch] = 'off';
-        const osc = ch == 'left' ? leftOsc : rightOsc;
+        const osc = ch === 'left' ? leftOsc : rightOsc;
         // Off: fall silent over 5 ms and stay silent for tOff
         rampGain(osc.envelope.gain, 0, OFF_FADE_SECS);
         clearTimeout(onOffTimeouts[ch]);
@@ -280,7 +280,7 @@ $(document).ready(() => {
         const [depth, depth2] = amDepths[ch];
         const total = depth + depth2;
         const scale = total > volume ? Math.max(0, volume) / total : 1;
-        const [mod, mod2] = ch == 'left' ? [modL, modL2] : [modR, modR2];
+        const [mod, mod2] = ch === 'left' ? [modL, modL2] : [modR, modR2];
         rampGain(mod.output.gain, depth * scale, seconds);
         rampGain(mod2.output.gain, depth2 * scale, seconds);
     }
@@ -431,7 +431,7 @@ $(document).ready(() => {
 
     // A channel's volume and frequency ramps, a 100 ms step on
     function stepRamps(channelName) {
-        const osc = channelName == 'left' ? leftOsc : rightOsc;
+        const osc = channelName === 'left' ? leftOsc : rightOsc;
         const $channelCol = $(`#${channelName}-channel-column`);
 
         const rampRate = rampInfo[channelName].rate;
@@ -474,7 +474,7 @@ $(document).ready(() => {
 
         // A pain sequence sets its own frequency
         const freqRampRate = freqRampInfo[channelName].rate;
-        if (!isNaN(freqRampRate) && freqRampRate != 0 && !painInProgress[channelName]) {
+        if (!isNaN(freqRampRate) && freqRampRate !== 0 && !painInProgress[channelName]) {
             let freq = parseFloat($channelCol.find('input[name="frequency"]').val());
             // Held to the range a channel takes, 10-3000 Hz, and the ramp ends there:
             // with no lower bound a falling ramp went below 0 Hz
@@ -515,9 +515,9 @@ $(document).ready(() => {
             appliedDuringPain[channelName] = true;
             return;
         }
-        if (channelName == 'left') {
+        if (channelName === 'left') {
             applyChanges('left', leftOsc, modL, fModL, modL2, fromSilence);
-        } else if (channelName == 'right') {
+        } else if (channelName === 'right') {
             applyChanges('right', rightOsc, modR, fModR, modR2, fromSilence);
         }
     };
@@ -560,12 +560,12 @@ $(document).ready(() => {
 
     window.stopChannel = function (channelName) {
         cancelPain(channelName);
-        if (channelName == 'left') {
+        if (channelName === 'left') {
             fadeOutAndStop(leftOsc);
             clearTimeout(onOffTimeouts['left']);
             rampInfo.left.rate = 0;
             freqRampInfo.left.rate = 0;
-        } else if (channelName == 'right') {
+        } else if (channelName === 'right') {
             fadeOutAndStop(rightOsc);
             clearTimeout(onOffTimeouts['right']);
             rampInfo.right.rate = 0;
@@ -598,10 +598,10 @@ $(document).ready(() => {
         }
 
         let osc;
-        if (channelName == 'left') {
+        if (channelName === 'left') {
             osc = leftOsc;
             rampInfo.left.rate = 0;
-        } else if (channelName == 'right') {
+        } else if (channelName === 'right') {
             osc = rightOsc;
             rampInfo.right.rate = 0;
         }
@@ -619,11 +619,11 @@ $(document).ready(() => {
         // added to the volume, is taken out.
         setGainNow(osc.output.gain, 0);
         setGainNow(osc.envelope.gain, 1);
-        const [mod, mod2] = channelName == 'left' ? [modL, modL2] : [modR, modR2];
+        const [mod, mod2] = channelName === 'left' ? [modL, modL2] : [modR, modR2];
         setGainNow(mod.output.gain, 0);
         setGainNow(mod2.output.gain, 0);
         // The FM, too, swept the shocks' frequency, below 0 Hz with a depth over it
-        const fMod = channelName == 'left' ? fModL : fModR;
+        const fMod = channelName === 'left' ? fModL : fModR;
         setGainNow(fMod.output.gain, 0);
         osc.freq(parameters.frequency);
         osc.start();
@@ -641,7 +641,7 @@ $(document).ready(() => {
                 setGainNow(osc.output.gain, parameters.volume);
             }, timer));
             timer += parameters.shockDuration * 1000;
-            if (i == parameters.numberOfShocks - 1) {
+            if (i === parameters.numberOfShocks - 1) {
                 // last shock, let's restore the previous parameters. A channel the
                 // driver started during the sequence plays on too: stopped here, it
                 // stopped on every rider while the session had it playing.

@@ -113,7 +113,7 @@ function drawScale() {
         }
 
         // Major tick marks every 3rd mark
-        if (i % 3 == 0) {
+        if (i % 3 === 0) {
             strokeWeight(2);
         } else {
             strokeWeight(1);

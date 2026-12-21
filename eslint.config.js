@@ -1,7 +1,8 @@
 'use strict';
 
 // ESLint's recommended rules, and a few that keep the code in today's JavaScript: const,
-// arrow callbacks, template strings, shorthand. Layout is dprint's (`npm run format`).
+// arrow callbacks, template strings, shorthand, === and no shadowed names. Layout is
+// dprint's (`npm run format`).
 // Run with `npm run lint`; most findings fix themselves with `npx eslint --fix`.
 //
 // The player's page scripts are classic scripts that share globals, loaded by the
@@ -173,6 +174,8 @@ module.exports = [
             'prefer-template': 'error',
             'no-else-return': 'error',
             curly: ['error', 'multi-line'],
+            eqeqeq: 'error',
+            'no-shadow': 'error',
         },
     },
     {

@@ -30,11 +30,11 @@ try {
             ? require('path').resolve(process.env.ELECTRON_CONFIG)
             : '../config.js',
     );
-    if (siteConfig && typeof siteConfig == 'object') {
+    if (siteConfig && typeof siteConfig === 'object') {
         Object.assign(config, siteConfig);
     }
 } catch (err) {
-    if (err.code != 'MODULE_NOT_FOUND') {
+    if (err.code !== 'MODULE_NOT_FOUND') {
         logger('[] Error loading config.js: %s', err);
     }
 }
@@ -184,9 +184,9 @@ app.post('/start-automated-driver', (req, res) => {
     const painProbability = parseInt(req.body['pain-probability']);
     const painIntensity = parseInt(req.body['pain-intensity']);
     const bottlePromptingRaw = req.body['bottle-prompting'].split(/-/);
-    const bottlePromptingMin = bottlePromptingRaw[0] == '0' ? 0 : parseInt(bottlePromptingRaw[0]);
-    const bottlePromptingMax = bottlePromptingRaw[0] == '0' ? 0 : parseInt(bottlePromptingRaw[1]);
-    const publicSession = req.body['public-session'] == 'Yes';
+    const bottlePromptingMin = bottlePromptingRaw[0] === '0' ? 0 : parseInt(bottlePromptingRaw[0]);
+    const bottlePromptingMax = bottlePromptingRaw[0] === '0' ? 0 : parseInt(bottlePromptingRaw[1]);
+    const publicSession = req.body['public-session'] === 'Yes';
     const sessId = generateAutomatedSessId();
 
     const painProbDesc = {
@@ -202,10 +202,10 @@ app.post('/start-automated-driver', (req, res) => {
         15: 'Very High',
     };
     let driverComments = `${sessionDuration}m ${publicSession ? 'public ' : ''}session. `;
-    driverComments += painProbability == 0
+    driverComments += painProbability === 0
         ? 'No pain tools. '
         : `Pain tools ${painProbDesc[painProbability]} probability at a ${painLevelDesc[painIntensity]} level. `;
-    driverComments += bottlePromptingMax == 0 ? 'No bottle prompting. ' : 'Bottle prompting used. ';
+    driverComments += bottlePromptingMax === 0 ? 'No bottle prompting. ' : 'Bottle prompting used. ';
 
     const sessionConfig = {
         ...automatedDriverConfig,
@@ -225,7 +225,7 @@ app.post('/start-automated-driver', (req, res) => {
         startVolume,
         painProbability,
         painIntensity,
-        proMode: amPreset2 != 0,
+        proMode: amPreset2 !== 0,
         driverComments,
         publicSession,
     };
@@ -259,7 +259,7 @@ app.get('/player/:mode/:sessId', (req, res) => {
             features: config.features,
             camUrlList: config.camUrlList,
             bottleImage: config.bottleImage || 'img/bottle.png',
-            playlistSession: config.playlistSession !== undefined && config.playlistSession.sessId == sessId,
+            playlistSession: config.playlistSession !== undefined && config.playlistSession.sessId === sessId,
             emojiPicker: config.emojiPicker || {},
             autoBottle: config.autoBottle || null,
             idleTimeoutHours: config.idleTimeoutHours,

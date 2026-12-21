@@ -21,8 +21,8 @@ module.exports = {
             return res.status(400).send('Invalid input values');
         }
 
-        const bottlePromptingMin = bottlePromptingRaw[0] == '0' ? 0 : parseInt(bottlePromptingRaw[0]);
-        const bottlePromptingMax = bottlePromptingRaw[0] == '0' ? 0 : parseInt(bottlePromptingRaw[1]);
+        const bottlePromptingMin = bottlePromptingRaw[0] === '0' ? 0 : parseInt(bottlePromptingRaw[0]);
+        const bottlePromptingMax = bottlePromptingRaw[0] === '0' ? 0 : parseInt(bottlePromptingRaw[1]);
         const sessionDuration = parseInt(req.body['session-duration']);
         const painProbability = parseInt(req.body['pain-probability']);
         const painIntensity = parseInt(req.body['pain-intensity']);

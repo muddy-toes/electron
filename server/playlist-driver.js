@@ -149,10 +149,10 @@ class PlaylistDriver {
             }
 
             /* ss4 expresses volume as 0-1 */
-            if (key == 'volume') {
+            if (key === 'volume') {
                 val *= 100;
             }
-            else if (key.match(/Depth$/) && typeof val == 'number' && val < 0) {
+            else if (key.match(/Depth$/) && typeof val === 'number' && val < 0) {
                 val = val * -1;
             }
 
@@ -394,7 +394,7 @@ class PlaylistDriver {
                     // A recording holds a bottle's seconds in its message, as a player reads
                     // them; a file written by hand may hold them in the step
                     const bottleDuration = step['message']?.['bottleDuration'] ?? step['bottleDuration'];
-                    if (ch == 'bottle') {
+                    if (ch === 'bottle') {
                         if (!bottleDuration) return;
                         const secs = cleanBottleSeconds(bottleDuration);
                         // if (electronState.getVerbose()) logger("[%s] triggerBottle, duration=%d", sessId, secs);
@@ -402,7 +402,7 @@ class PlaylistDriver {
                         electronState.getRiderSockets(sessId).forEach((s) => {
                             s.emit('bottle', { bottleDuration: secs });
                         });
-                    } else if (ch == 'left' || ch == 'right' || ch == 'pain-left' || ch == 'pain-right') {
+                    } else if (ch === 'left' || ch === 'right' || ch === 'pain-left' || ch === 'pain-right') {
                         const message = step['message'] && typeof step['message'] === 'object' ? step['message'] : {};
                         const cleaned = ch.startsWith('pain-')
                             ? cleanPainMessage(message)

@@ -633,7 +633,7 @@ class ElectronState {
                 logger('[%s] Rider left from %s (session riders: %d)', sessId, remote_ip, ridersLeft);
 
                 // A driver who may still reconnect keeps the session: their timeout ends it
-                if (ridersLeft == 0 && this.isStale(sessId)) {
+                if (ridersLeft === 0 && this.isStale(sessId)) {
                     logger('[%s] Last rider left, no driver present, ending session', sessId);
                     this.cleanupSessionData(sessId);
                 }

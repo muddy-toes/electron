@@ -141,10 +141,10 @@ $(() => {
             }
 
             /* ss4 expresses volume as 0-1 and ramp rate accordingly */
-            if (key == 'volume' || key == 'rampRate') {
+            if (key === 'volume' || key === 'rampRate') {
                 val *= 100;
             }
-            else if (key.match(/Depth$/) && typeof val == 'number' && val < 0) {
+            else if (key.match(/Depth$/) && typeof val === 'number' && val < 0) {
                 val = val * -1;
             }
 
@@ -410,7 +410,7 @@ $(() => {
             }
 
             // We only want left & right to start with the previous step, the rest should start with the next future step:
-            if (ch != 'left' && ch != 'right') {
+            if (ch !== 'left' && ch !== 'right') {
                 channel_pos[ch]++;
             }
 
@@ -491,7 +491,7 @@ $(() => {
             step['sessId'] = sessId;
             step['driverToken'] = driverToken;
             emitNow(channel, step);
-        } else if (channel == 'bottle' && step['bottleDuration']) {
+        } else if (channel === 'bottle' && step['bottleDuration']) {
             const secs = parseInt(step['bottleDuration']) || 0;
             emitNow('triggerBottle', { sessId, driverToken, bottleDuration: secs });
             bottleCountdown(secs);
@@ -741,18 +741,18 @@ $(() => {
                 }
                 window.scriptFiletype = filetype;
                 const reader = new FileReader();
-                reader.onload = function (e) {
+                reader.onload = function (event) {
                     try {
                         // Each file states its own version, or has none and is a version 1
                         // file; a version left over from the previous file must not count
                         scriptVersion = 0;
                         switch (filetype) {
                             case 'ss4':
-                                script = convertSS4ToElectron(e.target.result);
+                                script = convertSS4ToElectron(event.target.result);
                                 $('.promode').slideDown(); // Ensure SS4 controls are visible, but don't update user's promode setting
                                 break;
                             case 'electron':
-                                script = JSON.parse(e.target.result);
+                                script = JSON.parse(event.target.result);
                                 break;
                             default:
                                 throw 'Invalid file type';
@@ -803,7 +803,7 @@ $(() => {
                                     script[ch].forEach((step) => {
                                         const msg = step['message'];
                                         if (
-                                            (msg['amType2'] !== undefined && msg['amType2'] != 'none') ||
+                                            (msg['amType2'] !== undefined && msg['amType2'] !== 'none') ||
                                             ((msg['tOn'] !== undefined && msg['tOn'] > 0) &&
                                                 (msg['tOff'] !== undefined && msg['tOff'] > 0) &&
                                                 (msg['tAtt'] !== undefined && msg['tAtt'] > 0))
@@ -925,7 +925,7 @@ $(() => {
                     msg['volume'],
                 );
             }
-            if (!authorizedPlaying && mode == 'play') return;
+            if (!authorizedPlaying && mode === 'play') return;
 
             const $channelCol = $(`#${channel}-channel-column`);
             // if (window.console) console.log("SET %s volume=%o, clamped to %o", channelSel, msg.volume, clamp(msg.volume, 0, 100));
@@ -958,8 +958,8 @@ $(() => {
     });
 
 
-    if (mode == 'play') {
-        if (sessId == 'solo') {
+    if (mode === 'play') {
+        if (sessId === 'solo') {
             initLoadScriptOnly();
             return;
         }
@@ -1122,7 +1122,7 @@ $(() => {
             socket.on(channel, (msg) => {
                 if (window.console) console.log('PAIN %o, %o', channel, msg);
                 if (!authorizedPlaying) return;
-                const channelName = channel == 'pain-left' ? 'left' : 'right';
+                const channelName = channel === 'pain-left' ? 'left' : 'right';
                 executePain(channelName, msg);
             });
         });
@@ -1139,7 +1139,7 @@ $(() => {
                 $('#controls').slideUp();
                 $('#file-playing-blindfold').hide();
                 $('#nocontrols').fadeIn();
-            } else if (msg['blindfoldRiders'] == false) {
+            } else if (msg['blindfoldRiders'] === false) {
                 $('#nocontrols').fadeOut();
                 $('#file-playing-blindfold').show();
                 $('#controls').slideDown();
@@ -1158,7 +1158,7 @@ $(() => {
             $('#driver-nametag .nametag').text(name);
 
             if (msg['camUrl']) {
-                if (!camUrlList || camUrlList.length == 0) {
+                if (!camUrlList || camUrlList.length === 0) {
                     const $camLink = $('<a target="_blank"></a>');
                     $camLink.attr('href', msg['camUrl']);
                     $camLink.text(msg['camUrl']);
@@ -1166,7 +1166,7 @@ $(() => {
                     initialize_cam_url_warning_dismissal();
                     $('#cam-url .cam-url-warning').show();
                 } else {
-                    const camlistItem = camUrlList.filter((item) => item.name == msg['camUrl'])[0];
+                    const camlistItem = camUrlList.filter((item) => item.name === msg['camUrl'])[0];
                     if (camlistItem !== undefined) {
                         if (camlistItem['url'] === undefined && camlistItem['message'] !== undefined) {
                             $('#cam-url .cam-url-link').text(camlistItem['message']);
@@ -1232,8 +1232,8 @@ $(() => {
         // setting them up again would double each of them on every reconnect.
         let driverSetUp = false;
 
-        socket.on('driverToken', (msg) => {
-            driverToken = msg;
+        socket.on('driverToken', (token) => {
+            driverToken = token;
             localStorage.setItem(tokenKey, driverToken);
             const link = (`${window.location}`).replace('/drive/', '/play/');
             const line1 = `Registered successfully on the network! Driving session with Session ID ${sessId}.`;
@@ -1281,13 +1281,13 @@ $(() => {
                 const name = $('#driver-name').val().replace(/[^A-Za-z0-9' !@.^&-]/g, '');
                 const comments = $('#driver-comments').val().slice(0, 100);
                 const url = $('#driver-cam-url').val();
-                if (camUrlList.length == 0) {
+                if (camUrlList.length === 0) {
                     if (url && !url.match(/^https?:\/\//i)) {
                         $('#status-message').append('<p>Invalid Cam URL.  Has to be an HTTP/HTTPS URL.</p>');
                         return false;
                     }
                 } else {
-                    if (camUrlList.map((item) => item.name).filter((name) => name === url)[0] === undefined) {
+                    if (!camUrlList.some((item) => item.name === url)) {
                         $('#status-message').append('<p>Invalid Cam Selection.  Item not in list</p>');
                         return false;
                     }

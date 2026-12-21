@@ -161,29 +161,29 @@ module.exports = function (electronState) {
             });
         }
 
-        // A session's state for socket: the last left and right settings, unless
+        // A session's state, sent to `to`: the last left and right settings, unless
         // withChannels is false, then its flags and whether it has a driver.
-        function sendLast(sessId, socket, withChannels = true) {
+        function sendLast(sessId, to, withChannels = true) {
             const lastLeft = withChannels ? electronState.getLastMessage(sessId, 'left') : null;
             const lastRight = withChannels ? electronState.getLastMessage(sessId, 'right') : null;
 
             // As they stand now: a ramp the driver started has moved on since
             const now = Date.now();
             if (lastLeft !== undefined && lastLeft !== null) {
-                socket.emit('left', channelMessageAfter(lastLeft.message, now - lastLeft.at));
+                to.emit('left', channelMessageAfter(lastLeft.message, now - lastLeft.at));
             }
 
             if (lastRight !== undefined && lastRight !== null) {
-                socket.emit('right', channelMessageAfter(lastRight.message, now - lastRight.at));
+                to.emit('right', channelMessageAfter(lastRight.message, now - lastRight.at));
             }
 
             if (electronState.getVerbose()) {
                 logger('[%s] sending updateFlags: %o', sessId, electronState.getSessionFlags(sessId));
             }
-            socket.emit('updateFlags', electronState.getSessionFlags(sessId));
+            to.emit('updateFlags', electronState.getSessionFlags(sessId));
 
             if (!electronState.driverTokenExists(sessId)) {
-                socket.emit('driverLost');
+                to.emit('driverLost');
             }
         }
 
@@ -397,7 +397,7 @@ module.exports = function (electronState) {
                 name = 'Anonymous';
             }
 
-            if (electronState.getVerbose() && currentFlags['driverName'] != name) {
+            if (electronState.getVerbose() && currentFlags['driverName'] !== name) {
                 logger('[%s] setSettings driverName, raw=%o, processed=%o', msg.sessId, msg.driverName, name);
             }
             electronState.setSessionFlag(msg.sessId, 'driverName', name);
@@ -409,17 +409,17 @@ module.exports = function (electronState) {
                 // I want to try to protect riders from bad urls as much as I can but not break
                 // it either.  At least we can make sure it's an http/https url...
                 const camUrlList = electronState.getCamUrlList();
-                if (!camUrlList || camUrlList.length == 0) {
+                if (!camUrlList || camUrlList.length === 0) {
                     if (!url || !url.match(/^https?:\/\//i)) {
                         url = '';
                     }
                 } else {
-                    if (camUrlList.map((item) => item.name).filter((name) => name === url)[0] === undefined) {
+                    if (!camUrlList.some((item) => item.name === url)) {
                         url = '';
                     }
                 }
 
-                if (electronState.getVerbose() && currentFlags['camUrl'] != url) {
+                if (electronState.getVerbose() && currentFlags['camUrl'] !== url) {
                     logger('[%s] setSettings camUrl, raw=%o, processed=%o', msg.sessId, msg.camUrl, url);
                 }
                 electronState.setSessionFlag(msg.sessId, 'camUrl', url);
@@ -427,7 +427,7 @@ module.exports = function (electronState) {
 
             if (typeof msg.driverComments === 'string') {
                 const comments = msg.driverComments.slice(0, 100);
-                if (electronState.getVerbose() && currentFlags['driverComments'] != comments) {
+                if (electronState.getVerbose() && currentFlags['driverComments'] !== comments) {
                     logger(
                         '[%s] setSettings driverComments, raw=%o, processed=%o',
                         msg.sessId,
@@ -483,7 +483,7 @@ module.exports = function (electronState) {
             // A script that ended or was cancelled. Its last channel updates are kept: the
             // driver has just faded the channels out, and a rider who reconnects now has
             // to be sent that, not nothing, or it plays on at the script's last step.
-            if (fileinfo == '') {
+            if (fileinfo === '') {
                 if (electronState.getVerbose()) logger('[%s] clearLastMessages on setFilePlaying to blank', msg.sessId);
                 electronState.clearLastMessages(msg.sessId, { keepChannels: true });
             }

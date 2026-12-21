@@ -161,15 +161,15 @@ function setup() {
 function draw() {
     background(30, 30, 30, 100);
 
-    if (visualization == 'Waveform') {
+    if (visualization === 'Waveform') {
         drawWaveform();
-    } else if (visualization == 'VU Meter') {
+    } else if (visualization === 'VU Meter') {
         drawVuMeter();
-    } else if (visualization == 'VU Gauges') {
+    } else if (visualization === 'VU Gauges') {
         drawVuGauges();
-    } else if (visualization == 'Spectrum') {
+    } else if (visualization === 'Spectrum') {
         drawSpectrum();
-    } else if (visualization == 'Lissajous') {
+    } else if (visualization === 'Lissajous') {
         drawLissajous();
     }
 }

@@ -165,7 +165,7 @@ class AutomatedDriver {
         }
         // Round frequency to the nearest 0.1 Hz
         newFreq = Math.round(newFreq * 10) / 10;
-        if (newFreq != otherChannelFreq) {
+        if (newFreq !== otherChannelFreq) {
             channel.freq = newFreq;
         }
         // Do not change frequency if it is the same as other channel's frequency,
