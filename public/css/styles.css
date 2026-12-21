@@ -226,6 +226,17 @@ div.color-header div[style*="clear"] {
     margin: 10px 0 12px;
 }
 
+/* Pro Mode's second AM slides in and out. A slide clips it, which keeps the divider's
+   top margin from collapsing into the row's above, and the divider jumped up 6 px as
+   the slide ended. It never collapses now, and the divider's margin is that 6 px less. */
+.channel-column .amp2 {
+    display: flow-root;
+}
+
+.channel-column .amp2 > .control-divider {
+    margin-top: 4px;
+}
+
 /* A channel's rows: label, field and unit on one line, each row the same height */
 .channel-column .content .form-row:not(.volOnOff) {
     align-items: center;
