@@ -94,7 +94,9 @@ $(document).ready(function () {
         validateRange($channelCol.find('input[name="fm-frequency"]'), 0, 100);
         validateRange($channelCol.find('input[name="ramp-rate"]'), 0, 10);
         validateRange($channelCol.find('input[name="ramp-target"]'), 0, 100);
-        validateRange($channelCol.find('input[name="freq-ramp-rate"]'), -40, 40);
+        // Riders, and the server catching them up, hold it to -10..10: the driver's -40..40
+        // played a faster ramp than every rider's
+        validateRange($channelCol.find('input[name="freq-ramp-rate"]'), -10, 10);
         validateRange($channelCol.find('input[name="toff"]'), 0, 60);
         validateRange($channelCol.find('input[name="ton"]'), 0, 60);
         // The ton/tatt/toff inputs only exist when promode is enabled on the server.
@@ -248,6 +250,9 @@ $(document).ready(function () {
         $('.spinner-volume').spinner(electronConfig.dataTypes['volume']);
         $('.spinner-frequency').spinner(electronConfig.dataTypes['frequency']);
         $('.spinner-change-rate').spinner(electronConfig.dataTypes['change-rate']);
+        // The volume ramp shares the AM and FM fields' spinner, up to 100, but is held to
+        // 10 on the driver's page and every rider's: its spinner stops there too
+        $('input[name=ramp-rate]').spinner('option', 'max', 10);
         $('.spinner-on-off').spinner(electronConfig.dataTypes['on-off']);
 
         $('input[name=tatt], input[name=ton]').change(function (e) {
