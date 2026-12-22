@@ -6,7 +6,7 @@
   <%- include('../partials/head', {
     styles: [
       '/css/player.css',
-      ...(features['emojiResponses'] ? ['/css/emoji-picker.css'] : []),
+      ...(features['emojiResponses'] && !playlistSession ? ['/css/emoji-picker.css'] : []),
       ...(features['coyote'] || features['twobridge'] ? ['/css/devices.css'] : []),
     ],
     scripts: [
