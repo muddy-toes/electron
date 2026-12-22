@@ -16,7 +16,7 @@ This guide covers deploying Electron to various cloud providers.
 | `NODE_ENV`    | -                          | Set to `production` for deployments                      |
 | `DB_PATH`     | `./electron-state.sqlite3` | Database file; the Docker image sets it into `/app/data` |
 | `ELECTRON_CONFIG` | `./config.js` | Another config file to read instead |
-| `TRUST_PROXY` | not set                    | The proxies in front of the server; see [Behind a proxy](#behind-a-proxy-trust_proxy) |
+| `TRUST_PROXY` | `loopback, uniquelocal`    | The proxies in front of the server; see [Behind a proxy](#behind-a-proxy-trust_proxy) |
 
 `DB_PATH` and `TRUST_PROXY` override `dbPath` and `security.trustProxy` in `config.js`. For other configuration, create a `config.js` file based on `config.js-dist`. The Docker image leaves `config.js` out, so in a container, mount it (see below) or use the variables.
 
@@ -113,11 +113,13 @@ server {
 
 ## Behind a proxy: TRUST_PROXY
 
-Every host below, and any reverse proxy you run, sits in front of the server, so every connection comes from the proxy's address. The server limits how many new sessions one address may start (10 an hour) and how often it may start an automated session. Without `TRUST_PROXY`, all your visitors count as one address and share those limits.
+The server limits how many new sessions one address may start (10 an hour) and how often it may start an automated session. Each proxy appends the address it was reached from to the `X-Forwarded-For` header, and `TRUST_PROXY` tells the server which connections it should believe that header from.
 
-Each proxy appends the address it was reached from to the `X-Forwarded-For` header. `TRUST_PROXY` tells the server how many of those entries, counted from the right, its own proxies added. Set it too high and a visitor can write their own address into the header.
+By default (`loopback, uniquelocal`), the server trusts `X-Forwarded-For` from loopback and private-network addresses: a reverse proxy on the same machine (127.0.0.1, ::1), Docker networks, and most hosting platforms' internal proxies (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, fc00::/7). That is safe because the header is only read while the connection comes from a trusted address, walking from the right: a visitor connecting directly from a public address cannot forge their address, and a visitor behind a trusted proxy only controls the entries to the left of what the proxy appended.
 
-To find the number:
+You still need to set `TRUST_PROXY` when your proxy reaches the server from a public address, such as Cloudflare or another CDN connecting directly without a local proxy, or a chain where a public proxy sits behind private ones. `TRUST_PROXY` tells the server how many entries in `X-Forwarded-For`, counted from the right, its own proxies added. Set it too high and a visitor can write their own address into the header.
+
+If the warning line appears in the logs (it starts "A connection came through a proxy"), a connection carrying the header is not coming from a trusted address, so every client counts as that address and shares its limits. To find the number:
 
 1. Deploy without `TRUST_PROXY`.
 2. Open the site in a browser.
@@ -125,6 +127,8 @@ To find the number:
 4. Set `TRUST_PROXY` to the number of entries, here 2, and deploy again. The warning no longer appears.
 
 If the number of entries differs between requests, a hop count is not safe. `TRUST_PROXY` also takes the proxies' addresses or ranges, comma-separated, or `loopback`, as Express's [trust proxy setting](https://expressjs.com/en/guide/behind-proxies.html) does.
+
+`TRUST_PROXY=false` trusts no proxy at all, so the connection's own address is used. Set it if visitors reach the server directly over a private network (a LAN): they could otherwise write their own address into `X-Forwarded-For`, which only lets them get past the per-address limits, and `TRUST_PROXY=false` prevents it.
 
 ---
 

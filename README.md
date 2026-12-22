@@ -38,11 +38,18 @@ Copy `config.js-dist` to `config.js` and edit it to specify your site preference
 
 Two settings can also come from the environment, which is how a container sets them: `DB_PATH`, the database file, and `TRUST_PROXY`, the proxies in front of the server. See [docs/DEPLOY.md](docs/DEPLOY.md).
 
+### Behind a reverse proxy
+
+The server limits new sessions per visitor address (10 an hour) and automated sessions per address. It trusts `X-Forwarded-For` from loopback and private-network proxies by default, which covers nginx, Apache, or Caddy on the same machine and Docker; a visitor connecting directly from a public address cannot forge it. For other setups and `TRUST_PROXY`, see [Behind a proxy: TRUST_PROXY](docs/DEPLOY.md#behind-a-proxy-trust_proxy).
+
 ## Upgrading
 
 1. Check config.js-dist for any new settings that should be copied to your config.js file.
 2. Check your Node.js version: 22.22.2+ or 24.15+ is needed.
 3. Run `npm install`
+4. The bundled images moved to `public/img/`. A config.js `bottleImage: 'bottle.png'` still works (the server finds it in `img/` and logs a note), but change it to `'img/bottle.png'`. Your own images in `public/` keep working.
+5. In Docker, the image sets `DB_PATH=/app/data/electron-state.sqlite3`, and `DB_PATH` now overrides `dbPath` in a mounted `config.js`. If your mounted `config.js` points `dbPath` elsewhere, set `DB_PATH` to that file instead, or move the database, or you will start with an empty database.
+6. New sessions are limited to 10 an hour per visitor address. Behind a reverse proxy the server must see visitors' addresses: see the [reverse proxy note](#behind-a-reverse-proxy) above or [docs/DEPLOY.md](docs/DEPLOY.md).
 
 If you see a `NODE_MODULE_VERSION` mismatch error for `better-sqlite3` on startup (e.g. "was compiled against a different Node.js version"), run `npm rebuild better-sqlite3` to recompile it for your current Node version.
 

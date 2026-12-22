@@ -1,5 +1,5 @@
 const net = require('node:net');
-const { logger, generateToken, validSessId } = require('./utils');
+const { logger, generateToken, validSessId, trustProxySetting } = require('./utils');
 const { channelMessageAfter, cleanChannelMessage, cleanPainMessage, cleanBottleSeconds } = require('./message-limits');
 const proxyaddr = require('proxy-addr');
 
@@ -20,8 +20,9 @@ const JOIN_RATE = 1;
 
 // New sessions one address may start in NEW_SESSION_WINDOW_MS. A driver's page drives
 // one; a client starting many would fill the database and, made public, the home
-// page's list. Counted by address, not by socket, which a client can open anew. Behind
-// a proxy, security.trustProxy has to say so, or every client has the proxy's address.
+// page's list. Counted by address, not by socket, which a client can open anew. Loopback
+// and private-network proxies are trusted by default (security.trustProxy); a proxy
+// reaching the server from a public address is not, so every client has its address.
 const MAX_NEW_SESSIONS_PER_ADDRESS = 10;
 const NEW_SESSION_WINDOW_MS = 60 * 60 * 1000;
 
@@ -73,8 +74,7 @@ function compileTrust(value) {
 }
 
 module.exports = function (electronState) {
-    const trustProxySet = !!electronState.config?.security?.trustProxy;
-    const trustProxy = compileTrust(electronState.config?.security?.trustProxy);
+    const trustProxy = compileTrust(trustProxySetting(electronState.config?.security));
     let warnedUntrustedProxy = false;
     // The sessions each address started recently, oldest first, with when
     const sessionStarts = new Map();
@@ -102,15 +102,16 @@ module.exports = function (electronState) {
     return function (socket) {
         if (electronState.getVerbose()) logger('[] Socket connected from %s', remote_ip());
 
-        // Behind a proxy that is not trusted, every client has the proxy's address: the
-        // session cap counts them all as one. Said once, with what the headers show, to
-        // tell how many proxies to trust.
+        // Behind a proxy that is not trusted (by default, one outside loopback and private
+        // networks), every client has the proxy's address: the session cap counts them all
+        // as one. Said once, with what the headers show, to tell how many proxies to trust.
         const forwardedFor = socket.handshake.headers['x-forwarded-for'];
-        if (forwardedFor && !trustProxySet && !warnedUntrustedProxy) {
+        if (forwardedFor && !trustProxy(socket.handshake.address, 0) && !warnedUntrustedProxy) {
             warnedUntrustedProxy = true;
             logger(
-                '[] A connection came through a proxy (x-forwarded-for: %s, from %s), but TRUST_PROXY is not set, so every client counts as %s. Set it to the number of proxies in front of the server; see docs/DEPLOY.md.',
+                '[] A connection came through a proxy (x-forwarded-for: %s, from %s), but the proxy at %s is not trusted, so every client counts as %s. Set TRUST_PROXY or security.trustProxy; see docs/DEPLOY.md.',
                 forwardedFor,
+                socket.handshake.address,
                 socket.handshake.address,
                 socket.handshake.address,
             );

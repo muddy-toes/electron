@@ -1,5 +1,6 @@
 const path = require('path');
 const crypto = require('crypto');
+const fs = require('fs');
 
 // generates the random token that only the driver of a session will
 // possess and will be used to authenticate their requests.  From crypto, not
@@ -40,10 +41,46 @@ function appPath(p) {
     return path.resolve(__dirname, '..', p);
 }
 
+// Express's trust proxy default: the reverse proxy on the same machine and the private
+// networks Docker and most hosts put it on. A connection from anywhere else is a visitor
+// writing x-forwarded-for themselves, so it is not believed.
+const DEFAULT_TRUST_PROXY = 'loopback, uniquelocal';
+
+// The trust proxy setting from config.security, keeping an explicit false or 0
+// (trust nothing) and falling back to the default when it is unset.
+function trustProxySetting(security) {
+    const trustProxy = security?.trustProxy;
+    return trustProxy === undefined || trustProxy === null ? DEFAULT_TRUST_PROXY : trustProxy;
+}
+
+// The bundled images moved to public/img/, but a config.js from before then still says
+// bottleImage: 'bottle.png'. Look for a configured name where it says first, then under
+// img/, and leave it untouched when neither exists.
+function resolveBottleImage(configured, publicDir) {
+    const value = configured === undefined || configured === null ? '' : String(configured).replace(/^\/+/, '');
+    if (!value) {
+        return {
+            path: 'img/bottle.png',
+            moved: false,
+            found: fs.existsSync(path.join(publicDir, 'img', 'bottle.png')),
+        };
+    }
+    if (fs.existsSync(path.join(publicDir, value))) {
+        return { path: value, moved: false, found: true };
+    }
+    if (fs.existsSync(path.join(publicDir, 'img', value))) {
+        return { path: `img/${value}`, moved: true, found: true };
+    }
+    return { path: value, moved: false, found: false };
+}
+
 module.exports = {
     appPath,
     generateToken,
     generateAutomatedSessId,
     validSessId,
     logger,
+    DEFAULT_TRUST_PROXY,
+    trustProxySetting,
+    resolveBottleImage,
 };

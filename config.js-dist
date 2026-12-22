@@ -88,10 +88,12 @@ module.exports = {
         // Set to false or omit to use Socket.IO defaults (same-origin only)
         // allowedOrigins: ['https://yourdomain.com'],
 
-        // Trust proxy setting for Express. Required if running behind a reverse proxy (nginx, Apache, etc.)
-        // Set to 1 to trust one proxy hop, 2 for two hops, etc.
-        // Only enable this if you're behind a proxy - without a proxy, clients could spoof their IP.
-        // The TRUST_PROXY environment variable overrides it; see docs/DEPLOY.md for how to check the number.
+        // Trust proxy setting for Express. Unset trusts loopback and private-network addresses:
+        // a reverse proxy on the same machine, Docker networks, and most hosting platforms'
+        // internal proxies. Set a hop count, addresses or ranges, or 'loopback' etc. if your
+        // proxy reaches the server from a public address (such as a CDN connecting directly).
+        // Set to false to trust no proxy, for a server that visitors on a private network reach directly.
+        // The TRUST_PROXY environment variable overrides it; see docs/DEPLOY.md.
         // trustProxy: 1,
 
         // Rate limiting for automated session creation (/start-automated-driver)
@@ -156,7 +158,8 @@ module.exports = {
     // accumulating on long-running sessions.  Set to 0 to disable.
     idleTimeoutHours: 6,
 
-    // If you'd like to use a different bottle image, specify its path here, from the public/ folder.
+    // Path to the bottle image from the public/ folder. The default image is img/bottle.png.
+    // A filename that is not found in public/ is also looked for in public/img/.
 //    bottleImage: 'img/bottle.png',
 
     // If you want electron to save the json for every closed session before deleting it, uncomment this and set it to a path

@@ -43,7 +43,8 @@ try {
 // leaves config.js out, so in a container these are the only way to set them.
 // DB_PATH: where the database is kept; the image points it into its volume.
 // TRUST_PROXY: Express's trust proxy, the proxies in front of the server: a number of
-// hops, true, or addresses and names such as loopback, comma-separated.
+// hops, true, or addresses and names such as loopback, comma-separated. Unset trusts
+// loopback and private-network addresses.
 if (process.env.DB_PATH) {
     config.dbPath = process.env.DB_PATH;
 }
@@ -69,8 +70,20 @@ const ElectronState = require('./electron-state');
 const automatedDriverConfig = require('./automated-driver-config');
 const inputValidationMiddleware = require('./input-validation');
 const socketHandler = require('./socket-handler');
-const { generateAutomatedSessId, validSessId } = require('./utils');
+const { generateAutomatedSessId, validSessId, trustProxySetting, resolveBottleImage } = require('./utils');
 const fs = require('fs');
+
+const publicDir = path.join(__dirname, '..', 'public');
+const bottleImage = resolveBottleImage(config.bottleImage, publicDir);
+if (bottleImage.moved) {
+    logger(
+        "[] bottleImage '%s' is now at '%s'; update it in config.js",
+        config.bottleImage,
+        bottleImage.path,
+    );
+} else if (!bottleImage.found) {
+    logger("[] bottleImage '%s' was not found under public/", bottleImage.path);
+}
 
 // Get git version by reading .git directory directly
 function getGitVersion() {
@@ -91,9 +104,7 @@ const LISTEN_PORT = process.env.PORT || config.listen_port || 5000;
 const LISTEN_ADDR = config.listen_addr || '0.0.0.0';
 const electronState = new ElectronState(config);
 const app = express();
-if (config.security && config.security.trustProxy) {
-    app.set('trust proxy', config.security.trustProxy);
-}
+app.set('trust proxy', trustProxySetting(config.security));
 const server = http.createServer(app);
 
 // Configure Socket.IO with CORS based on config
@@ -297,7 +308,7 @@ app.get('/player/:mode/:sessId', (req, res) => {
             flags,
             features: config.features,
             camUrlList: config.camUrlList,
-            bottleImage: config.bottleImage || 'img/bottle.png',
+            bottleImage: bottleImage.path,
             playlistSession: config.playlistSession !== undefined && config.playlistSession.sessId === sessId,
             emojiPicker: config.emojiPicker || {},
             autoBottle: config.autoBottle || null,
@@ -312,7 +323,7 @@ app.get('/player/:mode/:sessId', (req, res) => {
             flags: { driverName: 'Yourself' },
             features: config.features,
             camUrlList: [],
-            bottleImage: config.bottleImage || 'img/bottle.png',
+            bottleImage: bottleImage.path,
             playlistSession: false,
             emojiPicker: config.emojiPicker || {},
             autoBottle: config.autoBottle || null,

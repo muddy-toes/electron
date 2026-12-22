@@ -27,8 +27,9 @@ function startServer(t, config = {}) {
     });
     return {
         state,
-        connect() {
-            const socket = new FakeSocket(`socket-${++sockets}`);
+        connect(address, headers = {}) {
+            const socket = new FakeSocket(`socket-${++sockets}`, address);
+            Object.assign(socket.handshake.headers, headers);
             connect(socket);
             return socket;
         },
@@ -501,17 +502,19 @@ function startFrom(server, sessId, address, forwardedFor) {
     return socket.sentNamed('driverToken').length === 1;
 }
 
-test("without a trusted proxy, x-forwarded-for neither lifts the session cap nor fills someone else's", (t) => {
+test("a client connecting directly from a public address: x-forwarded-for neither lifts the session cap nor fills someone else's", (t) => {
     t.mock.method(console, 'log', () => {});
     const server = startServer(t);
     const spoofed = Array.from(
         { length: 12 },
-        (_, i) => startFrom(server, `spoof${String(i).padStart(5, '0')}`, '10.0.0.66', `192.0.2.${i}`),
+        (_, i) => startFrom(server, `spoof${String(i).padStart(5, '0')}`, '198.51.100.66', `192.0.2.${i}`),
     );
     assert.equal(spoofed.filter(Boolean).length, 10);
     // A victim's own address is untouched by sessions started in its name
-    for (let i = 0; i < 10; i++) startFrom(server, `frame${String(i).padStart(5, '0')}`, '10.0.0.67', '10.0.0.99');
-    assert.ok(startFrom(server, 'victim0001', '10.0.0.99'));
+    for (let i = 0; i < 10; i++) {
+        startFrom(server, `frame${String(i).padStart(5, '0')}`, '198.51.100.67', '198.51.100.99');
+    }
+    assert.ok(startFrom(server, 'victim0001', '198.51.100.99'));
 });
 
 test('behind a trusted proxy, sessions are counted by the address the proxy saw, not what the client wrote', (t) => {
@@ -536,6 +539,63 @@ test('a trusted proxy named by address counts sessions by the address it saw', (
     assert.equal(started.filter(Boolean).length, 10);
     // A connection from elsewhere is not the proxy, and what it writes is not read
     assert.ok(startFrom(server, 'direct0001', '198.51.100.4', '203.0.113.9'));
+});
+
+test('by default, a loopback proxy is trusted so each client it forwards for has its own cap', (t) => {
+    t.mock.method(console, 'log', () => {});
+    const server = startServer(t);
+    const distinct = Array.from(
+        { length: 12 },
+        (_, i) => startFrom(server, `direct${String(i).padStart(4, '0')}`, '127.0.0.1', `192.0.2.${i}`),
+    );
+    assert.ok(distinct.every(Boolean));
+    const shared = Array.from(
+        { length: 11 },
+        (_, i) => startFrom(server, `shared${String(i).padStart(4, '0')}`, '127.0.0.1', '203.0.113.50'),
+    );
+    assert.equal(shared.filter(Boolean).length, 10);
+});
+
+test('by default, a private-network proxy counts sessions by the client it saw', (t) => {
+    t.mock.method(console, 'log', () => {});
+    const server = startServer(t);
+    for (const [i, peer] of ['10.1.2.3', '172.17.0.2', '192.168.1.5', 'fd00::1'].entries()) {
+        assert.ok(startFrom(server, `private${String(i).padStart(3, '0')}`, peer, `203.0.113.${i + 1}`), peer);
+    }
+    const shared = Array.from(
+        { length: 11 },
+        (_, i) => startFrom(server, `samepeer${String(i).padStart(2, '0')}`, '172.17.0.2', '203.0.113.60'),
+    );
+    assert.equal(shared.filter(Boolean).length, 10);
+});
+
+test('security.trustProxy false ignores x-forwarded-for from a loopback proxy', (t) => {
+    t.mock.method(console, 'log', () => {});
+    const server = startServer(t, { security: { trustProxy: false } });
+    const started = Array.from(
+        { length: 12 },
+        (_, i) => startFrom(server, `untrust${String(i).padStart(3, '0')}`, '127.0.0.1', `192.0.2.${i}`),
+    );
+    assert.equal(started.filter(Boolean).length, 10);
+});
+
+test('the untrusted proxy warning is logged once, and not for a trusted proxy', (t) => {
+    const log = t.mock.method(console, 'log', () => {});
+    const warnings = () =>
+        log.mock.calls.filter((call) => String(call.arguments[0]).includes('A connection came through a proxy'));
+    const proxied = (server, address) => server.connect(address, { 'x-forwarded-for': '203.0.113.7' });
+
+    const server = startServer(t);
+    proxied(server, '127.0.0.1');
+    assert.equal(warnings().length, 0);
+    proxied(server, '198.51.100.4');
+    assert.equal(warnings().length, 1);
+    proxied(server, '198.51.100.4');
+    assert.equal(warnings().length, 1);
+
+    const untrusting = startServer(t, { security: { trustProxy: false } });
+    proxied(untrusting, '127.0.0.1');
+    assert.equal(warnings().length, 2);
 });
 
 test('with Pro Mode off, riders get no Pro Mode fields, live or on joining', (t) => {
