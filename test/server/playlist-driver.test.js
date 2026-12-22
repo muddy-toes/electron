@@ -273,6 +273,28 @@ test('a file that cannot be played is skipped, and the playlist carries on', (t)
     }
 });
 
+test('a step with no message plays as a stopped channel, as any step whose message is not an object', (t) => {
+    const driver = playlistWith(t, 'gap.json', {
+        meta: { version: 2 },
+        left: [
+            { stamp: 0, message: null },
+            { stamp: 1000, message: { active: true, volume: 40 } },
+        ],
+    });
+    const session = fakeSession();
+    driver.run(session.state);
+    t.mock.timers.tick(250); // loads the file
+    assert.equal(session.flags.filePlaying, 'gap.json');
+    t.mock.timers.tick(250);
+    assert.deepEqual(session.steps().map((s) => [s.event, s.data]), [['left', { active: false }]]);
+    t.mock.timers.tick(1000);
+    assert.deepEqual(session.steps().map((s) => [s.event, s.data]), [
+        ['left', { active: false }],
+        ['left', { active: true, volume: 40 }],
+    ]);
+    clearInterval(driver.intervalId);
+});
+
 test('an SmartStim 4 file converts to a script: volumes as percentages, ramps toward their end, tracks a second apart', (t) => {
     const driver = playlistWith(t, 'unused.json', {});
     const ss4 = `<?xml version="1.0"?>
