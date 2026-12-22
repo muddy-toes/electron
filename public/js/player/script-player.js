@@ -5,6 +5,7 @@
  */
 
 import { CHANNEL_LIMITS, RAMP_STEPS_PER_SECOND } from '/shared/limits.js';
+import { usesProMode } from '/shared/pro-mode.js';
 import { features } from '../page-settings.js';
 import { togglePromode } from '../pro-mode.js';
 import { executePain, painRunning } from './channels.js';
@@ -520,11 +521,7 @@ export class ScriptPlayer {
                     ) {
                         script[ch].forEach((step) => {
                             const msg = step['message'];
-                            if (
-                                (msg['amType2'] !== undefined && msg['amType2'] !== 'none') ||
-                                ((msg['tOn'] !== undefined && msg['tOn'] > 0) &&
-                                    (msg['tOff'] !== undefined && msg['tOff'] > 0))
-                            ) {
+                            if (usesProMode(msg)) {
                                 scriptUsesPromode = true;
                             }
                         });

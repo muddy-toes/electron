@@ -6,6 +6,7 @@ const Database = require('better-sqlite3');
 const AutomatedDriver = require('./automated-driver.js');
 const PlaylistDriver = require('./playlist-driver.js');
 const { appPath, logger, validSessId } = require('./utils.js');
+const { usesProMode } = require('../shared/pro-mode.js');
 
 const channels = ['left', 'right', 'pain-left', 'pain-right', 'bottle'];
 
@@ -564,11 +565,7 @@ class ElectronState {
         let usesPromode = false;
         for (const m of messages) {
             const msg = JSON.parse(m.message);
-            if (
-                (msg.amType2 !== undefined && msg.amType2 !== 'none') ||
-                ((msg.tOn !== undefined && msg.tOn > 0) &&
-                    (msg.tOff !== undefined && msg.tOff > 0))
-            ) {
+            if (usesProMode(msg)) {
                 usesPromode = true;
                 break;
             }

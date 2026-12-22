@@ -5,6 +5,7 @@
  */
 
 import { CHANNEL_LIMITS, CONTROLS, PAIN_LIMITS } from '/shared/limits.js';
+import { onOffCycleRuns } from '/shared/pro-mode.js';
 import { loadPromode, proModeField } from '../pro-mode.js';
 import { makeSelectMenus } from '../select-menus.js';
 import { initControlGroups, refreshControlGroups } from './control-groups.js';
@@ -407,7 +408,7 @@ function onOffCycle_Off(ch) {
 // repeat the attack; without an on time it had no on phase, and with an off time the
 // channel fell silent for good.
 function noOnOffCycle(ch) {
-    return !(tOn[ch] > 0 && tOff[ch] > 0);
+    return !onOffCycleRuns(tOn[ch], tOff[ch]);
 }
 
 // Sets a channel's AM depths for its volume (0-1), over seconds: as applied, unless

@@ -3,6 +3,7 @@ const path = require('path');
 const { JSDOM } = require('jsdom');
 const { logger } = require('./utils.js');
 const { cleanChannelMessage, cleanPainMessage, cleanBottleSeconds } = require('./message-limits.js');
+const { usesProMode } = require('../shared/pro-mode.js');
 
 const ss4TagMap = {
     volume: 'Vol',
@@ -47,11 +48,7 @@ function scriptUsesPromode(script) {
         if (script[ch] && script[ch][0] && script[ch][0]['stamp'] !== undefined) {
             for (const step of script[ch]) {
                 const msg = step['message'];
-                if (
-                    (msg['amType2'] !== undefined && msg['amType2'] !== 'none') ||
-                    ((msg['tOn'] !== undefined && msg['tOn'] > 0) &&
-                        (msg['tOff'] !== undefined && msg['tOff'] > 0))
-                ) {
+                if (usesProMode(msg)) {
                     return true;
                 }
             }

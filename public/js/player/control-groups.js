@@ -5,6 +5,8 @@
  * frequency and depth show only with a waveform picked.
  */
 
+import { onOffCycleRuns } from '/shared/pro-mode.js';
+
 const SLIDE_MS = 200;
 
 const WAVEFORMS = { sine: 'Sine', sawtooth: 'Sawtooth', square: 'Square', triangle: 'Triangle' };
@@ -37,7 +39,7 @@ const SUMMARIES = {
     interval: ($col) => {
         const on = parseFloat(field($col, 'ton'));
         const off = parseFloat(field($col, 'toff'));
-        return on > 0 && off > 0 ? `${on} s on, ${off} s off` : 'Off';
+        return onOffCycleRuns(on, off) ? `${on} s on, ${off} s off` : 'Off';
     },
 };
 
