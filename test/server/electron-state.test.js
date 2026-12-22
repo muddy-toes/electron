@@ -68,3 +68,43 @@ test('a session ends without a saved file when nothing was recorded since its st
     state.endSession('fullrec001');
     assert.deepEqual(fs.readdirSync(dir), ['fullrec001.json']);
 });
+
+test('a recording keeps its Pro Mode fields when a step pulses with a zero attack', (t) => {
+    t.mock.method(console, 'log', () => {});
+    const state = new ElectronState({ dbPath: tempDbPath(t) });
+    t.after(() => state.close());
+    state.initSessionData('pulse00001');
+    state.storeLastMessage('pulse00001', 'left', {
+        active: true,
+        volume: 40,
+        amType2: 'none',
+        tOn: 1,
+        tOff: 1,
+        tAtt: 0,
+    });
+
+    const exported = JSON.parse(state.getSessionMessages('pulse00001'));
+    const msg = exported.left[0].message;
+    assert.deepEqual([msg.tOn, msg.tOff, msg.tAtt], [1, 1, 0]);
+});
+
+test('a recording strips its Pro Mode fields when the only values are the neutral ones', (t) => {
+    t.mock.method(console, 'log', () => {});
+    const state = new ElectronState({ dbPath: tempDbPath(t) });
+    t.after(() => state.close());
+    state.initSessionData('neutral001');
+    state.storeLastMessage('neutral001', 'left', {
+        active: true,
+        volume: 40,
+        amType2: 'none',
+        tOn: 0.1,
+        tOff: 0,
+        tAtt: 0.1,
+    });
+
+    const exported = JSON.parse(state.getSessionMessages('neutral001'));
+    const msg = exported.left[0].message;
+    assert.equal('tOn' in msg, false);
+    assert.equal('tOff' in msg, false);
+    assert.equal('tAtt' in msg, false);
+});

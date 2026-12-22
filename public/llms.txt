@@ -160,7 +160,7 @@ Values outside these ranges are clamped by the server before the message is stor
 
 - `setPromode` only controls whether riders see the pro-mode controls. When the server has pro mode enabled, riders' players apply the pro-mode fields in messages whether or not the flag is set.
 - When the server has pro mode disabled, the server removes the pro-mode fields (`amType2`, `amDepth2`, `amFreq2`, `tOn`, `tOff`, `tAtt`) from what it stores and from messages sent to riders both live and on joining or catch-up, and from the recording. Riders then play with no second AM and no off time.
-- The recording also omits the pro-mode fields when no stored message uses pro mode (no `amType2` other than `none`, and not `tOn`, `tOff` and `tAtt` all above 0). So a recording whose only pro-mode feature is pulsing with `tAtt` 0 loses `tOn`, `tOff` and `tAtt`, and plays back without pulsing. A `tAtt` above 0 keeps them.
+- The recording also omits the pro-mode fields when no stored message uses pro mode: no `amType2` other than `none`, and no message with both `tOn` and `tOff` above 0 (the same rule the player uses to run the pulse cycle, so pulsing with `tAtt` 0 is kept).
 
 ## Pain messages (`pain-left`, `pain-right`)
 

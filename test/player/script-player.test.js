@@ -254,3 +254,45 @@ test('with Pro Mode off the driver plays and sends a continuous signal with no s
     assert.deepEqual(page.errors, []);
     page.close();
 });
+
+test('a script that pulses with a zero attack turns Pro Mode on and sends the pulse', async () => {
+    const page = await drive('pulseprm01');
+    const { $, clock } = page;
+    await page.loadScript({
+        left: [
+            { stamp: 0, message: channel({ amType2: 'none', tOn: 1, tOff: 1, tAtt: 0 }) },
+            { stamp: 300000, message: channel({ amType2: 'none', tOn: 1, tOff: 1, tAtt: 0 }) },
+        ],
+    });
+    assert.equal($('#promode-toggler').text(), 'Disable Pro Mode');
+    clock.advance(250);
+    const left = page.sent('left').at(-1);
+    assert.equal(left.tOn, 1);
+    assert.equal(left.tOff, 1);
+    assert.equal(left.tAtt, 0);
+
+    assert.deepEqual(page.errors, []);
+    page.close();
+});
+
+test('a script with the neutral on/off values turns Pro Mode off', async () => {
+    const page = await drive('neutprm001');
+    const { $, clock } = page;
+    const { togglePromode } = page.module('/js/pro-mode.js');
+    togglePromode(true);
+    await page.loadScript({
+        left: [
+            { stamp: 0, message: channel({ amType2: 'none', tOn: 0.1, tOff: 0, tAtt: 0.1 }) },
+            { stamp: 300000, message: channel({ amType2: 'none', tOn: 0.1, tOff: 0, tAtt: 0.1 }) },
+        ],
+    });
+    assert.equal($('#promode-toggler').text(), 'Enable Pro Mode');
+    clock.advance(250);
+    const left = page.sent('left').at(-1);
+    assert.equal(left.tOn, 0.1);
+    assert.equal(left.tOff, 0);
+    assert.equal(left.tAtt, 0.1);
+
+    assert.deepEqual(page.errors, []);
+    page.close();
+});

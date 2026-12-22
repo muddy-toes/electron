@@ -197,6 +197,19 @@ test("a script's steps reach the riders at their times, with the file and its dr
     assert.deepEqual(session.steps().at(-1), { event: 'left', data: { active: true, volume: 40 } });
 });
 
+test('a playlist file that pulses with a zero attack turns Pro Mode on', (t) => {
+    const driver = playlistWith(t, 'pulse.json', {
+        meta: { version: 2 },
+        left: [
+            { stamp: 0, message: { active: true, volume: 40, amType2: 'none', tOn: 1, tOff: 1, tAtt: 0 } },
+        ],
+    });
+    const session = fakeSession();
+    driver.run(session.state);
+    t.mock.timers.tick(250);
+    assert.equal(session.flags.proMode, true);
+});
+
 test('a script of the first version, each stamp counted from the step before, plays at the same times', (t) => {
     const driver = playlistWith(t, 'old.json', {
         left: [

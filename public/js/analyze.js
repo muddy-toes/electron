@@ -142,8 +142,7 @@ function handleFileSelect(event) {
                             if (
                                 (msg['amType2'] !== undefined && msg['amType2'] !== 'none') ||
                                 ((msg['tOn'] !== undefined && msg['tOn'] > 0) &&
-                                    (msg['tOff'] !== undefined && msg['tOff'] > 0) &&
-                                    (msg['tAtt'] !== undefined && msg['tAtt'] > 0))
+                                    (msg['tOff'] !== undefined && msg['tOff'] > 0))
                             ) {
                                 scriptUsesPromode = true;
                             }
