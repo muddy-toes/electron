@@ -13,10 +13,9 @@ const path = require('node:path');
 const { JSDOM } = require('jsdom');
 
 const ROOT = path.join(__dirname, '..', '..');
-let dir;
+const dirs = [];
 let server;
 let base;
-let output = '';
 
 function freePort() {
     return new Promise((resolve, reject) => {
@@ -30,56 +29,68 @@ function freePort() {
     });
 }
 
-before(async () => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'electron-routes-'));
-    const configPath = path.join(dir, 'config.js');
+// Runs a server of its own, with the given config settings, and waits until it answers.
+async function startServer(settings) {
+    const serverDir = fs.mkdtempSync(path.join(os.tmpdir(), 'electron-routes-'));
+    dirs.push(serverDir);
+    const configPath = path.join(serverDir, 'config.js');
     fs.writeFileSync(
         configPath,
-        `module.exports = ${
-            JSON.stringify({
-                listen_addr: '127.0.0.1',
-                features: { promode: true, trafficLight: true, coyote: true, twobridge: true, emojiResponses: true },
-                security: { rateLimit: { windowMs: 60000, maxRequests: 2 } },
-                indexFootnotesFile: false,
-            })
-        };\n`,
+        `module.exports = ${JSON.stringify({ listen_addr: '127.0.0.1', ...settings })};\n`,
     );
     const port = await freePort();
-    base = `http://127.0.0.1:${port}`;
-    server = spawn(process.execPath, [path.join(ROOT, 'index.js')], {
-        cwd: dir,
+    const url = `http://127.0.0.1:${port}`;
+    let log = '';
+    const child = spawn(process.execPath, [path.join(ROOT, 'index.js')], {
+        cwd: serverDir,
         env: {
             ...process.env,
             PORT: String(port),
-            DB_PATH: path.join(dir, 'state.sqlite3'),
+            DB_PATH: path.join(serverDir, 'state.sqlite3'),
             ELECTRON_CONFIG: configPath,
         },
         stdio: ['ignore', 'pipe', 'pipe'],
     });
-    server.stdout.on('data', (d) => {
-        output += d;
+    child.stdout.on('data', (d) => {
+        log += d;
     });
-    server.stderr.on('data', (d) => {
-        output += d;
+    child.stderr.on('data', (d) => {
+        log += d;
     });
     for (let i = 0; i < 100; i++) {
         try {
-            await fetch(`${base}/healthz`);
-            return;
+            await fetch(`${url}/healthz`);
+            return { base: url, child, log: () => log };
         } catch {
             await new Promise((resolve) => setTimeout(resolve, 50));
         }
     }
-    throw new Error(`The server did not start:\n${output}`);
+    throw new Error(`The server did not start:\n${log}`);
+}
+
+async function stopServer(child) {
+    if (child && child.exitCode === null) {
+        const exited = new Promise((resolve) => child.once('exit', resolve));
+        child.kill('SIGTERM');
+        await exited;
+    }
+}
+
+before(async () => {
+    const started = await startServer({
+        features: { promode: true, trafficLight: true, coyote: true, twobridge: true, emojiResponses: true },
+        security: { rateLimit: { windowMs: 60000, maxRequests: 2 } },
+        indexFootnotesFile: false,
+    });
+    server = started.child;
+    base = started.base;
 });
 
 after(async () => {
-    if (server && server.exitCode === null) {
-        const exited = new Promise((resolve) => server.once('exit', resolve));
-        server.kill('SIGTERM');
-        await exited;
+    await stopServer(server);
+    for (const d of dirs) {
+        fs.rmSync(d, { recursive: true, force: true });
     }
-    fs.rmSync(dir, { recursive: true, force: true });
 });
 
 const get = (url) => fetch(base + url, { redirect: 'manual' });
@@ -229,6 +240,21 @@ test("every page runs only the site's own scripts, none inline, but the analyzer
     }
     const analyzer = (await get('/analyze/')).headers.get('content-security-policy');
     assert.match(analyzer, /script-src 'self' 'unsafe-eval' https:\/\/cdn\.plot\.ly https:\/\/cdnjs\.cloudflare\.com;/);
+});
+
+test("security.contentSecurityPolicy: false sends no Content-Security-Policy, keeping helmet's other headers", async () => {
+    const started = await startServer({ security: { contentSecurityPolicy: false } });
+    try {
+        for (const url of ['/', '/player/play/solo/', '/analyze/']) {
+            const res = await fetch(started.base + url);
+            assert.equal(res.status, 200, url);
+            assert.equal(res.headers.get('content-security-policy'), null, url);
+            assert.ok(res.headers.get('x-frame-options'), `${url} keeps X-Frame-Options`);
+        }
+    } finally {
+        await stopServer(started.child);
+    }
+    assert.match(started.log(), /Content-Security-Policy is off/);
 });
 
 test("pages come in the theme picked in the cookie, or else in the system's", async () => {

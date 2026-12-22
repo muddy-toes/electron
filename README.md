@@ -38,6 +38,8 @@ Copy `config.js-dist` to `config.js` and edit it to specify your site preference
 
 Two settings can also come from the environment, which is how a container sets them: `DB_PATH`, the database file, and `TRUST_PROXY`, the proxies in front of the server. See [docs/DEPLOY.md](docs/DEPLOY.md).
 
+The site sends a `Content-Security-Policy` that lets its pages run only the site's own scripts, none inline, and load images, fonts and frames only from the site itself (and `data:`/`blob:` images), guarding riders' pages and the devices they drive against injected script. Footnotes (`indexFootnotesFile`) with inline scripts, inline event handlers (`onclick=`, `onerror=`) or scripts, images or frames from other sites (donation widgets, embeds) are blocked by it; set `security.contentSecurityPolicy: false` in `config.js` to send none.
+
 ### Behind a reverse proxy
 
 The server limits new sessions per visitor address (10 an hour) and automated sessions per address. It trusts `X-Forwarded-For` from loopback and private-network proxies by default, which covers nginx, Apache, or Caddy on the same machine or on a Docker network. With no reverse proxy in front of the server, including a port published straight from Docker, set `TRUST_PROXY=false`. For other setups, see [Behind a proxy: TRUST_PROXY](docs/DEPLOY.md#behind-a-proxy-trust_proxy).

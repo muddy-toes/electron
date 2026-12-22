@@ -97,6 +97,14 @@ module.exports = {
         // The TRUST_PROXY environment variable overrides it; see docs/DEPLOY.md.
         // trustProxy: 1,
 
+        // The site sends a Content-Security-Policy that runs only its own scripts, none
+        // inline, and loads images, fonts and frames only from the site itself (and
+        // data:/blob: images), which guards riders' pages, and the devices they drive,
+        // against injected script. Footnotes (indexFootnotesFile) with inline scripts,
+        // inline event handlers (onclick=, onerror=), or scripts, images or frames from
+        // other sites (donation widgets, embeds) are blocked by it; set false to send none.
+        // contentSecurityPolicy: false,
+
         // Rate limiting for automated session creation (/start-automated-driver)
         // windowMs: time window in milliseconds
         // maxRequests: maximum requests per window per IP

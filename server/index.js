@@ -150,7 +150,9 @@ app.use((req, res, next) => {
 // audio worklets from blob: URLs, which script-src governs: blocked, p5 never runs the
 // sketch's setup(), and the visualizations and devices get no analysers. Only script
 // already running can make a blob: URL. Requests are not upgraded to https, as a server
-// on a home network is reached over http.
+// on a home network is reached over http. Set security.contentSecurityPolicy to false in
+// config.js to send no Content-Security-Policy, for footnotes with inline scripts or
+// other sites' widgets.
 const PAGE_CSP = {
     useDefaults: false,
     directives: {
@@ -177,8 +179,13 @@ const ANALYZER_CSP = {
     ...PAGE_CSP,
     directives: { ...PAGE_CSP.directives, scriptSrc: ["'self'", "'unsafe-eval'", ...ANALYZER_CDNS] },
 };
-const pageHelmet = helmet({ contentSecurityPolicy: PAGE_CSP });
-const analyzerHelmet = helmet({ contentSecurityPolicy: ANALYZER_CSP });
+// Only an explicit false turns it off; unset, null or anything else keeps it on.
+const cspEnabled = securityConfig.contentSecurityPolicy !== false;
+if (!cspEnabled) {
+    logger('[] Content-Security-Policy is off (security.contentSecurityPolicy: false)');
+}
+const pageHelmet = helmet({ contentSecurityPolicy: cspEnabled ? PAGE_CSP : false });
+const analyzerHelmet = helmet({ contentSecurityPolicy: cspEnabled ? ANALYZER_CSP : false });
 app.use((req, res, next) => (req.path.startsWith('/analyze') ? analyzerHelmet : pageHelmet)(req, res, next));
 
 // Rate limiting for automated session creation
