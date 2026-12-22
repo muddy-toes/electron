@@ -8,31 +8,38 @@ Everything below describes the behavior of the server and of the rider's browser
 
 - Transport: Socket.IO v4 (server 4.8). Connect to the same origin that served this file, at the default Socket.IO path `/socket.io/`. The `websocket` transport works directly.
 - Node example: `npm install socket.io-client`, then `io(serverUrl, { transports: ['websocket'] })`.
-- Every event payload must be an object with a string `sessId`; anything else is ignored. Every driver-to-server event except `registerDriver` and `requestLast` must also carry `driverToken`. Events with a missing or wrong token are ignored; there is no error reply.
+- Every event payload must be an object with a string `sessId` that is a valid session ID; anything else is ignored with no reply. A payload that nests objects or arrays more than 4 levels deep (the payload itself counted as the first level) is also dropped with no reply.
+- Every driver-to-server event except `registerDriver` and `requestLast` must also carry `driverToken`. Those token-checked events with a missing or wrong token are ignored; there is no error reply.
 - When you have no token, leave `driverToken` out of `registerDriver`.
+- Each socket may send a burst of 100 events, refilled at 20 events per second. `registerDriver`, `registerRider` and `requestLast` have a separate allowance: a burst of 10, refilled at 1 per second. Events over either allowance are dropped with no reply.
+- A message larger than 16384 bytes (`maxHttpBufferSize`) closes the connection, not just that message. For a driver this is a disconnect: its 5-second grace period starts, and it must reconnect and register again.
 - socket.io-client buffers emits made while disconnected and sends them before its `connect` handler runs. If the token changed in the meantime, those buffered messages are ignored by the server.
 
 ## Sessions
 
-- A session ID is exactly 10 characters from `[A-Za-z0-9_-]`. IDs beginning with `AUTO` belong to the server's automated driver and cannot be driven.
-- The driver chooses the ID. A session is created when a driver registers an ID that has no active driver. Choose a random ID to avoid colliding with an existing session.
+- A session ID is exactly 10 characters from `[A-Za-z0-9_-]`. Malformed IDs are dropped with no reply before any handler runs.
+- IDs beginning with uppercase `AUTO` belong to the server's automated driver and cannot be driven. A configured playlist session is also server-driven and cannot be driven. Automated IDs are refused with `driverRejected` reason `invalid`; a playlist session is refused with reason `driven`.
+- The driver chooses the ID. A new session is created when a driver registers a valid ID that has no session; an ID whose session exists with no driver token can be taken over with `registerDriver`. Choose a random ID to avoid colliding with an existing session.
+- One address may start 10 new sessions per hour. An IPv6 address is counted by its /56. Re-registering a session the same address started within the hour does not count again, and taking over an existing session is not a new session. Starting a new session beyond the limit is refused with `driverRejected` `{ reason: 'sessionLimit' }`. The example driver below picks a new random session ID on every run, so a program that restarts often uses up this allowance.
 - Rider URL: `/player/play/<sessId>`. Browser driver URL: `/player/drive/<sessId>`. Paths are relative to the site root.
 - Sessions flagged public are listed on the site's home page.
 
 ### Lifecycle
 
 1. Connect, then emit `registerDriver` with `{ sessId }`.
-2. The server replies with `updateFlags`, then `driverToken` (a 16-character string), then any stored `left`/`right` messages and `updateFlags` again. Keep the token secret; it authorizes every driver action. If the session already has a driver, the reply is `driverRejected` instead.
+2. On a new session or a takeover, the server sends `updateFlags`, then `driverToken` (a 16-character string), then any stored `left`/`right` messages and `updateFlags` again (a new session can receive `updateFlags` more than once during registration). Keep the token secret; it authorizes every driver action. If the session already has a driver token, or is server-driven, the reply is `driverRejected` with a `reason` instead.
 3. Emit `setSettings` to set the driver name and comments, then start sending `left` and `right` channel messages.
-4. To reconnect after a dropped connection, emit `registerDriver` with `{ sessId, driverToken }` using the saved token. Within the grace period (below) the server replies with the same token, sends the last stored `left`/`right` messages to the driver, and riders receive `driverReturned`. Messages sent while disconnected may be lost or may arrive late in a burst; send the current state of both channels again after reconnecting.
-5. There is no "end session" event. To end, ramp both channels to 0, send each channel with `active: false`, then disconnect. Volume 0 alone is not silent while AM is active (see Modulation).
+4. To reconnect after a dropped connection, emit `registerDriver` with `{ sessId, driverToken }` using the saved token. Within the grace period (below) the server replies with the same token, sends the last stored `left`/`right` messages to the driver (advanced along any ramps to the present), sends `updateFlags`, and riders receive `driverReturned`. Adding `resume: true` to the payload suppresses the stored `left`/`right` messages in the reply, so a driver page that kept its own state during the connection drop is not overwritten; `updateFlags` is still sent. `resume` does not change what riders receive. Messages sent while disconnected may be lost or may arrive late in a burst; send the current state of both channels again after reconnecting.
+5. There is no "end session" event. To end, ramp both channels to 0, wait for the ramps to finish, send each channel with `active: false`, then disconnect. Volume 0 is silent even with AM active; `active: false` fades out and stops the players' oscillators. A channel left with `active: true` at volume 0 keeps running silently.
 
-When the driver's socket disconnects, the server waits 5 seconds. After an unclean network drop, the server only notices the disconnect when the Socket.IO heartbeat times out (about 45 seconds with default settings), and the 5 seconds start then.
+When the driver's socket disconnects, the server waits 5 seconds. On an unclean network drop, the server only notices the disconnect when the Socket.IO heartbeat times out; `pingInterval` and `pingTimeout` are both 10 seconds, so this takes up to about 20 seconds, and the 5 seconds start then.
 
-- If the driver re-registered with its token in that window, nothing changes.
-- Otherwise the token is cleared. If riders are connected they receive `driverLost`, and anyone can take over the session by emitting `registerDriver` without a `driverToken` field. The new driver gets a new token and riders receive `driverGained`. A driver whose token was cleared can reclaim the seat the same way, if nobody else has.
-- If no riders are connected when the token is cleared, the session is deleted. If the last rider leaves while there is no driver, including during the 5-second window, the session is deleted. Registering that ID again creates a new session with a new token.
+- If the driver re-registered with its token in that window, the token is kept, riders receive `driverReturned`, and the driver receives the stored channels unless `resume: true`.
+- Otherwise the token is cleared. If riders are connected they receive `driverLost`, and anyone can take over the session by emitting `registerDriver` with no `driverToken`, or with one that does not match. The new driver gets a new token and the stored channel messages (unless `resume: true`), and riders receive `driverGained`. A driver whose token was cleared can reclaim the seat the same way, if nobody else has.
+- If no riders are connected when the token is cleared, the session is deleted. If the last rider leaves while the session has no driver socket, no automated driver and no grace period running, the session is deleted. During the 5-second grace period (and the startup grace below), the session is kept for its driver even if the last rider leaves. Registering a deleted ID again creates a new session with a new token.
+- After a server restart, stored sessions whose IDs begin with `AUTO` end at once. Every other stored session gets a 60-second grace period for its driver to reconnect with its token. After that, if the driver has not returned, the token is cleared: sessions with riders connected receive `driverLost` and are opened to a new driver, and sessions with no riders end. A configured playlist session is restarted by the server at boot and is not ended by this grace period.
 - When a driver is given a new token for an existing session, `driverName` is reset to `Anonymous` and `filePlaying` and `fileDriver` are cleared. `camUrl`, `driverComments`, `publicSession`, `blindfoldRiders`, `proMode` and the recording carry over. Send `setSettings` again after any new token.
+- Registering again with the token from a second socket makes that socket the driver socket. The earlier socket is not disconnected and its events with the token are still accepted, but `riderCount` pushes go only to the newest socket, and the earlier socket disconnecting starts no grace period.
 
 Riders keep playing the last parameters they received after the driver disconnects. Disconnecting does not silence them.
 
@@ -40,23 +47,23 @@ Riders keep playing the last parameters they received after the driver disconnec
 
 | Event | Payload (plus `sessId`, `driverToken`) | Effect |
 |---|---|---|
-| `registerDriver` | `{ sessId }` to claim, `{ sessId, driverToken }` to reclaim | Claim or reclaim the driver seat. |
+| `registerDriver` | `{ sessId }` to claim, `{ sessId, driverToken }` to reclaim or reconnect; optional `resume: true` | Claim or reclaim the driver seat. With a valid token, `resume: true` suppresses the stored `left`/`right` messages in the reply. |
 | `setSettings` | `{ driverName, driverComments, camUrl }` | Sets display info. A missing or non-string `driverComments` or `camUrl` leaves that value unchanged; `''` clears it. |
-| `left` / `right` | channel message (see below) | Stored and relayed to every rider. |
-| `pain-left` / `pain-right` | pain message (see below) | Relayed to riders as a burst of shocks on that channel. |
-| `triggerBottle` | `{ bottleDuration }` (seconds) | Riders see a bottle prompt with a countdown. A missing, zero or non-numeric value becomes `'5'`. |
+| `left` / `right` | channel message (see below) | Cleaned and clamped, stored, and relayed to every rider. |
+| `pain-left` / `pain-right` | pain message (see below) | Cleaned and clamped; a message missing any field or with a non-numeric field is dropped. Otherwise stored and relayed to riders as a burst of shocks on that channel. |
+| `triggerBottle` | `{ bottleDuration }` (seconds) | Riders see a bottle prompt with a countdown. `bottleDuration` is parsed as an integer and clamped to 1-60 seconds; a missing, zero, negative or non-numeric value becomes the number 5. |
 | `setPublicSession` | `{ publicSession: bool }` | Lists or unlists the session on the home page. |
 | `setBlindfoldRiders` | `{ blindfoldRiders: bool }` | Hides (true) or shows (false) the parameter display on riders' players. |
-| `setPromode` | `{ proMode: bool }` | Shows or hides the pro-mode controls on riders' players. |
-| `setFilePlaying` | `{ filePlaying, fileDriver }` | Shows the name and author of a file being played back. A blank `filePlaying` also erases the session recording. |
+| `setPromode` | `{ proMode: bool }` | Sets the riders' `proMode` flag, which shows or hides the pro-mode controls when the server has pro mode enabled. |
+| `setFilePlaying` | `{ filePlaying, fileDriver }` | Shows the name and author of a file being played back. Characters outside `A-Z a-z 0-9 ' ! @ . ^ & -` and space are removed from both, and missing or non-string values become `''`. A blank `filePlaying` after that also clears the session recording, keeping the latest `left`/`right` messages at stamp 0. |
 | `getRiderCount` | `{}` | Server replies with `riderCount`. |
-| `requestLast` | `{ sessId }` | Server replies with the last `left`, `right` and `updateFlags` (and `driverLost` if there is no driver). No token needed. |
+| `requestLast` | `{ sessId }` | No token needed. A registered rider of the session or the session's current driver socket gets a reply with the last `left`, `right` and `updateFlags` (and `driverLost` if there is no driver); other sockets get no reply. |
 | `getSessionMessages` | `{}` | Server replies with `sessionMessages` (the session recording). |
-| `clearSessionMessages` | `{}` | Erases the session recording. Server replies `sessionMessagesCleared`. |
+| `clearSessionMessages` | `{}` | Clears the recording, keeping the latest `left`/`right` messages at stamp 0. Server replies `sessionMessagesCleared`. |
 
 `setSettings` details:
 
-- `driverName`: characters outside `A-Z a-z 0-9 ' ! @ . ^ & -` and space are removed, then it is truncated to 100 characters. Missing, empty or non-string becomes `Anonymous`.
+- `driverName`: characters outside `A-Z a-z 0-9 ' ! @ . ^ & -` and space are removed, then it is truncated to 100 characters. If the result is empty (including a missing, empty or non-string value) it becomes `Anonymous`. A session's driver is already named `Anonymous` when the driver registers, before any `setSettings`.
 - `driverComments`: truncated to 100 characters. Shown to riders.
 - `camUrl`: truncated to 100 characters. A new session starts with the server's default camera entry, if it has one. If the server has a configured camera list, it must exactly match the name of a list entry; otherwise it must start with `http://` or `https://`. A value that fails the check is blanked.
 
@@ -64,15 +71,15 @@ Riders keep playing the last parameters they received after the driver disconnec
 
 | Event | Payload | When |
 |---|---|---|
-| `driverToken` | token string | Registration accepted. |
-| `driverRejected` | none | Session has another driver, the ID is invalid, or the ID starts with `AUTO`. |
+| `driverToken` | token string | Registration accepted, new or reconnecting. |
+| `driverRejected` | `{ reason }` | Registration refused. `invalid`: the session ID begins with `AUTO` (a session only the server drives). `sessionLimit`: the address has already started 10 new sessions in the past hour. `driven`: the session has a driver token (including during its grace period) or is a server-driven playlist session, and the supplied token did not match. |
 | `updateFlags` | flags object | During registration and after `setSettings` / `setFilePlaying`. |
 | `riderCount` | `{ G, Y, R, N, total, emojis? }` | Reply to `getRiderCount`, and pushed whenever a rider sends a traffic light or emoji update. |
-| `left` / `right` | last channel message | After registration or `requestLast`, if one is stored. |
+| `left` / `right` | last channel message | After registration or `requestLast`, if one is stored, advanced along any ramps to the present. Omitted on registration with `resume: true`. |
 | `sessionMessages` | string | Reply to `getSessionMessages`. |
 | `sessionMessagesCleared` | `{ status: 'ok' }` | Reply to `clearSessionMessages`. |
 
-Flags object fields: `driverName`, `driverComments`, `camUrl`, `publicSession`, `blindfoldRiders`, `proMode`, `filePlaying`, `fileDriver`. A field is absent until it has been set.
+Flags object fields: `driverName`, `driverComments`, `camUrl`, `publicSession`, `blindfoldRiders`, `proMode`, `filePlaying`, `fileDriver`. `driverName` is set to `Anonymous` when a driver registers, and a new session may start with the server's default `camUrl`; the other fields are absent until they have been set. Riders also receive `updateFlags` after `setSettings`, `setFilePlaying`, `setBlindfoldRiders` and `setPromode`.
 
 ## Rider feedback
 
@@ -91,10 +98,10 @@ The server pushes `riderCount` whenever a rider sends a traffic light or emoji u
 
 Each channel message carries the complete state of one channel. Send every field, every time.
 
-| Field | Type | Player range | Meaning |
+| Field | Type | Range | Meaning |
 |---|---|---|---|
-| `active` | bool | | Truthy plays the channel. Falsy (including a missing field) stops the channel's oscillator on riders' players. |
-| `volume` | number | 0-100 | Base amplitude, in percent. Takes effect as soon as the message arrives. |
+| `active` | bool | | Truthy plays the channel. Falsy (including a missing field) stops the channel's oscillator on riders' players after a 50 ms fade-out. |
+| `volume` | number | 0-100 | Base amplitude, in percent. |
 | `freq` | number | 10-3000 | Carrier frequency in Hz. |
 | `amType` | string | | AM waveform: `none`, `sine`, `triangle`, `square`, `sawtooth`. |
 | `amDepth` | number | 0-100 | AM depth, in percent of full amplitude. |
@@ -104,52 +111,56 @@ Each channel message carries the complete state of one channel. Send every field
 | `fmFreq` | number | 0-100 | FM rate in Hz. |
 | `rampTarget` | number | 0-100 | Volume the ramp moves toward. |
 | `rampRate` | number | 0-10 | Ramp speed in volume points per second. 0 means no ramp. |
-| `freqRampRate` | number | -10 to 10 | Carrier drift in Hz per 100 ms. 0 means no drift. |
+| `freqRampRate` | number | -10 to 10 | Carrier drift in Hz per 100 ms step. 0 means no drift. The drift stops at the channel's frequency limits (10 and 3000 Hz). |
 | `amType2` | string | | Pro mode: secondary AM waveform. |
 | `amDepth2` | number | 0-100 | Pro mode: secondary AM depth. |
 | `amFreq2` | number | 0-100 | Pro mode: secondary AM rate in Hz. |
-| `tOn` | number | 0-60 | Pro mode: pulse on time in seconds. |
+| `tOn` | number | 0-60 | Pro mode: pulse on time in seconds. The on/off cycle runs only when both `tOn` and `tOff` are above 0. |
 | `tOff` | number | 0-60 | Pro mode: pulse off time in seconds. 0 means continuous, no pulsing. |
 | `tAtt` | number | 0 to `tOn` | Pro mode: pulse attack (fade-in) time in seconds. |
 
-Values outside the player range are clamped by the rider's player. The neutral pro-mode values are `amType2: 'none', amDepth2: 0, amFreq2: 0, tOn: 0.1, tOff: 0, tAtt: 0.1`.
+Values outside these ranges are clamped by the server before the message is stored or relayed, and clamped again by the rider's player. Numeric fields may be sent as numbers or numeric strings. A waveform name outside the list becomes `none`. Fields outside this table are removed by the server, except `sessId`, which stays in relayed messages (`driverToken` is removed). The neutral pro-mode values are `amType2: 'none', amDepth2: 0, amFreq2: 0, tOn: 0.1, tOff: 0, tAtt: 0.1`.
 
 ### How the rider's player applies a channel message
 
-- The message replaces the channel's whole state. A missing field is not "unchanged"; it produces an invalid value on the player. Keep the full state of each channel on the driver side and send all of it.
-- `volume` and `freq` take effect immediately. A message with `volume: 70` jumps the rider to 70 regardless of any ramp in progress, and a message's `freq` replaces any drift produced by `freqRampRate`.
-- Every message with `active` true restarts the carrier and any active AM and FM oscillators (their phases reset) and restarts the pulse cycle at the beginning of an on phase.
-- A rider who starts audio after the driver has begun receives the most recent stored message for each channel and starts from it.
-- A rider whose connection drops and reconnects keeps playing its local state. It receives nothing it missed, and catches up only when the driver sends the next message on each channel.
+- The server relays only the listed fields that are present in the message, plus a boolean `active` (a missing `active` is false and stops the channel). A numeric field present but empty, null or not numeric is stored and relayed as `null`; the player clamps `null` to the field's minimum (0, or 10 for `freq`). A missing numeric field falls back on the rider's player to the value last applied on that channel, or to the control's default if none has been applied (volume 50, freq 2000, amDepth/amDepth2/fmDepth 10, amFreq/amFreq2/fmFreq 0, rampTarget 50, rampRate 0, freqRampRate 0, tOn 0.1, tOff 0, tAtt 0.1). This includes `freqRampRate`: a missing one keeps the rate last applied, so a running drift continues. A missing waveform field (`amType`, `amType2`, `fmType`) leaves the player's waveform selection undefined, and the result differs by browser; it can leave AM treated as active. Keep the full state of each channel on the driver side and send all of it.
+- A channel starting from stopped sets its output to the message's `volume` immediately and fades in its envelope over its attack time (`tAtt`, or 0.5 seconds when `tOn` is 0). A channel already playing fades its volume and AM depths from where they are to the message's values over 0.5 seconds; when a volume ramp is running, the 100 ms ramp steps update the volume and AM depths every 100 ms instead. `freq` and the FM settings take effect immediately. A message's `freq` replaces any drift produced by `freqRampRate`.
+- Every message with `active` true restarts the carrier and any active AM and FM oscillators (their phases reset) and restarts the pulse cycle at the beginning of an on phase. During a pain sequence on the same channel, a message with `active` true is held and applied when the sequence ends; a message with `active` false cancels the sequence and stops the channel.
+- A rider who starts audio after the driver has begun receives the most recent stored message for each channel, advanced along any ramps to the present, and starts from it.
+- A rider whose connection drops and reconnects re-registers and requests the last state, catches up from the stored messages advanced along ramps, and stops after 10 seconds without a connection if it was riding (see below).
 
 ### Volume ramps
 
-- On receipt, the player sets the volume to `volume`, then moves it toward `rampTarget` by `rampRate / 10` every 100 ms (`rampRate` points per second) until it reaches the target.
-- When the target is reached the player sets the ramp rate to 0. Sending a new `rampTarget` with `rampRate: 0` does nothing, so always send both together.
+- On receipt, the player sets the channel's volume field to `volume` and, when `rampRate` is above 0, moves it toward `rampTarget` by `rampRate / 10` every 100 ms (`rampRate` points per second) until it reaches the target.
+- The player finishes the ramp when the rounded volume is less than 0.0005 from `rampTarget` (the volume is stored to 3 decimal places, so a target is reached to 0.001), and sets the ramp rate to 0. Sending a new `rampTarget` with `rampRate: 0` does not start a ramp (and stops any ramp in progress), so always send both together.
 - Ramp duration in seconds = |`rampTarget` - starting volume| / `rampRate`. Example: from 50 to 62 at 0.02 per second takes 600 seconds.
-- The player stores the volume rounded to 3 decimal places on every 100 ms step, so the effective rate is `rampRate` rounded to roughly the nearest 0.01 per second. A `rampRate` below 0.005 never moves the volume, and values near 0.005 behave erratically. Rates that are multiples of 0.01 run exactly.
-- Because `volume` is applied first, any message sent during a ramp must set `volume` to the level the ramp has reached at that moment. Otherwise the rider's volume jumps back (or forward) to whatever `volume` says. Track `startVolume`, `startTime`, `rampTarget` and `rampRate` on the driver side and compute the current level as `startVolume + sign(rampTarget - startVolume) * rampRate * elapsedSeconds`, stopping at `rampTarget`.
-- A rider who starts late begins at the `volume` in the last stored message and ramps from there, so they can lag behind riders who were already connected.
+- The player stores the volume rounded to 3 decimal places on every 100 ms step, so the effective rate is `rampRate` rounded to the nearest 0.01 per second. A `rampRate` below 0.005 never moves the volume. Rates exactly halfway between two hundredths (0.005, 0.015, 0.025, ...) run at unpredictable rates between their neighbours (for example 0.005 ran at 0.0032 and 0.015 at 0.0149). Rates that are multiples of 0.01 run exactly.
+- Each channel's volume and frequency ramps run independently.
+- Because the player applies the message's `volume` first (fading to it over 0.5 seconds if the channel is already playing) and starts any new ramp from that value, any message sent during a ramp must set `volume` to the level the ramp has reached at that moment. Otherwise the rider falls back (or forward) to whatever `volume` says. Track `startVolume`, `startTime`, `rampTarget` and `rampRate` on the driver side and compute the current level as `startVolume + sign(rampTarget - startVolume) * rampRate * elapsedSeconds`, stopping at `rampTarget`.
+- A rider who joins or reconnects while a ramp is running is sent the stored channel where the ramp has got to now: the server advances a playing channel's volume by `rampRate / 10` per 100 ms step of elapsed time (without the player's 3-decimal rounding) up to `rampTarget`, setting `rampRate` to 0 if it reaches the target, and advances the frequency as described below. A stopped channel is sent as stored. The same advanced messages are sent to a driver on registration unless `resume: true`. The server's catch-up does not account for pain bursts, which pause the players' ramps, so a rider who joins after a burst is ahead of riders who played through it by the length of the burst. Only `left` and `right` are sent to a rider who joins; pain bursts and bottle prompts that already happened are not replayed.
 
 ### Modulation
 
-- AM adds a waveform to the base amplitude: effective amplitude = `volume`/100 + (`amDepth`/100) * wave(t), where wave(t) ranges from -1 to 1. AM is active when `amType` is not `none` and both `amDepth` and `amFreq` are above 0.
-- The AM term does not scale with `volume`. With AM active, the channel still produces output at `volume` 0 and during the off phase of pulsing. Only `active: false`, or AM switched off, removes it.
-- When the primary and secondary AM are both active, the player halves both depths.
+- AM is active when `amType` is not `none` and both `amDepth` and `amFreq` are above 0. The secondary AM is active under the same rule with `amType2`, `amDepth2` and `amFreq2`.
+- Each active AM adds a waveform ranging from -1 to 1 to the base amplitude. An AM depth of 100% changes the level by about 71% of the set depth (0.707), not 100%: at full volume a single AM at 100% dips to about 29%, never to silence.
+- When both the primary and secondary AM are active, each set depth is halved before it is applied.
+- The two applied AM depths are held to the channel's volume: if their sum exceeds the volume, both are scaled down proportionally so their sum equals the volume. At volume 0 AM is silent even while the channel is active.
 - FM adds a waveform to the carrier: effective frequency = `freq` + `fmDepth` * wave(t) Hz. FM is active when `fmType` is not `none` and both `fmDepth` and `fmFreq` are above 0.
-- `freqRampRate` has no target and no lower bound. The carrier keeps drifting by that many Hz every 100 ms (capped at 3000 Hz, and able to pass below 0) until a message sets `freqRampRate` to 0. The frequency is stored to 0.1 Hz on every step, so the effective `freqRampRate` is rounded to the nearest 0.1 Hz per step (0.06 runs as 0.1, and below 0.05 in magnitude it never moves). Rates that are multiples of 0.1 run exactly. Because each message's `freq` replaces the drifted value, a driver using drift must track the drifted frequency the same way it tracks a volume ramp.
+- `freqRampRate` is clamped to -10..10 and has no target. The carrier moves by that many Hz every 100 ms, held to the channel's frequency range of 10-3000 Hz. When a step would pass below 10 or above 3000 Hz, the frequency stops at the limit and the player sets `freqRampRate` to 0. The frequency is stored to 0.1 Hz on every step, so the effective `freqRampRate` is rounded to the nearest 0.1 Hz per step (0.06 runs as 0.1, and below 0.05 in magnitude it never moves). Rates that are multiples of 0.1 run exactly. Because each message's `freq` replaces the drifted value, a driver using drift must track the drifted frequency the same way it tracks a volume ramp. A frequency ramp pauses during a pain sequence on that channel and resumes afterwards from where it stopped.
 
 ### Pulsing (pro mode)
 
-- With `tOff` above 0, the channel cycles: on for `tOn` seconds (rising to the current volume over `tAtt` seconds), then off for `tOff` seconds (base amplitude 0 with a 5 ms fade-out). The off phase is silent only when AM and AM2 are inactive.
-- `tOn` must be above 0 whenever `tOff` is above 0, and `tAtt` must not exceed `tOn`.
-- To stop pulsing, send `tOff: 0` (with `tOn: 0.1`, `tAtt: 0.1`).
-- While pulsing, a running volume ramp is picked up at the start of each on phase.
+- The on/off cycle runs only when both `tOn` and `tOff` are above 0. With either at 0 the channel plays continuously and no pulse cycle runs.
+- When the cycle runs, the channel is on for `tOn` seconds: its envelope rises from silence to full over `tAtt` seconds (the attack) and holds there for the rest of `tOn`. It is then off for `tOff` seconds: the envelope falls to 0 over 5 ms and stays silent. The envelope scales the whole channel including AM and AM2, so the off phase is silent even when AM is active.
+- `tOn` and `tOff` are clamped to 0-60 seconds, and `tAtt` is clamped to 0 through the `tOn` in the same message. A message with `tAtt` but no `tOn` has its `tAtt` stored and relayed as 0.
+- To stop pulsing, send `tOff: 0` (with `tOn: 0.1`, `tAtt: 0.1`) or `tOn: 0`.
+- Volume and its ramps continue during the off phase; the next on phase rises to the volume reached by then.
 
 ### Pro mode
 
-- `setPromode` only controls whether riders see the pro-mode controls. When the server has pro mode enabled, riders' players apply the pro-mode fields whether or not the flag is set.
-- When the server has pro mode disabled, the pro-mode fields are stripped from the recording.
+- `setPromode` only controls whether riders see the pro-mode controls. When the server has pro mode enabled, riders' players apply the pro-mode fields in messages whether or not the flag is set.
+- When the server has pro mode disabled, the server removes the pro-mode fields (`amType2`, `amDepth2`, `amFreq2`, `tOn`, `tOff`, `tAtt`) from what it stores and from messages sent to riders both live and on joining or catch-up, and from the recording. Riders then play with no second AM and no off time.
+- The recording also omits the pro-mode fields when no stored message uses pro mode (no `amType2` other than `none`, and not `tOn`, `tOff` and `tAtt` all above 0). So a recording whose only pro-mode feature is pulsing with `tAtt` 0 loses `tOn`, `tOff` and `tAtt`, and plays back without pulsing. A `tAtt` above 0 keeps them.
 
 ## Pain messages (`pain-left`, `pain-right`)
 
@@ -157,34 +168,44 @@ Values outside the player range are clamped by the rider's player. The neutral p
 { "sessId": "...", "driverToken": "...", "volume": 0.8, "frequency": 600, "shockDuration": 0.5, "timeBetweenShocks": 0.5, "numberOfShocks": 3 }
 ```
 
-- `volume` is on a 0-1 scale (not 0-100). It is applied instantly, with no ramp and no clamping.
-- `frequency` is the shock carrier frequency in Hz. It is not clamped.
-- `numberOfShocks` must be a positive whole number. Zero, a fraction or a missing value leaves the rider's channel at base amplitude 0 until the next channel message, and blocks all later pain bursts on both channels until the rider reloads the page.
+- All five fields are required. A message missing any field or with a non-numeric field is dropped by the server: it is not stored or relayed.
+- `volume` is on a 0-1 scale (not 0-100) and is clamped to 0-1 by the server and the player. It is applied instantly, with no ramp.
+- `frequency` is the shock carrier frequency in Hz, clamped to 10-3000.
+- `shockDuration` and `timeBetweenShocks` are in seconds, clamped to 0-100.
+- `numberOfShocks` is clamped to 0-100 and rounded to the nearest whole number. If the result is 0, the rider ignores the message: it makes no shocks and does not block later pain messages.
 - The player waits `timeBetweenShocks` seconds, plays a shock at `volume` for `shockDuration` seconds, and repeats `numberOfShocks` times. Total length = `numberOfShocks` * (`timeBetweenShocks` + `shockDuration`) seconds.
-- During the burst the channel's carrier frequency and base amplitude are replaced. AM and FM stay connected, so the gaps between shocks are not silent when AM is active.
-- A running volume ramp pauses during the burst and resumes afterwards from where it stopped, so riders' volume falls behind the driver's ramp model by the length of the burst.
-- If the channel was playing, the player restores its previous state after the burst. If it was stopped, the burst still plays and the channel stops again afterwards.
-- A `left`/`right` message for the same channel during a burst is applied immediately and interferes with the rest of the burst.
-- Only one pain burst plays at a time across both channels. A pain message that arrives during a burst is ignored.
+- During the burst the channel's carrier frequency and base amplitude are replaced. AM, AM2 and FM are taken out for the burst, so the gaps between shocks are silent even when AM or FM is active.
+- A running volume ramp pauses during the burst and resumes afterwards from where it stopped; a frequency ramp also pauses and resumes. Riders' volume falls behind the driver's ramp model by the length of the burst.
+- If the channel was playing, the player restores its last applied state after the burst. If the channel was stopped, the burst still plays and the channel stops again afterwards, unless a channel update or Apply for that channel arrived during the burst with `active` true, in which case it is applied when the burst ends and the channel plays on.
+- A `left`/`right` message with `active` true for the same channel during a burst is held and applied when the burst ends; it does not interfere with the rest of the burst. A message with `active` false cancels the burst and stops the channel.
+- Each channel runs its own pain sequence: left and right can play bursts at the same time. A pain message for a channel that is already running a burst is ignored.
 
 ## Bottle prompts (`triggerBottle`)
 
-- Payload `{ bottleDuration: <seconds> }`. Riders receive `bottle` and their player shows the bottle prompt with a countdown of that many seconds.
+- Payload `{ bottleDuration: <seconds> }`. `bottleDuration` is parsed as an integer and clamped to 1-60 seconds; a missing, zero, negative or non-numeric value becomes the number 5, and a fraction is truncated (for example 7.9 becomes 7). Riders receive `bottle` with `{ bottleDuration: <number> }` and their player shows the bottle prompt with a countdown of that many seconds.
 - Bottle prompts do not change the audio.
 
 ## Rider player behavior
 
-- A rider's player ignores channel, pain and bottle events until the rider has clicked to start audio. At that moment it requests the last state and starts from the most recent stored channel messages.
+- A rider's player ignores channel, pain and bottle events until the rider has clicked to start audio. At that moment it requests the last state and starts from the most recent stored channel messages, advanced along any ramps to the present.
 - The rider's device hardware controls set the final output level. The `volume` field is relative to whatever level the rider has set on their device.
-- Riders' players reconnect automatically and re-register after a network drop, without requesting the current state. A player left in a hidden browser tab disconnects after the server's configured idle timeout and keeps playing its last parameters. After the rider reconnects, it catches up only on the driver's next message for each channel.
+- A rider can stop playing at any time with their own STOP button or Escape. This stops both channels immediately and ignores driver channel, pain and bottle messages until the rider clicks to ride again; the stop is local and the driver is not notified. Clicking again requests the last state and starts from the latest stored channel messages.
+- Riders' players reconnect automatically and re-register after a network drop. After reconnecting, a rider who is riding requests the last state and catches up from the stored channel messages advanced along ramps; it also re-sends its traffic light and current emoji. If the socket stays disconnected for 10 seconds (measured from when the socket reports the disconnect, which can take up to about 20 seconds on an unclean network drop), the player stops both channels; on reconnect it follows the driver again and restarts if the latest stored channel messages have `active` true. A rider who was stopped manually does not request the last state on reconnect.
+- If a reconnecting rider who is riding is turned away because the session has ended, the player stops both channels and shows that the session has ended.
+- A player whose tab is hidden for the configured idle timeout (6 hours by default; 0 disables it) disconnects and stops both channels at once. When the tab is shown again, a reconnect button appears; clicking it reconnects and catches up if the rider was riding.
 
 ## Session recording
 
-- The server records every `left`, `right`, `pain-left`, `pain-right` and bottle message with its timing.
-- `getSessionMessages` returns the recording as a JSON string in the e l e c t r o n script format: `{ meta: { driverName, driverComments, version: 1, fileType: "e l e c t r o n script" }, left: [ { stamp, message } ], right: [...], "pain-left": [...], "pain-right": [...], bottle: [...] }`. Each `stamp` is the time in milliseconds since the previous message in the same array. A channel's first `stamp` is the time since the session was created or the recording was last cleared. An empty recording is returned as the plain string `No messages stored`, not JSON.
-- `clearSessionMessages` erases the recording, and the next message starts a new one.
+- The server records every accepted `left`, `right`, `pain-left`, `pain-right` and bottle message after cleaning and clamping, with its timing.
+- `getSessionMessages` returns the recording as a JSON string in the e l e c t r o n script format: `{ meta: { driverName, driverComments, version: 1, fileType: "e l e c t r o n script" }, left: [ { stamp, message } ], right: [...], "pain-left": [...], "pain-right": [...], bottle: [...] }`. `driverComments` is absent from `meta` until it has been set. A channel key is present only if the recording has messages for that channel. Messages have `sessId` and `driverToken` removed, and pro-mode fields are omitted when no stored message uses pro mode.
+- Each `stamp` is the time in milliseconds since the previous message in the same array. A channel's first `stamp` is the time since the session was created or the recording was last cleared, except that kept `left`/`right` messages start at stamp 0. An empty recording is returned as the plain string `No messages stored`, not JSON.
+- `clearSessionMessages` erases the recorded messages but keeps the latest stored `left` and `right` messages, if any, as the first entries at stamp 0 so riders who join or reconnect still receive them. The next accepted message starts a new history with its stamp measured from the clear.
+- `setFilePlaying` with a blank `filePlaying` after processing does the same clear and keeps the latest `left` and `right` messages at stamp 0.
+- If the server is configured to save recordings of ended sessions to files, it does not save a session whose only stored messages are the kept `left`/`right` messages at stamp 0 (nothing recorded since its steps were cleared).
 
 ## Example: minimal Node driver
+
+The example below generates a new random session ID on each run, so restarting it often counts against the 10-new-session hourly allowance.
 
 ```js
 // npm install socket.io-client
@@ -238,7 +259,10 @@ function send(ch, changes) {
   if (socket.connected && driverToken) socket.emit(ch, { sessId, driverToken, ...c.state });
 }
 
-socket.on('connect', () => socket.emit('registerDriver', driverToken ? { sessId, driverToken } : { sessId }));
+socket.on('connect', () => socket.emit(
+  'registerDriver',
+  driverToken ? { sessId, driverToken, resume: true } : { sessId }
+));
 
 socket.on('driverToken', (token) => {
   if (token !== driverToken) {
@@ -261,11 +285,14 @@ function start() {
   }, 5000);
 }
 
-socket.on('driverRejected', () => { console.error('rejected'); process.exit(1); });
+socket.on('driverRejected', (msg) => {
+  console.error('rejected:', msg && msg.reason);
+  process.exit(1);
+});
 socket.on('riderCount', (rc) => console.log('riders', rc));
 
-// Ramp to 0, wait for the ramps to finish, then stop both channels: volume 0 alone
-// is not silent while AM is active.
+// Ramp to 0, wait for the ramps to finish, then stop both channels: volume 0 is
+// silent, and active: false stops the players' oscillators.
 function shutdown() {
   if (!socket.connected) {
     console.error('not connected: riders keep playing their last parameters');
