@@ -1,7 +1,5 @@
-<%# The rider's traffic light, and beside it the emoji box. A playlist session's riders answer no one. %>
-<% if (playlistSession) { %>
-<div id="response-items" style="display: none;"></div>
-<% } else if (features['trafficLight']) { %>
+<%# The rider's traffic light, and beside it the emoji box. A playlist session's riders answer no one, so they get neither. %>
+<% if (features['trafficLight'] && !playlistSession) { %>
 <div id="response-items" style="display: none;">
   <div class="traffic-light-explanation">
     <p>Use this tool to indicate the driver how you are feeling.</p>

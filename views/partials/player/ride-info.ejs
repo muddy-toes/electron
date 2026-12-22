@@ -33,7 +33,7 @@
     <span class='message'><%= flags['driverComments'] %></span>
   </p>
   <p class='lastBottle'></p>
-  <% if (features['emojiResponses'] && !features['trafficLight']) { %>
+  <% if (features['emojiResponses'] && !features['trafficLight'] && !playlistSession) { %>
   <%- include('emoji-response-box') %>
   <% } %>
 </div>

@@ -148,6 +148,59 @@ test('solo play renders with the rider as their own driver', async () => {
     assert.match(await res.text(), /Yourself/);
 });
 
+test("a playlist session's rider page renders no response UI and loads no emoji script", async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'electron-playlist-'));
+    dirs.push(directory);
+    const started = await startServer({
+        features: { trafficLight: true, emojiResponses: true, promode: true },
+        indexFootnotesFile: false,
+        playlistSession: { sessId: 'playlist01', directory, channels: ['left', 'right', 'bottle'] },
+    });
+    try {
+        const playlistDoc = new JSDOM(
+            await (await fetch(`${started.base}/player/play/playlist01`)).text(),
+        ).window.document;
+        assert.equal(playlistDoc.getElementById('response-items'), null);
+        assert.equal(playlistDoc.getElementById('current-emoji'), null);
+        assert.equal(playlistDoc.getElementById('traffic-light'), null);
+        assert.equal(playlistDoc.querySelector('script[src="/js/emoji-response.js"]'), null);
+
+        const normalDoc = new JSDOM(
+            await (await fetch(`${started.base}/player/play/normal0001`)).text(),
+        ).window.document;
+        assert.ok(normalDoc.getElementById('response-items'));
+        assert.ok(normalDoc.getElementById('traffic-light'));
+        assert.ok(normalDoc.getElementById('current-emoji'));
+        assert.ok(normalDoc.querySelector('script[src="/js/emoji-response.js"]'));
+    } finally {
+        await stopServer(started.child);
+    }
+});
+
+test("without a traffic light, a playlist session's rider page still shows no emoji box", async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'electron-playlist-'));
+    dirs.push(directory);
+    const started = await startServer({
+        features: { trafficLight: false, emojiResponses: true, promode: true },
+        indexFootnotesFile: false,
+        playlistSession: { sessId: 'playlist02', directory, channels: ['left', 'right', 'bottle'] },
+    });
+    try {
+        const playlistDoc = new JSDOM(
+            await (await fetch(`${started.base}/player/play/playlist02`)).text(),
+        ).window.document;
+        assert.equal(playlistDoc.getElementById('current-emoji'), null);
+        assert.equal(playlistDoc.querySelector('script[src="/js/emoji-response.js"]'), null);
+
+        const normalDoc = new JSDOM(
+            await (await fetch(`${started.base}/player/play/normal0002`)).text(),
+        ).window.document;
+        assert.ok(normalDoc.querySelector('#ride-info #current-emoji'));
+    } finally {
+        await stopServer(started.child);
+    }
+});
+
 test('a player URL with an unknown mode or a session ID the server would refuse is not found', async () => {
     for (
         const url of [

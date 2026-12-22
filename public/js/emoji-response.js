@@ -5,6 +5,7 @@ const DEFAULT_EMOJI = '\u2754\uFE0F';
 
 $(document).ready(() => {
     const currentEmoji = document.getElementById('current-emoji');
+    if (!currentEmoji) return;
     const clearBtn = document.getElementById('emoji-clear-btn');
     const popup = document.getElementById('emoji-picker-popup');
 

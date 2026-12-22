@@ -88,7 +88,7 @@
   <%- include('../partials/player/clear-steps-help') %>
 
   <script type="module" src="/js/player/main.js"></script>
-  <% if (features['emojiResponses']) { %>
+  <% if (features['emojiResponses'] && !playlistSession) { %>
   <script type="module" src="/js/emoji-response.js"></script>
   <% } %>
   <% if (features['twobridge']) { %>
