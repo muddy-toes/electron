@@ -12,6 +12,9 @@ test('trustProxySetting defaults to loopback and private networks when unset or 
     assert.equal(trustProxySetting(undefined), 'loopback, uniquelocal');
     assert.equal(trustProxySetting({}), 'loopback, uniquelocal');
     assert.equal(trustProxySetting({ trustProxy: null }), 'loopback, uniquelocal');
+    // An empty value, as TRUST_PROXY='' or a blank config entry, made Express throw at startup
+    assert.equal(trustProxySetting({ trustProxy: '' }), 'loopback, uniquelocal');
+    assert.equal(trustProxySetting({ trustProxy: '   ' }), 'loopback, uniquelocal');
 });
 
 test('trustProxySetting keeps every value that was set, including false and 0', () => {

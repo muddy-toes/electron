@@ -48,9 +48,12 @@ const DEFAULT_TRUST_PROXY = 'loopback, uniquelocal';
 
 // The trust proxy setting from config.security, keeping an explicit false or 0
 // (trust nothing) and falling back to the default when it is unset.
+// A blank string counts as unset: Express cannot compile one and throws at startup.
 function trustProxySetting(security) {
     const trustProxy = security?.trustProxy;
-    return trustProxy === undefined || trustProxy === null ? DEFAULT_TRUST_PROXY : trustProxy;
+    const unset = trustProxy === undefined || trustProxy === null ||
+        (typeof trustProxy === 'string' && trustProxy.trim() === '');
+    return unset ? DEFAULT_TRUST_PROXY : trustProxy;
 }
 
 // The bundled images moved to public/img/, but a config.js from before then still says

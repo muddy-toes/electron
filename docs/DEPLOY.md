@@ -115,20 +115,26 @@ server {
 
 The server limits how many new sessions one address may start (10 an hour) and how often it may start an automated session. Each proxy appends the address it was reached from to the `X-Forwarded-For` header, and `TRUST_PROXY` tells the server which connections it should believe that header from.
 
-By default (`loopback, uniquelocal`), the server trusts `X-Forwarded-For` from loopback and private-network addresses: a reverse proxy on the same machine (127.0.0.1, ::1), Docker networks, and most hosting platforms' internal proxies (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, fc00::/7). That is safe because the header is only read while the connection comes from a trusted address, walking from the right: a visitor connecting directly from a public address cannot forge their address, and a visitor behind a trusted proxy only controls the entries to the left of what the proxy appended.
+By default (`loopback, uniquelocal`), the server trusts `X-Forwarded-For` from loopback and private-network addresses (127.0.0.0/8, ::1, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, fc00::/7): a reverse proxy on the same machine, one on a Docker network, or one on a host's internal network. The header is only read while the connection comes from a trusted address, walking from the right, so a visitor whose own address reaches the server cannot forge it, and a visitor behind a trusted proxy only controls the entries to the left of what the proxy appended.
 
-You still need to set `TRUST_PROXY` when your proxy reaches the server from a public address, such as Cloudflare or another CDN connecting directly without a local proxy, or a chain where a public proxy sits behind private ones. `TRUST_PROXY` tells the server how many entries in `X-Forwarded-For`, counted from the right, its own proxies added. Set it too high and a visitor can write their own address into the header.
+The default assumes that every connection from a private address is one of your proxies. Set `TRUST_PROXY` yourself in these cases:
 
-If the warning line appears in the logs (it starts "A connection came through a proxy"), a connection carrying the header is not coming from a trusted address, so every client counts as that address and shares its limits. To find the number:
+- **No reverse proxy at all:** set `TRUST_PROXY=false`, so the connection's own address is always used. This includes a port published straight from Docker (the `5000:5000` in `docker-compose.yml`): depending on the setup (Docker Desktop, rootless Docker or Podman, IPv6), visitors' connections can arrive from a private gateway address, which the default would trust, and a visitor could then write any address into the header to get past the per-address limits. The same goes for visitors reaching the server directly over a private network (a LAN).
+- **A proxy that reaches the server from a public address,** such as a CDN connecting directly: set `TRUST_PROXY` to the number of proxies, as below.
+- **A public proxy in front of private ones,** such as a CDN in front of a load balancer: the default trusts the private hop and counts every visitor as the CDN's address, and no warning appears, because the connection itself comes from a trusted address. Set `TRUST_PROXY` to the number of proxies, here 2.
+
+`TRUST_PROXY` as a number is how many entries in `X-Forwarded-For`, counted from the right, your own proxies added. Set it too high and a visitor can write their own address into the header.
+
+When the connection itself comes from an untrusted address and carries the header, the server logs a warning once, starting "A connection came through a proxy", and every client counts as that address and shares its limits. To find the number:
 
 1. Deploy without `TRUST_PROXY`.
 2. Open the site in a browser.
-3. Look in the logs for the line that starts "A connection came through a proxy". It shows the header, for example `x-forwarded-for: 198.51.100.7, 10.0.4.2, from 10.0.1.9`. Your browser sent no header, so every entry was added by a proxy.
-4. Set `TRUST_PROXY` to the number of entries, here 2, and deploy again. The warning no longer appears.
+3. Look in the logs for the line that starts "A connection came through a proxy". It shows the header, for example `x-forwarded-for: 198.51.100.7, from 203.0.113.20` for a CDN at 203.0.113.20 connecting directly. Your browser sent no header, so every entry was added by a proxy.
+4. Set `TRUST_PROXY` to the number of entries, here 1, and deploy again. The warning no longer appears.
+
+The warning only looks at the connection itself, so it does not show the chain case above.
 
 If the number of entries differs between requests, a hop count is not safe. `TRUST_PROXY` also takes the proxies' addresses or ranges, comma-separated, or `loopback`, as Express's [trust proxy setting](https://expressjs.com/en/guide/behind-proxies.html) does.
-
-`TRUST_PROXY=false` trusts no proxy at all, so the connection's own address is used. Set it if visitors reach the server directly over a private network (a LAN): they could otherwise write their own address into `X-Forwarded-For`, which only lets them get past the per-address limits, and `TRUST_PROXY=false` prevents it.
 
 ---
 

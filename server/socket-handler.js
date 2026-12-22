@@ -109,7 +109,7 @@ module.exports = function (electronState) {
         if (forwardedFor && !trustProxy(socket.handshake.address, 0) && !warnedUntrustedProxy) {
             warnedUntrustedProxy = true;
             logger(
-                '[] A connection came through a proxy (x-forwarded-for: %s, from %s), but the proxy at %s is not trusted, so every client counts as %s. Set TRUST_PROXY or security.trustProxy; see docs/DEPLOY.md.',
+                '[] A connection came through a proxy (x-forwarded-for: %s, from %s), but the proxy at %s is not trusted, so every client counts as %s. If it is your proxy, set TRUST_PROXY or security.trustProxy to trust it; see docs/DEPLOY.md.',
                 forwardedFor,
                 socket.handshake.address,
                 socket.handshake.address,

@@ -9,6 +9,8 @@ services:
       # Only needed when the default loopback/private proxy trust does not cover your
       # reverse proxy; the number of proxies in front of the server
       # - TRUST_PROXY=1
+      # With no reverse proxy, the published port above is reached directly: trust none
+      # - TRUST_PROXY=false
     volumes:
       # Persistent storage for SQLite database
       - electron-data:/app/data

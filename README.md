@@ -40,7 +40,7 @@ Two settings can also come from the environment, which is how a container sets t
 
 ### Behind a reverse proxy
 
-The server limits new sessions per visitor address (10 an hour) and automated sessions per address. It trusts `X-Forwarded-For` from loopback and private-network proxies by default, which covers nginx, Apache, or Caddy on the same machine and Docker; a visitor connecting directly from a public address cannot forge it. For other setups and `TRUST_PROXY`, see [Behind a proxy: TRUST_PROXY](docs/DEPLOY.md#behind-a-proxy-trust_proxy).
+The server limits new sessions per visitor address (10 an hour) and automated sessions per address. It trusts `X-Forwarded-For` from loopback and private-network proxies by default, which covers nginx, Apache, or Caddy on the same machine or on a Docker network. With no reverse proxy in front of the server, including a port published straight from Docker, set `TRUST_PROXY=false`. For other setups, see [Behind a proxy: TRUST_PROXY](docs/DEPLOY.md#behind-a-proxy-trust_proxy).
 
 ## Upgrading
 

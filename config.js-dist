@@ -89,10 +89,11 @@ module.exports = {
         // allowedOrigins: ['https://yourdomain.com'],
 
         // Trust proxy setting for Express. Unset trusts loopback and private-network addresses:
-        // a reverse proxy on the same machine, Docker networks, and most hosting platforms'
-        // internal proxies. Set a hop count, addresses or ranges, or 'loopback' etc. if your
-        // proxy reaches the server from a public address (such as a CDN connecting directly).
-        // Set to false to trust no proxy, for a server that visitors on a private network reach directly.
+        // a reverse proxy on the same machine, on a Docker network, or on a host's internal
+        // network. Set a hop count, addresses or ranges, or 'loopback' etc. if a proxy reaches
+        // the server from a public address (such as a CDN), or sits in front of a private one.
+        // Set to false when no reverse proxy is in front of the server (including a port
+        // published straight from Docker), so visitors cannot write their own address.
         // The TRUST_PROXY environment variable overrides it; see docs/DEPLOY.md.
         // trustProxy: 1,
 
