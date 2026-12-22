@@ -8,7 +8,8 @@ module.exports = {
     listen_addr: '0.0.0.0',
     listen_port: 5000,
 
-    // Database path. For cloud deployments with mounted volumes, use '/app/data/electron-state.sqlite3'
+    // Database path. For cloud deployments with mounted volumes, use '/app/data/electron-state.sqlite3'.
+    // The DB_PATH environment variable, which the Docker image sets, overrides it.
     dbPath: './electron-state.sqlite3',
 
     // Feature flags.  Set any one to false to disable it.
@@ -87,10 +88,22 @@ module.exports = {
         // Set to false or omit to use Socket.IO defaults (same-origin only)
         // allowedOrigins: ['https://yourdomain.com'],
 
-        // Trust proxy setting for Express. Required if running behind a reverse proxy (nginx, Apache, etc.)
-        // Set to 1 to trust one proxy hop, 2 for two hops, etc.
-        // Only enable this if you're behind a proxy - without a proxy, clients could spoof their IP.
+        // Trust proxy setting for Express. Unset trusts loopback and private-network addresses:
+        // a reverse proxy on the same machine, on a Docker network, or on a host's internal
+        // network. Set a hop count, addresses or ranges, or 'loopback' etc. if a proxy reaches
+        // the server from a public address (such as a CDN), or sits in front of a private one.
+        // Set to false when no reverse proxy is in front of the server (including a port
+        // published straight from Docker), so visitors cannot write their own address.
+        // The TRUST_PROXY environment variable overrides it; see docs/DEPLOY.md.
         // trustProxy: 1,
+
+        // The site sends a Content-Security-Policy that runs only its own scripts, none
+        // inline, and loads images, fonts and frames only from the site itself (and
+        // data:/blob: images), which guards riders' pages, and the devices they drive,
+        // against injected script. Footnotes (indexFootnotesFile) with inline scripts,
+        // inline event handlers (onclick=, onerror=), or scripts, images or frames from
+        // other sites (donation widgets, embeds) are blocked by it; set false to send none.
+        // contentSecurityPolicy: false,
 
         // Rate limiting for automated session creation (/start-automated-driver)
         // windowMs: time window in milliseconds
@@ -138,7 +151,7 @@ module.exports = {
 //        channels: ['left', 'right', 'bottle']
 //    },
 
-//     /* See also automatedDriverConfig.js for session defaults */
+//     /* See also server/automated-driver-config.js for session defaults */
 //     automatedSession: {
 //         driverNames: [
 //             'Autodriver'
@@ -154,8 +167,9 @@ module.exports = {
     // accumulating on long-running sessions.  Set to 0 to disable.
     idleTimeoutHours: 6,
 
-    // If you'd like to use a different bottle image, specify the filename here.  The file goes in the public/ folder.
-//    bottleImage: 'bottle.png',
+    // Path to the bottle image from the public/ folder. The default image is img/bottle.png.
+    // A filename that is not found in public/ is also looked for in public/img/.
+//    bottleImage: 'img/bottle.png',
 
     // If you want electron to save the json for every closed session before deleting it, uncomment this and set it to a path
     // for the files.  If you have a lot of sessions, you'll probably want to clear this out periodically.

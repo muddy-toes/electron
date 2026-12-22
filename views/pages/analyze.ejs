@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<%#
+  The script analyzer: a script file's channels charted over time, in a card as the
+  automated session's, under the site's bar. Plotly and html2canvas come from their CDNs,
+  which only this page's Content-Security-Policy allows.
+%>
+<head>
+  <%- include('../partials/head', { styles: ['/css/analyze.css'] }) %>
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha512-BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+</head>
+
+<body>
+  <%- include('../partials/app-bar') %>
+
+  <div id="main-container">
+    <%# What Save as PNG captures: the card, its header included %>
+    <div id="mainContent">
+      <div id="left-channel-column" class="analyzer">
+        <div class="color-header">
+          <h2>Script Analysis</h2>
+        </div>
+        <div class="content">
+          <%# The tools and their hint, in a bar of their own, stay out of the saved image %>
+          <div class="analyzer-bar" data-html2canvas-ignore>
+            <div class="analyzer-tools">
+              <div class="load-file-picker-container">
+                <input type="file" id="fileInput" accept=".json,application/json" aria-label="Load a script file">
+                <span>Load Script</span>
+              </div>
+              <button type="button" id="downloadChartButton" class="roundy-btn">Save as PNG</button>
+              <span id="fileInfo" class="analyzer-hint"></span>
+            </div>
+            <p class="analyzer-hint">Save as PNG saves the charts and the text under them as one image. The camera icon on a chart saves that chart alone.</p>
+          </div>
+          <div id="errorMessage" class="hidden" role="alert"></div>
+
+          <div id="plotArea">
+            <div id="plotPlaceholder">Load a script file, as saved from a session, to chart it.</div>
+            <div id="plot1" class="plot-container"></div>
+            <div id="plot2" class="plot-container"></div>
+            <div id="plot3" class="plot-container"></div>
+          </div>
+
+          <section id="flavorTextOutput" class="analyzer-box hidden">
+            <h3>Summary</h3>
+            <p id="flavorText"></p>
+          </section>
+
+          <section id="feedbackForm" class="analyzer-box hidden">
+            <h3>Session Feedback</h3>
+            <div class="form-row">
+              <label for="userName">Name (optional)</label>
+              <input type="text" id="userName" maxlength="40">
+            </div>
+            <div class="form-row">
+              <span class="field-label">Rating</span>
+              <span class="radio-group">
+                <label><input type="radio" name="rating" value="1"> 1</label>
+                <label><input type="radio" name="rating" value="2"> 2</label>
+                <label><input type="radio" name="rating" value="3"> 3</label>
+                <label><input type="radio" name="rating" value="4"> 4</label>
+                <label><input type="radio" name="rating" value="5"> 5</label>
+              </span>
+            </div>
+            <div class="form-row">
+              <span class="field-label">Experienced HFO?</span>
+              <span class="radio-group">
+                <label><input type="radio" name="hfoExperience" value="yes"> Yes</label>
+                <label><input type="radio" name="hfoExperience" value="no" checked> No</label>
+              </span>
+            </div>
+            <div class="form-row hidden" id="hfoTimeSection">
+              <label for="hfoHour">About when</label>
+              <select id="hfoHour" aria-label="Hours"></select>
+              <select id="hfoMinute" aria-label="Minutes"></select>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/analyze.js"></script>
+</body>
+</html>

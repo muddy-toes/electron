@@ -10,6 +10,9 @@ primary_region = "iad"     # Change to your preferred region
 [env]
   NODE_ENV = "production"
   PORT = "5000"
+  # Only needed when the default loopback/private proxy trust does not cover Fly's proxy;
+  # the number of proxies in front of the server; see docs/DEPLOY.md for how to check it
+  # TRUST_PROXY = "1"
 
 [http_service]
   internal_port = 5000
@@ -17,6 +20,13 @@ primary_region = "iad"     # Change to your preferred region
   auto_stop_machines = false  # Keep running for WebSocket connections
   auto_start_machines = true
   min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/healthz"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
 
   [http_service.concurrency]
     type = "connections"

@@ -1,0 +1,18 @@
+<%#
+  The bottle prompt over the rider's page: a white card in the middle of a dark screen,
+  the bottle on it with the seconds left on its label. The card's white hides the
+  image's rough edge, cut out against white.
+%>
+<div id="rider-bottle-countdown-container">
+  <div id="rider-bottle-countdown" style="display:none">
+    <div class="bottle-card" role="status" aria-live="polite">
+      <div class="bottle-figure">
+        <img class="bottle" src="/<%= bottleImage %>" alt=""/>
+        <div class="bottle-countdown" style="display:none">
+          <span class="seconds"></span>
+        </div>
+      </div>
+      <p class="bottle-caption">Bottle prompt</p>
+    </div>
+  </div>
+</div>

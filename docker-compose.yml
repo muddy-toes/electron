@@ -6,6 +6,11 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=5000
+      # Only needed when the default loopback/private proxy trust does not cover your
+      # reverse proxy; the number of proxies in front of the server
+      # - TRUST_PROXY=1
+      # With no reverse proxy, the published port above is reached directly: trust none
+      # - TRUST_PROXY=false
     volumes:
       # Persistent storage for SQLite database
       - electron-data:/app/data
@@ -17,7 +22,7 @@ services:
       # - ./session_files:/app/session_files:ro
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:5000/"]
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:5000/healthz"]
       interval: 30s
       timeout: 10s
       retries: 3

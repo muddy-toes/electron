@@ -3,16 +3,16 @@
 // category exclusion, emoji filtering, and pre-seedable recently-used.
 
 const STANDARD_GROUPS = [
-    { id: 0, name: 'smileys',    label: 'Smileys & Emotion', icon: '\u{1F600}' },
-    { id: 1, name: 'people',     label: 'People & Body',     icon: '\u{1F44B}' },
+    { id: 0, name: 'smileys', label: 'Smileys & Emotion', icon: '\u{1F600}' },
+    { id: 1, name: 'people', label: 'People & Body', icon: '\u{1F44B}' },
     // group 2 is "Component" (skin tones, hair) - intentionally excluded
-    { id: 3, name: 'animals',    label: 'Animals & Nature',  icon: '\u{1F431}' },
-    { id: 4, name: 'food',       label: 'Food & Drink',      icon: '\u{1F34E}' },
-    { id: 5, name: 'travel',     label: 'Travel & Places',   icon: '\u{1F3E0}' },
-    { id: 6, name: 'activities', label: 'Activities',         icon: '\u26BD' },
-    { id: 7, name: 'objects',    label: 'Objects',            icon: '\u{1F4DD}' },
-    { id: 8, name: 'symbols',    label: 'Symbols',            icon: '\u2764\uFE0F' },
-    { id: 9, name: 'flags',      label: 'Flags',              icon: '\u{1F3C1}' }
+    { id: 3, name: 'animals', label: 'Animals & Nature', icon: '\u{1F431}' },
+    { id: 4, name: 'food', label: 'Food & Drink', icon: '\u{1F34E}' },
+    { id: 5, name: 'travel', label: 'Travel & Places', icon: '\u{1F3E0}' },
+    { id: 6, name: 'activities', label: 'Activities', icon: '\u26BD' },
+    { id: 7, name: 'objects', label: 'Objects', icon: '\u{1F4DD}' },
+    { id: 8, name: 'symbols', label: 'Symbols', icon: '\u2764\uFE0F' },
+    { id: 9, name: 'flags', label: 'Flags', icon: '\u{1F3C1}' },
 ];
 
 // Module-level cache for emoji data
@@ -21,7 +21,7 @@ let searchIndex = null;
 
 async function loadEmojiData() {
     if (emojiData) return;
-    const resp = await fetch('/data/emoji-data.json');
+    const resp = await fetch('/js/vendor/emoji-data.json');
     emojiData = await resp.json();
     buildSearchIndex();
 }
@@ -61,7 +61,7 @@ function buildSearchIndex() {
             annotation: entry.annotation || '',
             group: entry.group,
             order: entry.order,
-            tokens: [...new Set(parts)]
+            tokens: [...new Set(parts)],
         });
     }
 }
@@ -72,12 +72,12 @@ const DEFAULT_OPTIONS = {
         enabled: true,
         maxCount: 32,
         storageKey: 'electron-recent-emoji',
-        defaultEmoji: []
+        defaultEmoji: [],
     },
     excludeCategories: [],
     includeEmoji: null,
     excludeEmoji: null,
-    onEmojiClick: function () {}
+    onEmojiClick() {},
 };
 
 export default class EmojiPicker {
@@ -86,8 +86,9 @@ export default class EmojiPicker {
         this.options = Object.assign({}, DEFAULT_OPTIONS, options);
         // Deep-merge recentlyUsed since it's nested
         this.options.recentlyUsed = Object.assign(
-            {}, DEFAULT_OPTIONS.recentlyUsed,
-            options && options.recentlyUsed ? options.recentlyUsed : {}
+            {},
+            DEFAULT_OPTIONS.recentlyUsed,
+            options && options.recentlyUsed ? options.recentlyUsed : {},
         );
 
         this.el = null;
@@ -102,7 +103,9 @@ export default class EmojiPicker {
 
         // Expand 'all' shorthand for excludeCategories
         if (this.options.excludeCategories === 'all') {
-            this.options.excludeCategories = STANDARD_GROUPS.map(function (g) { return g.name; });
+            this.options.excludeCategories = STANDARD_GROUPS.map((g) => {
+                return g.name;
+            });
         }
 
         // Pre-compute filter sets
@@ -123,7 +126,10 @@ export default class EmojiPicker {
 
     _loadRecent() {
         const opts = this.options.recentlyUsed;
-        if (!opts.enabled) { this.recentEmoji = []; return; }
+        if (!opts.enabled) {
+            this.recentEmoji = [];
+            return;
+        }
 
         try {
             const stored = localStorage.getItem(opts.storageKey);
@@ -150,7 +156,12 @@ export default class EmojiPicker {
     _addToRecent(unicode) {
         const opts = this.options.recentlyUsed;
         if (!opts.enabled) return;
-        this.recentEmoji = [unicode, ...this.recentEmoji.filter(function (e) { return e !== unicode; })];
+        this.recentEmoji = [
+            unicode,
+            ...this.recentEmoji.filter((e) => {
+                return e !== unicode;
+            }),
+        ];
         if (this.recentEmoji.length > opts.maxCount) {
             this.recentEmoji = this.recentEmoji.slice(0, opts.maxCount);
         }
@@ -165,13 +176,15 @@ export default class EmojiPicker {
         this.el.className = 'emoji-picker';
 
         // Search bar
-        var searchWrap = document.createElement('div');
+        const searchWrap = document.createElement('div');
         searchWrap.className = 'ep-search';
         this.searchInput = document.createElement('input');
         this.searchInput.type = 'text';
         this.searchInput.placeholder = 'Search emoji...';
-        var self = this;
-        this.searchInput.addEventListener('input', function () { self._onSearchInput(); });
+        const self = this;
+        this.searchInput.addEventListener('input', () => {
+            self._onSearchInput();
+        });
         searchWrap.appendChild(this.searchInput);
         this.el.appendChild(searchWrap);
 
@@ -193,7 +206,7 @@ export default class EmojiPicker {
             this.recentSection = document.createElement('div');
             this.recentSection.className = 'ep-recent';
 
-            var label = document.createElement('div');
+            const label = document.createElement('div');
             label.className = 'ep-recent-label';
             label.textContent = 'Recently Used';
             this.recentSection.appendChild(label);
@@ -207,43 +220,45 @@ export default class EmojiPicker {
         }
 
         // Prevent clicks inside picker from bubbling (so outside-click-to-close works)
-        this.el.addEventListener('click', function (e) { e.stopPropagation(); });
+        this.el.addEventListener('click', (e) => {
+            e.stopPropagation();
+        });
 
         this.container.appendChild(this.el);
     }
 
     _buildTabs() {
-        var self = this;
-
         // Custom tabs first (left side)
-        for (var i = 0; i < this.options.customTabs.length; i++) {
-            var tab = this.options.customTabs[i];
-            this._addTab('custom-' + tab.id, tab.icon, tab.label);
+        for (let i = 0; i < this.options.customTabs.length; i++) {
+            const tab = this.options.customTabs[i];
+            this._addTab(`custom-${tab.id}`, tab.icon, tab.label);
         }
 
         // Standard group tabs (excluding excluded categories and group 2)
-        var excluded = this.options.excludeCategories;
-        for (var j = 0; j < STANDARD_GROUPS.length; j++) {
-            var group = STANDARD_GROUPS[j];
+        const excluded = this.options.excludeCategories;
+        for (let j = 0; j < STANDARD_GROUPS.length; j++) {
+            const group = STANDARD_GROUPS[j];
             if (excluded.indexOf(group.name) === -1) {
-                this._addTab('group-' + group.id, group.icon, group.label);
+                this._addTab(`group-${group.id}`, group.icon, group.label);
             }
         }
     }
 
     _addTab(id, icon, title) {
-        var self = this;
-        var btn = document.createElement('button');
+        const self = this;
+        const btn = document.createElement('button');
         btn.className = 'ep-tab';
         btn.dataset.tabId = id;
         btn.title = title;
         btn.textContent = icon;
-        btn.addEventListener('click', function () { self._selectTab(id); });
+        btn.addEventListener('click', () => {
+            self._selectTab(id);
+        });
         this.tabBar.appendChild(btn);
     }
 
     _selectDefaultTab() {
-        var firstTab = this.tabBar.querySelector('.ep-tab');
+        const firstTab = this.tabBar.querySelector('.ep-tab');
         if (firstTab) {
             this._selectTab(firstTab.dataset.tabId);
         }
@@ -254,8 +269,8 @@ export default class EmojiPicker {
         this.searchInput.value = '';
         this.searchQuery = '';
 
-        var tabs = this.tabBar.querySelectorAll('.ep-tab');
-        for (var i = 0; i < tabs.length; i++) {
+        const tabs = this.tabBar.querySelectorAll('.ep-tab');
+        for (let i = 0; i < tabs.length; i++) {
             tabs[i].classList.toggle('active', tabs[i].dataset.tabId === tabId);
         }
 
@@ -266,9 +281,9 @@ export default class EmojiPicker {
     // --- Search ---
 
     _onSearchInput() {
-        var self = this;
+        const self = this;
         clearTimeout(this._searchTimeout);
-        this._searchTimeout = setTimeout(function () {
+        this._searchTimeout = setTimeout(() => {
             self.searchQuery = self.searchInput.value.trim().toLowerCase();
             self._renderContent();
         }, 150);
@@ -277,15 +292,19 @@ export default class EmojiPicker {
     // --- Filtering ---
 
     _getFilteredEmoji() {
-        var result = searchIndex;
+        let result = searchIndex;
 
         if (this._includeSet) {
-            var incl = this._includeSet;
-            result = result.filter(function (e) { return incl.has(e.emoji); });
+            const incl = this._includeSet;
+            result = result.filter((e) => {
+                return incl.has(e.emoji);
+            });
         }
         if (this._excludeSet) {
-            var excl = this._excludeSet;
-            result = result.filter(function (e) { return !excl.has(e.emoji); });
+            const excl = this._excludeSet;
+            result = result.filter((e) => {
+                return !excl.has(e.emoji);
+            });
         }
 
         return result;
@@ -305,16 +324,16 @@ export default class EmojiPicker {
 
         // Custom tab?
         if (this.activeTab.indexOf('custom-') === 0) {
-            var customId = this.activeTab.slice(7);
-            var customTab = null;
-            for (var i = 0; i < this.options.customTabs.length; i++) {
+            const customId = this.activeTab.slice(7);
+            let customTab = null;
+            for (let i = 0; i < this.options.customTabs.length; i++) {
                 if (this.options.customTabs[i].id === customId) {
                     customTab = this.options.customTabs[i];
                     break;
                 }
             }
             if (customTab) {
-                this._renderEmojiGrid(customTab.emoji.map(function (u) {
+                this._renderEmojiGrid(customTab.emoji.map((u) => {
                     return { emoji: u, annotation: '' };
                 }));
             }
@@ -322,68 +341,80 @@ export default class EmojiPicker {
         }
 
         // Standard group tab
-        var match = this.activeTab.match(/^group-(\d+)$/);
+        const match = this.activeTab.match(/^group-(\d+)$/);
         if (match) {
-            var groupId = parseInt(match[1]);
-            var filtered = this._getFilteredEmoji()
-                .filter(function (e) { return e.group === groupId; })
-                .sort(function (a, b) { return a.order - b.order; });
+            const groupId = parseInt(match[1]);
+            const filtered = this._getFilteredEmoji()
+                .filter((e) => {
+                    return e.group === groupId;
+                })
+                .sort((a, b) => {
+                    return a.order - b.order;
+                });
             this._renderEmojiGrid(filtered);
         }
     }
 
     _renderSearchResults() {
-        var queryTokens = this.searchQuery.split(/\s+/).filter(Boolean);
+        const queryTokens = this.searchQuery.split(/\s+/).filter(Boolean);
         if (queryTokens.length === 0) return;
 
         // Search across all non-excluded groups, respecting include/exclude filters
-        var filtered = this._getFilteredEmoji();
+        const filtered = this._getFilteredEmoji();
 
         // Also include custom tab emoji in search by looking them up in the index
-        var filteredSet = new Set(filtered.map(function (e) { return e.emoji; }));
-        var customExtra = [];
-        for (var i = 0; i < this.options.customTabs.length; i++) {
-            var tab = this.options.customTabs[i];
-            for (var j = 0; j < tab.emoji.length; j++) {
+        const filteredSet = new Set(filtered.map((e) => {
+            return e.emoji;
+        }));
+        const customExtra = [];
+        for (let i = 0; i < this.options.customTabs.length; i++) {
+            const tab = this.options.customTabs[i];
+            for (let j = 0; j < tab.emoji.length; j++) {
                 if (!filteredSet.has(tab.emoji[j])) {
                     // Look up in search index for tokens
-                    var indexed = searchIndex.find(function (e) { return e.emoji === tab.emoji[j]; });
+                    const indexed = searchIndex.find((e) => {
+                        return e.emoji === tab.emoji[j];
+                    });
                     if (indexed) customExtra.push(indexed);
                 }
             }
         }
 
-        var allEmoji = filtered.concat(customExtra);
+        const allEmoji = filtered.concat(customExtra);
 
-        var results = allEmoji.filter(function (entry) {
-            return queryTokens.every(function (qt) {
-                return entry.tokens.some(function (token) {
+        const results = allEmoji.filter((entry) => {
+            return queryTokens.every((qt) => {
+                return entry.tokens.some((token) => {
                     return token.indexOf(qt) === 0;
                 });
             });
-        }).sort(function (a, b) { return a.order - b.order; });
+        }).sort((a, b) => {
+            return a.order - b.order;
+        });
 
         this._renderEmojiGrid(results);
     }
 
     _renderEmojiGrid(emojiList) {
-        var grid = document.createElement('div');
+        const grid = document.createElement('div');
         grid.className = 'ep-grid';
-        var self = this;
+        const self = this;
 
-        for (var i = 0; i < emojiList.length; i++) {
+        for (let i = 0; i < emojiList.length; i++) {
             (function (entry) {
-                var btn = document.createElement('button');
+                const btn = document.createElement('button');
                 btn.className = 'ep-emoji';
                 btn.textContent = entry.emoji;
                 btn.title = entry.annotation || '';
-                btn.addEventListener('click', function () { self._onEmojiClick(entry); });
+                btn.addEventListener('click', () => {
+                    self._onEmojiClick(entry);
+                });
                 grid.appendChild(btn);
             })(emojiList[i]);
         }
 
         if (emojiList.length === 0) {
-            var msg = document.createElement('div');
+            const msg = document.createElement('div');
             msg.className = 'ep-no-results';
             msg.textContent = 'No emoji found';
             grid.appendChild(msg);
@@ -395,14 +426,14 @@ export default class EmojiPicker {
     _renderRecent() {
         if (!this.recentRow) return;
         this.recentRow.innerHTML = '';
-        var self = this;
+        const self = this;
 
-        for (var i = 0; i < this.recentEmoji.length; i++) {
+        for (let i = 0; i < this.recentEmoji.length; i++) {
             (function (unicode) {
-                var btn = document.createElement('button');
+                const btn = document.createElement('button');
                 btn.className = 'ep-emoji';
                 btn.textContent = unicode;
-                btn.addEventListener('click', function () {
+                btn.addEventListener('click', () => {
                     self._onEmojiClick({ emoji: unicode, annotation: '' });
                 });
                 self.recentRow.appendChild(btn);

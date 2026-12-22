@@ -1,0 +1,32 @@
+<%#
+  The head every page shares: the fonts, jQuery UI's theme and the site's styles,
+  jQuery and the theme toggler. A page adds its own with:
+  - styles: stylesheets, after the site's and before the dark theme, which overrides them
+  - scripts: classic scripts, after jQuery
+  - modules: module scripts, after the theme toggler
+%>
+<meta charset="utf-8">
+<%# A phone draws the page at its own width. Zooming stays allowed: blocking it locks out
+    those who need it, and iOS ignores the block. %>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<link href="/fonts/fonts.css" rel="stylesheet">
+<link href="/css/vendor/jquery-ui-1.14.1/jquery-ui.css" rel="stylesheet">
+<link rel="stylesheet" href="/css/styles.css">
+<% for (const href of locals.styles || []) { %>
+<link rel="stylesheet" href="<%= href %>">
+<% } %>
+<%# The dark theme: as picked (theme, from the cookie), or else as the system's %>
+<link rel="stylesheet" href="/css/styles-dark.css" id="darkmode-stylesheet"
+  media="<%= locals.theme === 'dark' ? 'all' : locals.theme === 'light' ? 'not all' : '(prefers-color-scheme: dark)' %>">
+
+<script src="/js/vendor/jquery-3.7.1.min.js"></script>
+<% for (const src of locals.scripts || []) { %>
+<script src="<%= src %>"></script>
+<% } %>
+<script type="module" src="/js/themes.js"></script>
+<% for (const src of locals.modules || []) { %>
+<script type="module" src="<%= src %>"></script>
+<% } %>
+
+<title>e l e c t r o n</title>

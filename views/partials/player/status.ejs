@@ -1,0 +1,14 @@
+<%# Atop the page: the status line, shown only while it has something to say (the
+    driver's and rider's pages fill it); the rider's button to start their audio, and
+    their STOP %>
+<div id="status-message" class="status-line">
+  <p class='lastBottle'></p>
+</div>
+
+<div style="display:none;" id="initialize-audio">
+  <a href="#">Click here to start audio output for this session</a>
+</div>
+
+<div style="display:none;" id="rider-stop">
+  <button class="rider-stop-btn" title="Stops the audio on this page, and any device following it. The driver's changes are ignored until you start again.">STOP [Esc]</button>
+</div>

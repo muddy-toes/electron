@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <!-- <%= version %> -->
+  <%- include('../partials/head', {
+    styles: [
+      '/css/player.css',
+      ...(features['emojiResponses'] ? ['/css/emoji-picker.css'] : []),
+      ...(features['coyote'] || features['twobridge'] ? ['/css/devices.css'] : []),
+    ],
+    scripts: [
+      '/js/vendor/jquery-ui-1.14.1.min.js',
+      '/socket.io/socket.io.js',
+      '/js/vendor/p5.min.js',
+      /* Before p5.sound: an AudioWorklet for a page served over plain http */
+      '/js/audio-worklet-fallback.js',
+      '/js/vendor/p5.sound.min.js',
+    ],
+  }) %>
+
+  <%# The page's settings, read by js/page-settings.js; JSON, so the page runs no inline script %>
+  <script type="application/json" id="page-settings"><%- JSON.stringify({
+    features,
+    camUrlList: camUrlList || [],
+    emojiPicker: emojiPicker || {},
+    autoBottle: autoBottle || null,
+    idleTimeoutHours: locals.idleTimeoutHours ?? 6,
+  }).replace(/</g, '\\u003c') %></script>
+</head>
+
+<body>
+  <%- include('../partials/app-bar', { playerTools: true }) %>
+
+  <%- include('../partials/player/status') %>
+
+  <%- include('../partials/player/ride-info') %>
+
+  <%# The driver's box and the script bar: one card on the driver's page, the bar alone on a solo page %>
+  <div id="session-panel">
+    <%- include('../partials/player/drive-info') %>
+    <%- include('../partials/player/save-load-bar') %>
+  </div>
+
+  <% if (features['coyote']) { %>
+  <%- include('../partials/devices/coyote-panel') %>
+  <% } %>
+  <% if (features['twobridge']) { %>
+  <%- include('../partials/devices/twob-panel') %>
+  <% } %>
+
+  <div id="main-container">
+
+    <%- include('../partials/player/response-items') %>
+
+    <%# On a phone one channel at a time (js/player/phone-layout.js): a tab for each, with a
+        dot while it plays %>
+    <div id="controls" data-active="left">
+      <div class="channel-tabs" role="tablist" aria-label="Channels">
+        <button type="button" role="tab" class="channel-tab" data-channel="left" aria-controls="left-channel-column" aria-selected="true">Left<span class="playing-dot" title="Playing"></span></button>
+        <button type="button" role="tab" class="channel-tab" data-channel="right" aria-controls="right-channel-column" aria-selected="false">Right<span class="playing-dot" title="Playing"></span></button>
+      </div>
+      <%- include('../partials/player/channel-column', { side: 'left', title: 'Left Channel' }) %>
+
+      <%- include('../partials/player/channel-column', { side: 'right', title: 'Right Channel' }) %>
+    </div>
+    <div id="nocontrols" style="display:none">
+      The driver has blindfolded you.  Controls hidden.
+    </div>
+
+    <div style="clear:both"></div>
+  </div>
+
+  <%- include('../partials/player/visualizations') %>
+
+  <%# On a phone, where there is no Escape and a tab hides a channel's STOP: one STOP for
+      both, always at the screen's foot %>
+  <div id="phone-stop-bar">
+    <button type="button" class="stop-all-btn">STOP both channels</button>
+  </div>
+
+  <div class='version-info'>Version: <%= version %></div>
+
+  <%- include('../partials/player/pain-dialog') %>
+
+  <%- include('../partials/player/bottle-countdown') %>
+
+  <%- include('../partials/player/clear-steps-help') %>
+
+  <script type="module" src="/js/player/main.js"></script>
+  <% if (features['emojiResponses']) { %>
+  <script type="module" src="/js/emoji-response.js"></script>
+  <% } %>
+  <% if (features['twobridge']) { %>
+  <script type="module" src="/js/devices/twob/ui.js"></script>
+  <% } %>
+  <% if (features['coyote']) { %>
+  <script type="module" src="/js/devices/coyote/ui.js"></script>
+  <% } %>
+
+  <%- include('../partials/player/idle-disconnect') %>
+
+</body>
+</html>

@@ -7,15 +7,22 @@ services:
     name: electron-waveform
     runtime: node
     plan: starter  # Or 'free' for hobby projects (has limitations)
-    buildCommand: npm ci --only=production
+    buildCommand: npm ci --omit=dev
     startCommand: node index.js
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
         value: 5000
+      # In the disk below: written beside the code, it was lost on every deploy
+      - key: DB_PATH
+        value: /app/data/electron-state.sqlite3
+      # Only needed when the default loopback/private proxy trust does not cover Render's proxy;
+      # the number of proxies in front of the server; see docs/DEPLOY.md for how to check it
+      # - key: TRUST_PROXY
+      #   value: 1
     disk:
       name: electron-data
       mountPath: /app/data
       sizeGB: 1
-    healthCheckPath: /
+    healthCheckPath: /healthz

@@ -1,0 +1,445 @@
+body {
+    background: #151515;
+}
+
+.version-info {
+  color: #444;
+}
+
+a {
+    color: #ccc;
+}
+
+#main-container {
+    background: #151515;
+}
+
+.player-container {
+    background: #757575;
+}
+.player-container .time-display {
+    color: white;
+}
+
+#status-message {
+    background: #404040;
+    border: 1px solid #888;
+    color: #ccc;
+}
+
+/* The cards: the driver's and the rider's info, and the rider's feedback */
+#ride-info,
+#drive-info,
+#response-items {
+    background: #303030;
+    color: #ccc;
+}
+
+.controls-container .field input,
+.controls-container .field select {
+    background: #212121;
+    border-color: #555;
+    color: #FFF;
+}
+
+.app-tools #promode-toggler,
+.app-tools #theme-toggler {
+    background-color: #333;
+    border-color: rgba(255, 255, 255, 0.08);
+    color: #fff;
+}
+
+.app-tools #promode-toggler:hover,
+.app-tools #theme-toggler:hover {
+    background-color: #444;
+}
+
+/* The channels' colours a shade deeper on the dark page, with white on them: the
+   headers, Apply and the phone's channel tabs */
+div.color-header {
+    color: #fff;
+}
+
+#left-channel-column div.color-header,
+#left-channel-column button.apply-btn {
+    background: #0277bd;
+}
+
+#right-channel-column div.color-header,
+#right-channel-column button.apply-btn {
+    background: #558b2f;
+}
+
+#left-channel-column .content,
+#right-channel-column .content {
+    background: #404040;
+    color: #aaa;
+}
+
+#session-panel.driving {
+    background: #303030;
+    color: #ccc;
+}
+
+.session-strip {
+    background: #404040;
+    color: #ccc;
+}
+
+.live-strip,
+.settings-group {
+    background: #404040;
+}
+
+.drive-strips .bar-item::before {
+    border-left-color: rgba(255, 255, 255, 0.2);
+}
+
+.roundy-btn[disabled] {
+    box-shadow: inset 0 0 0 1.5px #777;
+    color: #bbb;
+}
+
+#session-panel.driving .save-load-bar {
+    border-top-color: rgba(255, 255, 255, 0.1);
+}
+
+.copy-btn {
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.copy-btn::after {
+    background: #303030;
+}
+
+.session-strip .copy-btn::after {
+    background: #404040;
+}
+
+.channel-column .control-group {
+    background: #4a4a4a;
+}
+
+.channel-column .control-divider {
+    border-top-color: rgba(255, 255, 255, 0.15);
+}
+
+#left-channel-column button.apply-btn,
+#right-channel-column button.apply-btn {
+    color: #fff;
+}
+
+/* Pain the inverse of its black on the light page: light, with dark text */
+button.pain-btn {
+    background: #e0e0e0;
+    color: #111;
+}
+
+button.pain-btn:hover {
+    background-image: linear-gradient(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.1));
+}
+
+.footnotes {
+    background: #303030;
+    color: #ccc;
+}
+
+#session-id {
+    color: white;
+}
+
+.electron-title {
+    text-shadow: 0 0 5px #3EB0FF, 0 0 15px #3EB0FF;
+    color: #3eB0FF;
+}
+
+#session-id {
+    background: #404040;
+    border: 1px solid #888;
+}
+
+div.mode-selector-box {
+    background: #303030;
+    color: #ccc;
+}
+
+button.home-btn.secondary {
+    color: #aed581;
+}
+
+/* Replace the old jquery dark theme */
+.form-row input,
+.form-row select {
+    background: #212121;
+    color: #FFF;
+}
+
+.ui-widget-content {
+    background: #212121;
+}
+
+.ui-widget.ui-widget-content {
+    border: 1px solid #555555;
+}
+
+.ui-state-default,
+.ui-widget-content .ui-state-default,
+.ui-widget-header .ui-state-default,
+.ui-button,
+html .ui-button.ui-state-disabled:hover,
+html .ui-button.ui-state-disabled:active {
+    border: 1px solid #555;
+    background: #303030;
+    color: #FFF;
+}
+
+.ui-state-hover,
+.ui-widget-content .ui-state-hover,
+.ui-widget-header .ui-state-hover,
+.ui-state-focus,
+.ui-widget-content .ui-state-focus,
+.ui-widget-header .ui-state-focus,
+.ui-button:hover,
+.ui-button:focus {
+    border: 1px solid #555;
+    background: #404040;
+    color: #FFF;
+}
+
+.ui-widget-content {
+    color: #FFF;
+    border: 1px solid #555;
+}
+
+.ui-button .ui-icon,
+.ui-button:hover .ui-icon {
+    background-image: url("vendor/jquery-ui-1.14.1/images/ui-icons_cccccc_256x240.png");
+}
+
+.ui-widget-header {
+    border: 1px solid #555;
+    background: #303030;
+    color: #FFF;
+}
+
+.traffic-light-explanation {
+    color: #ccc;
+}
+
+.traffic-light-container {
+    background: #404040;
+}
+
+.emoji-response-box {
+    background: #404040;
+    border: 1px solid #888;
+}
+
+.emoji-response-box .emoji-clear-btn {
+    color: #ccc;
+}
+
+/* Emoji picker dark theme */
+.emoji-picker {
+    background: #303030;
+    border-color: #888;
+    color: #ccc;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.ep-search input {
+    background: #212121;
+    color: #fff;
+    border-color: #555;
+}
+
+.ep-search input:focus {
+    border-color: #777;
+}
+
+.ep-search input::placeholder {
+    color: #777;
+}
+
+.ep-tabs {
+    border-bottom-color: #555;
+}
+
+.ep-tab:hover {
+    background: #3a3a3a;
+}
+
+.ep-tab.active {
+    border-bottom-color: #999;
+}
+
+.ep-grid-area {
+    scrollbar-color: #555 #303030;
+}
+
+.ep-grid-area::-webkit-scrollbar-track {
+    background: #303030;
+}
+
+.ep-grid-area::-webkit-scrollbar-thumb {
+    background: #555;
+}
+
+.ep-emoji:hover {
+    background: #555;
+}
+
+.ep-no-results {
+    color: #777;
+}
+
+.ep-recent {
+    border-top-color: #555;
+}
+
+.ep-recent-label {
+    color: #777;
+}
+
+#step-ticker {
+  color: #ccc;
+}
+
+.circle-icon {
+  color: white;
+  border-color: white;
+}
+
+#auto-bottle-status {
+    color: #999;
+}
+
+#idle-disconnect-overlay .idle-disconnect-box {
+    background: #404040;
+    border-color: #888;
+}
+
+#idle-disconnect-overlay .idle-disconnect-box p {
+    color: #ccc;
+}
+
+#idle-disconnect-overlay #idle-reconnect-btn {
+    background: #888;
+}
+
+
+/* The device panels (Coyote, 2B) on the page's dark greys, keeping their brown accent */
+.coyote-toggler {
+    background-color: #303030;
+    color: #e0c0a0;
+}
+
+.coyote-toggler:hover {
+    background-color: #404040;
+}
+
+.coyote-panel {
+    background: #303030;
+    color: #e0c0a0;
+}
+
+.coyote-panel .coyote-status,
+.coyote-panel .coyote-setting,
+.coyote-panel .coyote-freq-option {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.coyote-panel .coyote-scan-btn {
+    background: #404040;
+    border-color: #777;
+    color: #fff;
+}
+
+.coyote-panel .coyote-scan-btn:hover:not(:disabled) {
+    background: #555;
+}
+
+.coyote-panel .coyote-pairing-hint,
+.coyote-panel .device-hint,
+.coyote-panel .coyote-freq-divider,
+.coyote-panel .coyote-freq-note,
+.twob-panel .twob-facts {
+    color: #c0a080;
+}
+
+.coyote-panel .coyote-setting input[type="number"] {
+    background: #212121;
+    border-color: #555;
+    color: #fff;
+}
+
+.coyote-panel .coyote-help-tooltip {
+    background: #212121;
+    color: #ccc;
+}
+
+.coyote-panel .coyote-error {
+    background: #300;
+    border-color: #7a2a2a;
+    color: #f5b5b5;
+}
+
+.coyote-panel .coyote-browser-warning,
+.twob-panel .twob-mode[data-tone="warn"] {
+    background: #3a3000;
+    color: #ffd966;
+}
+
+.twob-panel .twob-mode[data-tone="ok"] {
+    background: #0f3a1a;
+    color: #8fd9a0;
+}
+
+.twob-panel .twob-dial .track {
+    stroke: rgba(224, 192, 160, 0.2);
+}
+
+.twob-panel .twob-dial text {
+    fill: #e0c0a0;
+}
+
+@media (max-width: 1040px) {
+    .channel-tab {
+        background: #303030;
+        border-color: rgba(255, 255, 255, 0.08);
+        color: #ccc;
+    }
+
+    .channel-tab[data-channel="left"][aria-selected="true"] {
+        background: #0277bd;
+        color: #fff;
+    }
+
+    .channel-tab[data-channel="right"][aria-selected="true"] {
+        background: #558b2f;
+        color: #fff;
+    }
+}
+
+/* The script analyzer */
+.analyzer-bar,
+.analyzer-box {
+    background: #333;
+}
+
+.analyzer-hint,
+#plotPlaceholder {
+    color: #999;
+}
+
+#plotPlaceholder {
+    border-color: rgba(255, 255, 255, 0.15);
+}
+
+#tempFeedbackDisplay {
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+#errorMessage {
+    color: #ef5350;
+}

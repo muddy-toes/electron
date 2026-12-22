@@ -1,0 +1,35 @@
+<%# The pain tool's dialog: a burst of shocks interrupting a channel %>
+<div id="pain-dialog" title="Pain Tool">
+  <div class="warning-text">
+    The Pain Tool allows you to interrupt the signal that is currently being played
+    on this channel temporarily, in order to administer sharp shocks.
+    After completing the specified number of shocks, the signal that was playing
+    previously will automatically resume.
+  </div>
+  <div class="warning-text">
+    <strong>Please use this tool responsibly! </strong>
+  </div>
+  <div>
+
+    <div class="form-row">
+      <label for="pain-volume">Shock Volume</label>
+      <input id="pain-volume" name="pain-volume" value="60" class="spinner-volume"> %
+    </div>
+    <div class="form-row">
+      <label for="pain-frequency">Shock Frequency</label>
+      <input id="pain-frequency" name="pain-frequency" value="1600" class="spinner-frequency"> Hz.
+    </div>
+    <div class="form-row">
+      <label for="pain-number">Number of Shocks</label>
+      <input id="pain-number" name="pain-number" value="5" class="spinner-volume">
+    </div>
+    <div class="form-row">
+      <label for="pain-duration">Shock Duration</label>
+      <input id="pain-duration" name="pain-duration" value="0.05" class="spinner-change-rate"> sec.
+    </div>
+    <div class="form-row">
+      <label for="pain-time-between">Time Between Shocks</label>
+      <input id="pain-time-between" name="pain-time-between" value="0.3" class="spinner-change-rate"> sec.
+    </div>
+  </div>
+</div>

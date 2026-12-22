@@ -1,12 +1,18 @@
-$(document).ready(function () {
+/*
+ * The automated driver's form: its spinners, and a check of its ranges before it is sent.
+ */
 
+import { CONTROLS } from '/shared/limits.js';
+import { makeSelectMenus } from './select-menus.js';
+
+$(document).ready(() => {
     function initSpinners() {
-        $('.spinner-volume').spinner(electronConfig.dataTypes['volume']);
-        $('.spinner-frequency').spinner(electronConfig.dataTypes['frequency']);
+        $('.spinner-volume').spinner(CONTROLS['volume']);
+        $('.spinner-frequency').spinner(CONTROLS['frequency']);
     }
 
     function initValidation() {
-        document.getElementById('automated-session-form').addEventListener('submit', function (event) {
+        document.getElementById('automated-session-form').addEventListener('submit', (event) => {
             event.preventDefault();
 
             const minFrequencyInput = document.getElementsByName('min-frequency')[0];
@@ -50,11 +56,9 @@ $(document).ready(function () {
                 event.target.submit();
             }
         });
-
     }
 
     initValidation();
     initSpinners();
-    $('select').selectmenu();
-
+    makeSelectMenus($('select'));
 });

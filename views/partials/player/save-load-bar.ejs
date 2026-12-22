@@ -1,0 +1,38 @@
+<%# Saving and loading session scripts, and the script player %>
+<div class='save-load-bar' style='display: none'>
+  <div class='slb-left'>
+    <div id='save-script-container' class='show-not-playing'>
+      <button id="save-session-messages" class="roundy-btn" style='display: none'>Save Session Script</button>
+    </div>
+  </div>
+
+  <div class='slb-middle'>
+			<div class="player-container show-playing" style='display: none'>
+      <button id="playPauseButton" class="player-button"></button>
+      <div class="progress-container">
+          <div id="progressBar" class="progress-bar"></div>
+          <div id="progressHandle" class="progress-handle"></div>
+      </div>
+      <div class="time-display">
+          <span id="time-info"></span>
+      </div>
+      <button id="cancel-script" class="player-button" title='Cancel'></button>
+			</div>
+
+    <div id='clear-steps-container' class='show-not-playing'>
+      <button id='clear-steps' class="roundy-btn">Clear Steps</button>
+      <div id='clear-steps-help' class='circle-icon'>?</div>
+    </div>
+  </div>
+
+  <div class='slb-right'>
+    <div class='load-file-picker-container'>
+        <input type="file" id="load-file-picker" aria-label="Load Session Script" accept="application/json<%= features['promode'] ? ',.SmrtStm4' : '' %>" />
+      <span id="load-session">Load Session Script</span>
+    </div>
+    <div class='analyze-script-link'>
+      <a href="/analyze/" target="_blank" class='roundy-btn'>Analyze JSON Script <img src='/img/external-link-icon.png' style='vertical-align: sub'/></a>
+    </div>
+  </div>
+  <div id="messages-target"></div>
+</div>

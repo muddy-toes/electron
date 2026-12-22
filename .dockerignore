@@ -50,4 +50,4 @@ railway.json
 docker-compose*.yml
 Procfile
 app.json
-DEPLOY.md
+docs/

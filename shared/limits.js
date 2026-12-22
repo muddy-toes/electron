@@ -1,0 +1,59 @@
+/*
+ * The ranges a session's settings take, in one place for the server and the player:
+ * the server clamps what it relays and stores with them, the player clamps what it
+ * plays, and the driver's controls are built from them. Served to the page at
+ * /shared/limits.js; the server require()s it.
+ */
+
+/**
+ * A channel's settings, by the field a channel update carries: volume and AM depths in
+ * percent, frequencies in Hz, the volume ramp in percent per second and the frequency
+ * ramp in Hz per step, the on/off cycle in seconds. A channel's attack (tAtt) runs from
+ * 0 to its on time.
+ */
+export const CHANNEL_LIMITS = Object.freeze({
+    volume: [0, 100],
+    freq: [10, 3000],
+    amDepth: [0, 100],
+    amFreq: [0, 100],
+    amDepth2: [0, 100],
+    amFreq2: [0, 100],
+    fmDepth: [0, 1000],
+    fmFreq: [0, 100],
+    rampRate: [0, 10],
+    rampTarget: [0, 100],
+    freqRampRate: [-10, 10],
+    tOn: [0, 60],
+    tOff: [0, 60],
+});
+
+/** How often a player steps its ramps: the volume by rampRate / 10, the frequency by freqRampRate */
+export const RAMP_STEPS_PER_SECOND = 10;
+
+/** The pain tool's: volume as a fraction, 0-100 shocks, durations in seconds */
+export const PAIN_LIMITS = Object.freeze({
+    volume: [0, 1],
+    frequency: [10, 3000],
+    numberOfShocks: [0, 100],
+    shockDuration: [0, 100],
+    timeBetweenShocks: [0, 100],
+});
+
+/** A bottle prompt's countdown, in whole seconds */
+export const BOTTLE_SECONDS = Object.freeze([1, 60]);
+export const BOTTLE_DEFAULT_SECONDS = 5;
+
+/**
+ * The driver's spinners and sliders, by kind: their step, and the range they spin in.
+ * The frequency's starts at 100 Hz, though a channel takes from 10; the AM and FM
+ * fields' (change-rate) go to 100, the FM depth's range beyond it; and the on/off
+ * cycle's to 10 s, of the 60 a channel takes.
+ */
+export const CONTROLS = Object.freeze({
+    'volume': { step: 1, min: CHANNEL_LIMITS.volume[0], max: CHANNEL_LIMITS.volume[1] },
+    'frequency': { step: 0.1, min: 100, max: CHANNEL_LIMITS.freq[1] },
+    'change-rate': { step: 0.01, min: 0, max: 100 },
+    'on-off': { step: 0.1, min: 0, max: 10 },
+    // The F.M. depth's slider runs to the depth a channel takes, past its spinner's 100
+    'fm-depth': { step: 1, min: CHANNEL_LIMITS.fmDepth[0], max: CHANNEL_LIMITS.fmDepth[1] },
+});

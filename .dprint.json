@@ -1,0 +1,39 @@
+{
+  "lineWidth": 120,
+  "indentWidth": 4,
+  "useTabs": false,
+  "newLineKind": "lf",
+  "typescript": {
+    "maxBlankLines": 2,
+    "quoteStyle": "preferSingle",
+    "quoteProps": "preserve",
+    "semicolons": "always",
+    "trailingCommas": "onlyMultiLine",
+    "bracePosition": "sameLine",
+    "nextControlFlowPosition": "maintain",
+    "operatorPosition": "maintain",
+    "preferHanging": false,
+    "singleBodyPosition": "maintain",
+    "useBraces": "maintain",
+    "arrowFunction.useParentheses": "maintain",
+    "module.sortImportDeclarations": "maintain",
+    "importDeclaration.sortNamedImports": "maintain",
+    "exportDeclaration.sortNamedExports": "maintain",
+    "functionExpression.spaceAfterFunctionKeyword": true
+  },
+  "includes": [
+    "*.js",
+    "server/**/*.js",
+    "shared/**/*.js",
+    "public/js/**/*.js",
+    "test/**/*.js",
+    "tools/**/*.js"
+  ],
+  "excludes": [
+    "public/js/vendor/**",
+    "node_modules/**"
+  ],
+  "plugins": [
+    "https://plugins.dprint.dev/typescript-0.98.1.wasm@3df6831081f8af03d1505abd3cb60f77639009259d78a5b07388c36c48d4ce7a"
+  ]
+}

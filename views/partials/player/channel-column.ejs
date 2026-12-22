@@ -1,0 +1,9 @@
+<%# A channel's column: its header with its STOP, and its controls. side: left or right %>
+<div id="<%= side %>-channel-column" class="channel-column">
+  <div class="color-header">
+    <h2><%= title %></h2>
+    <button class="stop-btn">STOP [Esc]</button>
+    <div style="clear:both;"></div>
+  </div>
+  <%- include('channel-controls') %>
+</div>

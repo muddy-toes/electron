@@ -2,16 +2,34 @@
   "name": "electron",
   "version": "2.0.0",
   "description": "Web-based collaborative audio generation software",
+  "engines": {
+    "node": "^22.22.2 || >=24.15.0"
+  },
   "scripts": {
-    "test": "node --test --test-timeout=10000 test/"
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "lint": "eslint .",
+    "format": "dprint fmt",
+    "format:check": "dprint check",
+    "test": "node --experimental-vm-modules --test --test-timeout=10000 \"test/**/*.test.js\""
   },
   "dependencies": {
-    "better-sqlite3": "^13.0",
-    "ejs": "^3.1",
-    "express": "^5.0",
-    "express-rate-limit": "^7.0",
-    "helmet": "^8.0",
-    "jsdom": "^26.1",
-    "socket.io": "^4.0"
+    "better-sqlite3": "^13.2",
+    "ejs": "^7.0.2",
+    "express": "^5.3",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "jsdom": "^31.3.0",
+    "proxy-addr": "^2.0.8",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "dprint": "^0.67.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0"
+  },
+  "allowScripts": {
+    "better-sqlite3": true
   }
 }

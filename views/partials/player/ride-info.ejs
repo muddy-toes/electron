@@ -1,0 +1,39 @@
+<%# The rider's: who drives, what plays, the cam, the driver's note, and the emoji box when there is no traffic light %>
+<div id="ride-info" style="display:none;">
+  <h3>Ride Info</h3>
+  <p id='driver-nametag'>
+    Your driver's name is 
+    <% if (automatedSession) { %>
+      &#x1F916;&nbsp;
+    <% } %>
+    <span class="nametag">
+      <%= flags['driverName'] %>
+    </span>
+  </p>
+  <div id='file-playing-blindfold'>
+    <p id='file-playing' style='display:none;'>
+      Currently playing a recorded session:
+      <br/>
+      <span class='file-playing-info'></span>
+      <span class='file-driver-info'></span>
+    </p>
+  </div>
+  <p id='cam-url'>
+    This is where riders are camming:
+    <br/>
+    <span class='cam-url-link'>
+      <a target="_blank" href=""></a>
+    </span>
+    <br/>
+    <span class='cam-url-warning' style='display:none'><b>WARNING:</b> Use your judgement before clicking.<br/>If the cam link looks sketchy and you don't know your driver, don't click on it.</span>
+  </p>
+  <p id='comments' style="<%= flags['driverComments'] ? '' : 'display:none;' %>">
+    Session info from driver:
+    <br/>
+    <span class='message'><%= flags['driverComments'] %></span>
+  </p>
+  <p class='lastBottle'></p>
+  <% if (features['emojiResponses'] && !features['trafficLight']) { %>
+  <%- include('emoji-response-box') %>
+  <% } %>
+</div>
