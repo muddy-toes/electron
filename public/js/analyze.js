@@ -29,7 +29,9 @@ let rawMetadata = null;
 let bottleEventTimesMs = [];
 let totalDurationMs = 0;
 let currentFilename = 'chart_export'; // Store the uploaded filename base
-let scriptUsesPromode = false;
+// Whether any step uses the second AM, to draw its lines: the analyzer does not plot the
+// on/off cycle, so a script that only pulses has no second-AM lines to show
+let scriptUsesAm2 = false;
 
 // --- Event Listeners ---
 fileInput.addEventListener('change', handleFileSelect);
@@ -130,7 +132,7 @@ function handleFileSelect(event) {
             const rawData = JSON.parse(loaded.target.result);
             console.log('Raw data loaded:', rawData);
 
-            scriptUsesPromode = false;
+            scriptUsesAm2 = false;
             try {
                 ['left', 'right'].forEach((ch) => {
                     if (
@@ -139,12 +141,8 @@ function handleFileSelect(event) {
                     ) {
                         rawData[ch].forEach((step) => {
                             const msg = step['message'];
-                            if (
-                                (msg['amType2'] !== undefined && msg['amType2'] !== 'none') ||
-                                ((msg['tOn'] !== undefined && msg['tOn'] > 0) &&
-                                    (msg['tOff'] !== undefined && msg['tOff'] > 0))
-                            ) {
-                                scriptUsesPromode = true;
+                            if (msg['amType2'] !== undefined && msg['amType2'] !== 'none') {
+                                scriptUsesAm2 = true;
                             }
                         });
                     }
@@ -936,7 +934,7 @@ function updateAllPlots() {
         });
         console.log('PD %o', processedData);
 
-        if (scriptUsesPromode && processedData.left.params.amDepth2.filter((d) => d !== null).length > 0) {
+        if (scriptUsesAm2 && processedData.left.params.amDepth2.filter((d) => d !== null).length > 0) {
             traces2.push({
                 x: processedData.left.timesMs,
                 y: processedData.left.params.amDepth2,
@@ -987,7 +985,7 @@ function updateAllPlots() {
             hovertemplate: `<b>Time:</b> %{x|%H:%M:%S}<br><b>AM Freq R:</b> %{y:.2f}<extra></extra>`,
         });
 
-        if (scriptUsesPromode && processedData.right.params.amDepth2.filter((d) => d !== null).length > 0) {
+        if (scriptUsesAm2 && processedData.right.params.amDepth2.filter((d) => d !== null).length > 0) {
             traces2.push({
                 x: processedData.right.timesMs,
                 y: processedData.right.params.amDepth2,
