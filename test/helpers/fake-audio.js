@@ -114,14 +114,25 @@ class FakeAudioNode {
         }
         Object.assign(this, extra);
         this._listeners = {};
+        this._outputs = new Set();
+        context._nodes.add(this);
     }
 
     connect(destination, output, input) {
+        this._outputs.add(destination);
         this.context._emit({ type: 'connect', target: this, destination });
         return destination instanceof FakeAudioNode ? destination : undefined;
     }
 
     disconnect(destination) {
+        if (destination !== undefined) {
+            if (!this._outputs.has(destination)) {
+                throw new DOMException('The given destination is not connected', 'InvalidAccessError');
+            }
+            this._outputs.delete(destination);
+        } else {
+            this._outputs.clear();
+        }
         this.context._emit({ type: 'disconnect', target: this, destination });
     }
 
@@ -219,10 +230,11 @@ class FakeAnalyser extends FakeAudioNode {
         array.fill(0);
     }
     getFloatTimeDomainData(array) {
-        array.fill(0);
+        array.fill(this.context.signalAt(this));
     }
     getByteTimeDomainData(array) {
-        array.fill(128);
+        const v = this.context.signalAt(this);
+        array.fill(Math.max(0, Math.min(255, 128 + 128 * v)));
     }
 }
 
@@ -233,6 +245,8 @@ class FakeAudioContext {
         this.baseLatency = 0;
         this._time = 0;
         this._listeners = new Set();
+        this._nodes = new Set();
+        this.sourceValues = new Map();
         this.destination = new FakeAudioNode(this, 'destination', {}, { maxChannelCount: 2, numberOfOutputs: 0 });
         this.listener = {
             setPosition() {},
@@ -259,6 +273,37 @@ class FakeAudioContext {
 
     get currentTime() {
         return this._time;
+    }
+
+    _signalInto(target, t) {
+        let sum = 0;
+        for (const source of this._nodes) {
+            if (source._outputs.has(target)) sum += this.signalAt(source, t);
+        }
+        return sum;
+    }
+
+    signalAt(node, t = this.currentTime) {
+        if (node.kind === 'oscillator') {
+            if (node.started === null || node.started === undefined || t < node.started) return 0;
+            if (node.stopped !== null && node.stopped !== undefined && t >= node.stopped) return 0;
+            return this.sourceValues.get(node) ?? 0;
+        }
+        if (node.kind === 'gain') {
+            const input = this._signalInto(node, t);
+            const gain = node.gain._valueAt(t) + this._signalInto(node.gain, t);
+            return input * gain;
+        }
+        if (node.kind === 'stereoPanner') {
+            const input = this._signalInto(node, t);
+            const pan = node.pan._valueAt(t);
+            if (pan <= -1 || pan >= 1) return input;
+            if (pan === 0) return input * Math.SQRT1_2;
+            const angle = ((pan + 1) * Math.PI) / 4;
+            return input * Math.max(Math.cos(angle), Math.sin(angle));
+        }
+        if (node.kind === 'analyser') return this._signalInto(node, t);
+        throw new Error(`Unmodelled node ${node.kind}`);
     }
 
     _emit(event) {
