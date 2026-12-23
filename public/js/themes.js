@@ -2,10 +2,12 @@
  * The light and dark themes, with the toggler in each page's header, the choice
  * remembered in a cookie. The server sends each page in the theme picked, or with none
  * picked in the system's (the dark stylesheet's media, in partials/head.ejs): the toggle
- * flips the one showing.
+ * flips the one showing. Flipping it to the system's own theme drops the pick, so the
+ * page follows the system again, as it changes.
  */
 
 const THEME_COOKIE_DAYS = 30;
+const SYSTEM_DARK = '(prefers-color-scheme: dark)';
 
 function isDark() {
     return window.matchMedia(document.getElementById('darkmode-stylesheet').media).matches;
@@ -25,8 +27,14 @@ function themeChanged() {
 
 function toggleTheme() {
     const dark = !isDark();
-    document.getElementById('darkmode-stylesheet').media = dark ? 'all' : 'not all';
-    setThemeCookie(dark ? 'dark' : 'light', THEME_COOKIE_DAYS);
+    const stylesheet = document.getElementById('darkmode-stylesheet');
+    if (dark === window.matchMedia(SYSTEM_DARK).matches) {
+        stylesheet.media = SYSTEM_DARK;
+        setThemeCookie('', -1);
+    } else {
+        stylesheet.media = dark ? 'all' : 'not all';
+        setThemeCookie(dark ? 'dark' : 'light', THEME_COOKIE_DAYS);
+    }
     themeChanged();
 }
 
@@ -39,5 +47,5 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('theme-toggler')?.addEventListener('click', toggleTheme);
     nameToggler();
     // With no theme picked the page follows the system's, as it changes
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeChanged);
+    window.matchMedia(SYSTEM_DARK).addEventListener('change', themeChanged);
 });
