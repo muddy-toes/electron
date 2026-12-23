@@ -172,16 +172,6 @@ module.exports = function (electronState) {
         // A refused left or right update: log it (the first and every hundredth), store
         // and relay a stop in its place, and tell the driver why.
         function refuseChannel(channel, msg) {
-            if (refusals++ % 100 === 0) {
-                logger(
-                    '[%s] Refused %s from %s: unsupported amMode %s (%d refused)',
-                    msg.sessId,
-                    channel,
-                    remote_ip(),
-                    JSON.stringify(String(msg.amMode).slice(0, 40)),
-                    refusals,
-                );
-            }
             const last = electronState.getLastMessage(msg.sessId, channel)?.message ?? null;
             const stop = electronState.forRiders(refusalStop(last));
             electronState.storeLastMessage(msg.sessId, channel, stop);
@@ -189,6 +179,20 @@ module.exports = function (electronState) {
                 s.emit(channel, stop);
             });
             socket.emit('channelRefused', { channel, reason: 'amMode' });
+            if (refusals++ % 100 === 0) {
+                // never String() a non-string: its toString may be anything, or not callable
+                const value = typeof msg.amMode === 'string'
+                    ? JSON.stringify(msg.amMode.slice(0, 40))
+                    : typeof msg.amMode;
+                logger(
+                    '[%s] Refused %s from %s: unsupported amMode %s (%d refused)',
+                    msg.sessId,
+                    channel,
+                    remote_ip(),
+                    value,
+                    refusals,
+                );
+            }
         }
 
         // A session's state, sent to `to`: the last left and right settings, unless

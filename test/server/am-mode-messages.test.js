@@ -154,6 +154,54 @@ test('a refused live message is replaced by a stop, stored and relayed, and the 
     ]);
 });
 
+test('property: any JSON amMode a driver sends ends with every rider stopped', (t) => {
+    t.mock.method(console, 'log', () => {});
+    const { server } = joinServer(t);
+    const sessId = 'anymode001';
+    const driver = new FakeSocket('driver-any');
+    server(driver);
+    driver.receive('registerDriver', { sessId });
+    const [token] = driver.sentNamed('driverToken');
+    const rider = new FakeSocket('rider-any');
+    server(rider);
+    rider.receive('registerRider', { sessId });
+
+    const random = seededRandom(3);
+    const modes = [{ toString: 1 }, { valueOf: 1, toString: 1 }, JSON.parse('{"toString":1}')];
+    for (let i = 0; i < 500; i++) modes.push(arbitraryJson(random));
+    for (const [i, amMode] of modes.entries()) {
+        if (amMode === undefined || SERVER_PLAYS_AM_MODES.includes(amMode)) continue;
+        t.mock.timers.tick(60);
+        driver.receive('left', { sessId, driverToken: token, active: true, volume: 40 });
+        assert.equal(rider.sentNamed('left').at(-1).active, true);
+        const refused = driver.sentNamed('channelRefused').length;
+        t.mock.timers.tick(60);
+        assert.doesNotThrow(() => {
+            driver.receive('left', { sessId, driverToken: token, active: true, volume: 60, amMode });
+        }, `case ${i}`);
+        assert.equal(rider.sentNamed('left').at(-1).active, false, `case ${i}: the rider is stopped`);
+        assert.deepEqual(driver.sentNamed('channelRefused').at(-1), { channel: 'left', reason: 'amMode' });
+        assert.equal(driver.sentNamed('channelRefused').length, refused + 1, `case ${i}: the driver is told`);
+    }
+});
+
+test('a refused amMode that is not a string logs its type', (t) => {
+    const log = t.mock.method(console, 'log', () => {});
+    const { server } = joinServer(t);
+    const sessId = 'typelog001';
+    const driver = new FakeSocket('driver-type');
+    server(driver);
+    driver.receive('registerDriver', { sessId });
+    const [token] = driver.sentNamed('driverToken');
+    driver.receive('left', { sessId, driverToken: token, active: true, amMode: { toString: 1 } });
+    const call = log.mock.calls.find((c) =>
+        c.arguments.includes(sessId) &&
+        c.arguments.some((arg) => typeof arg === 'string' && arg.includes('unsupported amMode'))
+    );
+    assert.ok(call, 'the refusal is logged');
+    assert.ok(call.arguments.includes('object'));
+});
+
 test('refusal logs are escaped, length-capped and rate-limited', (t) => {
     const log = t.mock.method(console, 'log', () => {});
     const { server } = joinServer(t);

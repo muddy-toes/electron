@@ -41,6 +41,8 @@ const KEYS = [
     'Fixed',
     '__proto__',
     'constructor',
+    'toString',
+    'valueOf',
     'type',
     'depth',
     'freq',

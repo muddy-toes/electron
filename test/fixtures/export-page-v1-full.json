@@ -1,0 +1,218 @@
+{
+  "meta": {
+    "driverName": "Anonymous",
+    "version": 1,
+    "fileType": "e l e c t r o n script"
+  },
+  "left": [
+    {
+      "stamp": 0,
+      "message": {
+        "active": true,
+        "volume": 70,
+        "freq": 800,
+        "amDepth": 30,
+        "amFreq": 2,
+        "fmDepth": 10,
+        "fmFreq": 0,
+        "rampTarget": 50,
+        "rampRate": 0,
+        "freqRampRate": 0,
+        "amType": "sine",
+        "fmType": "none"
+      }
+    },
+    {
+      "stamp": 0,
+      "message": {
+        "active": true,
+        "volume": 70,
+        "freq": 600,
+        "amDepth": 10,
+        "amFreq": 0,
+        "fmDepth": 10,
+        "fmFreq": 0,
+        "rampTarget": 30,
+        "rampRate": 10,
+        "freqRampRate": 0,
+        "amType": "none",
+        "fmType": "none"
+      }
+    },
+    {
+      "stamp": 250,
+      "message": {
+        "active": true,
+        "volume": 30,
+        "freq": 600,
+        "amDepth": 10,
+        "amFreq": 0,
+        "fmDepth": 10,
+        "fmFreq": 0,
+        "rampTarget": 50,
+        "rampRate": 0,
+        "freqRampRate": 0,
+        "amType": "none",
+        "fmType": "none"
+      }
+    },
+    {
+      "stamp": 750,
+      "message": {
+        "active": true,
+        "volume": 30,
+        "freq": 600,
+        "amDepth": 10,
+        "amFreq": 0,
+        "fmDepth": 10,
+        "fmFreq": 0,
+        "rampTarget": 0,
+        "rampRate": 10,
+        "freqRampRate": 0,
+        "amType": "none",
+        "fmType": "none"
+      }
+    },
+    {
+      "stamp": 1000,
+      "message": {
+        "active": true,
+        "volume": 20,
+        "freq": 600,
+        "amDepth": 10,
+        "amFreq": 0,
+        "fmDepth": 10,
+        "fmFreq": 0,
+        "rampTarget": 30,
+        "rampRate": 10,
+        "freqRampRate": 0,
+        "amType": "none",
+        "fmType": "none"
+      }
+    },
+    {
+      "stamp": 500,
+      "message": {
+        "active": false,
+        "volume": 25,
+        "freq": 600,
+        "amDepth": 10,
+        "amFreq": 0,
+        "fmDepth": 10,
+        "fmFreq": 0,
+        "rampTarget": 30,
+        "rampRate": 10,
+        "freqRampRate": 0,
+        "amType": "none",
+        "fmType": "none"
+      }
+    }
+  ],
+  "right": [
+    {
+      "stamp": 0,
+      "message": {
+        "active": true,
+        "volume": 25,
+        "freq": 1200,
+        "amDepth": 10,
+        "amFreq": 0,
+        "fmDepth": 10,
+        "fmFreq": 0,
+        "rampTarget": 40,
+        "rampRate": 10,
+        "freqRampRate": 0,
+        "amType": "none",
+        "fmType": "none"
+      }
+    },
+    {
+      "stamp": 4000,
+      "message": {
+        "active": true,
+        "volume": 40,
+        "freq": 1400,
+        "amDepth": 10,
+        "amFreq": 0,
+        "fmDepth": 10,
+        "fmFreq": 0,
+        "rampTarget": 20,
+        "rampRate": 10,
+        "freqRampRate": 0,
+        "amType": "none",
+        "fmType": "none"
+      }
+    },
+    {
+      "stamp": 250,
+      "message": {
+        "active": true,
+        "volume": 20,
+        "freq": 1400,
+        "amDepth": 10,
+        "amFreq": 0,
+        "fmDepth": 10,
+        "fmFreq": 0,
+        "rampTarget": 50,
+        "rampRate": 0,
+        "freqRampRate": 0,
+        "amType": "none",
+        "fmType": "none"
+      }
+    },
+    {
+      "stamp": 750,
+      "message": {
+        "active": true,
+        "volume": 20,
+        "freq": 1400,
+        "amDepth": 10,
+        "amFreq": 0,
+        "fmDepth": 10,
+        "fmFreq": 0,
+        "rampTarget": 0,
+        "rampRate": 10,
+        "freqRampRate": 0,
+        "amType": "none",
+        "fmType": "none"
+      }
+    },
+    {
+      "stamp": 1000,
+      "message": {
+        "active": true,
+        "volume": 10,
+        "freq": 1400,
+        "amDepth": 10,
+        "amFreq": 0,
+        "fmDepth": 10,
+        "fmFreq": 0,
+        "rampTarget": 20,
+        "rampRate": 10,
+        "freqRampRate": 0,
+        "amType": "none",
+        "fmType": "none"
+      }
+    }
+  ],
+  "pain-left": [
+    {
+      "stamp": 0,
+      "message": {
+        "volume": 0.6,
+        "frequency": 1600,
+        "numberOfShocks": 5,
+        "shockDuration": 0.05,
+        "timeBetweenShocks": 0.3
+      }
+    }
+  ],
+  "bottle": [
+    {
+      "stamp": 0,
+      "message": {
+        "bottleDuration": 5
+      }
+    }
+  ]
+}

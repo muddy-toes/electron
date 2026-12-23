@@ -220,7 +220,7 @@ test('nothing in the mode module throws, and unknown ids are inert', () => {
     for (let i = 0; i < 5000; i++) {
         const value = arbitraryJson(random);
         for (const call of calls) assert.doesNotThrow(() => call(value));
-        assert.ok(['fixed', 'relative', null].includes(modeOf(value)), String(value));
+        assert.ok(['fixed', 'relative', null].includes(modeOf(value)), `case ${i}`);
     }
 
     assert.deepEqual(knownModes(), ['fixed', 'relative']);
