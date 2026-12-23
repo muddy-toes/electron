@@ -46,13 +46,15 @@ export const BOTTLE_DEFAULT_SECONDS = 5;
 /**
  * The driver's spinners and sliders, by kind: their step, and the range they spin in.
  * The frequency's starts at 100 Hz, though a channel takes from 10; the AM and FM
- * fields' (change-rate) go to 100, the FM depth's range beyond it; and the on/off
- * cycle's to 10 s, of the 60 a channel takes.
+ * fields' (change-rate) go to 100, the FM depth's range beyond it; the AM frequency's
+ * slider to 10 Hz, as a faster wave is felt as a buzz rather than a wave, though its
+ * field takes up to 100; and the on/off cycle's to 10 s, of the 60 a channel takes.
  */
 export const CONTROLS = Object.freeze({
     'volume': { step: 1, min: CHANNEL_LIMITS.volume[0], max: CHANNEL_LIMITS.volume[1] },
     'frequency': { step: 0.1, min: 100, max: CHANNEL_LIMITS.freq[1] },
     'change-rate': { step: 0.01, min: 0, max: 100 },
+    'am-frequency': { step: 0.1, min: 0, max: 10 },
     'on-off': { step: 0.1, min: 0, max: 10 },
     // The F.M. depth's slider runs to the depth a channel takes, past its spinner's 100
     'fm-depth': { step: 1, min: CHANNEL_LIMITS.fmDepth[0], max: CHANNEL_LIMITS.fmDepth[1] },
