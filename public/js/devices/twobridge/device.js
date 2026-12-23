@@ -1,7 +1,7 @@
-// 2B Device Management
-// Drives a 2B running the TwoBridge firmware over Web Serial, from the same oscillator
+// TwoBridge Device Management
+// Drives a box running the TwoBridge firmware over Web Serial, from the same oscillator
 // samples as the Coyote. The link and every safety rule over it (the gate, the
-// frame-stall watchdog, the heartbeat and the stop sequence) live in TwoB; what every
+// frame-stall watchdog, the heartbeat and the stop sequence) live in TwoBridge; what every
 // output device shares (settings, soft ramp, clock, reset on disconnect) is
 // DeviceOutput, in device-output.js. This class owns the user's start and stop.
 //
@@ -11,40 +11,40 @@
 // ends it too, and Start output is needed again afterwards.
 
 import { describeError, DeviceOutput } from '../device-output.js';
-import { TwoB, SerialTransport, TWO_B_ERRORS, TWO_B_LOSSES, TWO_B_STOPS } from './two-b.js';
+import { TwoBridge, SerialTransport, TWO_BRIDGE_ERRORS, TWO_BRIDGE_LOSSES, TWO_BRIDGE_STOPS } from './two-bridge.js';
 import { mapAmplitude, mapStrobe, STROBE_HZ_MIN } from './protocol.js';
 
 // What ended a connection, as the panel tells it. Reconnect is offered unless only new
 // firmware would help.
 const ENDINGS = {
-    [TWO_B_ERRORS.pingFailed]: {
-        title: 'No reply from the TwoBridge (2B)',
+    [TWO_BRIDGE_ERRORS.pingFailed]: {
+        title: 'No reply from the TwoBridge',
         detail: 'Check that the cable is plugged into the box, that you chose its port and that it runs the '
             + 'TwoBridge firmware. If SELECT was held while it was switched on, it is in flashing mode: switch it off and on.',
     },
-    [TWO_B_ERRORS.vendorFirmware]: {
-        title: 'This 2B runs the original firmware',
+    [TWO_BRIDGE_ERRORS.vendorFirmware]: {
+        title: 'This box runs the original firmware',
         detail: 'Install the TwoBridge firmware, then connect again.',
         isFinal: true,
     },
-    [TWO_B_ERRORS.newerFirmware]: {
-        title: "This 2B's firmware is newer than this page",
+    [TWO_BRIDGE_ERRORS.newerFirmware]: {
+        title: "This box's firmware is newer than this page",
         detail: "Reload the page. If it still says so, this page doesn't support that firmware yet.",
         isFinal: true,
     },
-    [TWO_B_ERRORS.olderFirmware]: {
-        title: "This 2B's firmware is too old for this page",
+    [TWO_BRIDGE_ERRORS.olderFirmware]: {
+        title: "This box's firmware is too old for this page",
         detail: 'Install the latest TwoBridge firmware, then connect again.',
         isFinal: true,
     },
-    [TWO_B_ERRORS.connectionLost]: {
-        title: 'The TwoBridge (2B) disconnected',
-        detail: 'The USB connection dropped. The 2B stops its output on its own within 2 seconds.',
+    [TWO_BRIDGE_ERRORS.connectionLost]: {
+        title: 'The TwoBridge disconnected',
+        detail: 'The USB connection dropped. The box stops its output on its own within 2 seconds.',
     },
 };
 
 // What the box does once a link is lost, whatever was lost
-const LOST_OUTPUT = 'The 2B stops its output on its own within 2 seconds.';
+const LOST_OUTPUT = 'The box stops its output on its own within 2 seconds.';
 
 // An error in brackets, without the full stop its message may end in, as the sentence
 // it sits in has its own; nothing for no error
@@ -54,11 +54,11 @@ function inBrackets(cause) {
 
 // What a lost link lost, as the panel tells it, in place of the USB connection dropping
 const LOSSES = {
-    [TWO_B_LOSSES.unplugged]: () => 'The USB cable or its adapter was unplugged.',
-    [TWO_B_LOSSES.readEnded]: cause => `The USB port stopped giving data${inBrackets(cause)}.`,
-    [TWO_B_LOSSES.writeFailed]: cause => `Writing to the USB port failed${inBrackets(cause)}.`,
-    [TWO_B_LOSSES.noHeartbeat]: () =>
-        'The 2B stopped answering over the cable: three heartbeats in a row went unanswered.',
+    [TWO_BRIDGE_LOSSES.unplugged]: () => 'The USB cable or its adapter was unplugged.',
+    [TWO_BRIDGE_LOSSES.readEnded]: cause => `The USB port stopped giving data${inBrackets(cause)}.`,
+    [TWO_BRIDGE_LOSSES.writeFailed]: cause => `Writing to the USB port failed${inBrackets(cause)}.`,
+    [TWO_BRIDGE_LOSSES.noHeartbeat]: () =>
+        'The box stopped answering over the cable: three heartbeats in a row went unanswered.',
 };
 
 // An ending, from the link's error code or an Error, with the cable to reconnect to; one
@@ -67,10 +67,10 @@ const LOSSES = {
 function endingOf(error, cable, loss = null) {
     const code = typeof error === 'string' ? error : error.message;
     const ending = ENDINGS[code] || {
-        title: 'Could not connect to the TwoBridge (2B)',
+        title: 'Could not connect to the TwoBridge',
         detail: typeof error === 'string' ? error : describeError(error),
     };
-    const lost = code === TWO_B_ERRORS.connectionLost && loss && LOSSES[loss.kind];
+    const lost = code === TWO_BRIDGE_ERRORS.connectionLost && loss && LOSSES[loss.kind];
     const detail = lost ? `${lost(loss.cause)} ${LOST_OUTPUT}` : ending.detail;
     return { ...ending, detail, cable };
 }
@@ -82,9 +82,9 @@ function withMinimum(level, isOn, minimum) {
     return isOn ? minimum + level * (1 - minimum) : level;
 }
 
-class TwoBDevice extends DeviceOutput {
+class TwoBridgeDevice extends DeviceOutput {
     constructor() {
-        super('twobSettings', TwoBDevice.defaultSettings);
+        super('twobridgeSettings', TwoBridgeDevice.defaultSettings);
 
         this.sink = null;
         this.connecting = false;
@@ -146,7 +146,7 @@ class TwoBDevice extends DeviceOutput {
     }
 
     async open(opening) {
-        if (!TwoBDevice.isSupported()) {
+        if (!TwoBridgeDevice.isSupported()) {
             throw new Error('Web Serial is not supported in this browser');
         }
         if (this.connected || this.connecting) {
@@ -170,7 +170,7 @@ class TwoBDevice extends DeviceOutput {
         this.updateStatus('connecting');
 
         const cable = transport.info ?? null;
-        const sink = new TwoB(transport, command => command);
+        const sink = new TwoBridge(transport, command => command);
         sink.onStatus = status => this.handleDeviceStatus(status);
         sink.onEnded = (error, loss) => this.handleEnded(error, loss);
         this.sink = sink;
@@ -189,7 +189,7 @@ class TwoBDevice extends DeviceOutput {
         }
         // The session ended while connecting, and reset this device: it is not connected
         if (this.sink !== sink) {
-            throw new Error(TWO_B_ERRORS.connectionLost);
+            throw new Error(TWO_BRIDGE_ERRORS.connectionLost);
         }
 
         this.connecting = false;
@@ -228,22 +228,22 @@ class TwoBDevice extends DeviceOutput {
             // mode is not stopped, and the panel must not say it is
             try {
                 const stop = await this.sink.stopOutput();
-                if (stop === TWO_B_STOPS.stopped) {
+                if (stop === TWO_BRIDGE_STOPS.stopped) {
                     this.eStopped = true;
-                } else if (stop === TWO_B_STOPS.unconfirmed) {
+                } else if (stop === TWO_BRIDGE_STOPS.unconfirmed) {
                     this.eStopped = true;
-                    console.error('2B emergency stop: no acknowledgement from the box');
+                    console.error('TwoBridge emergency stop: no acknowledgement from the box');
                     this.reportError(new Error(
-                        'The 2B did not confirm the E-STOP. Power zero was sent, '
+                        'The box did not confirm the E-STOP. Power zero was sent, '
                             + 'but turn its knobs down or switch it off',
                     ));
-                } else if (stop === TWO_B_STOPS.notInBridge) {
+                } else if (stop === TWO_BRIDGE_STOPS.notInBridge) {
                     this.reportNotStopped();
                 }
             } catch (e) {
-                console.error('2B emergency stop failed:', e);
+                console.error('TwoBridge emergency stop failed:', e);
                 this.reportError(new Error(
-                    `The E-STOP could not reach the 2B (${describeError(e)}): `
+                    `The E-STOP could not reach the box (${describeError(e)}): `
                         + `turn its knobs down or switch it off`,
                     { cause: e },
                 ));
@@ -259,11 +259,11 @@ class TwoBDevice extends DeviceOutput {
         const mode = this.deviceStatus?.mode ?? null;
         if (mode === 'menu') return;
         const message = mode && mode !== 'unknown'
-            ? `The 2B is playing its own ${mode} mode, which the E-STOP here does not stop: `
+            ? `The box is playing its own ${mode} mode, which the E-STOP here does not stop: `
                 + `turn its knobs down or switch it off`
-            : 'The 2B did not say it was in Bridge, so the E-STOP here could not stop it: '
+            : 'The box did not say it was in Bridge, so the E-STOP here could not stop it: '
                 + 'if it is playing, turn its knobs down or switch it off';
-        console.error(`2B emergency stop: not in Bridge (${mode ?? 'no state'})`);
+        console.error(`TwoBridge emergency stop: not in Bridge (${mode ?? 'no state'})`);
         this.reportError(new Error(message));
     }
 
@@ -271,7 +271,7 @@ class TwoBDevice extends DeviceOutput {
         this.startSoftRamp(this.settings.startRampSeconds * 1000);
     }
 
-    // The 2B always ramps in, on its own start ramp
+    // The box always ramps in, on its own start ramp
     rampAfterSilence() {
         this.rampIn();
     }
@@ -281,7 +281,7 @@ class TwoBDevice extends DeviceOutput {
     setSetting(setting, value) {
         const number = Number(value);
         if (setting === 'startRampSeconds') {
-            const seconds = Number.isFinite(number) ? number : TwoBDevice.defaultSettings.startRampSeconds;
+            const seconds = Number.isFinite(number) ? number : TwoBridgeDevice.defaultSettings.startRampSeconds;
             this.settings.startRampSeconds = Math.round(Math.min(Math.max(seconds, 0.1), 5) * 10) / 10;
         } else if (setting === 'minimumA' || setting === 'minimumB') {
             this.settings[setting] = Number.isFinite(number) ? Math.round(Math.min(Math.max(number, 0), 100)) : 0;
@@ -305,7 +305,7 @@ class TwoBDevice extends DeviceOutput {
 
     handleEnded(error, loss = null) {
         // A disconnect asked for ends without one, and leaves nothing to show
-        if (error) console.error('2B connection ended:', error, ...(loss ? [loss.kind, loss.cause ?? ''] : []));
+        if (error) console.error('TwoBridge connection ended:', error, ...(loss ? [loss.kind, loss.cause ?? ''] : []));
         this.ending = error ? endingOf(error, this.cable, loss) : null;
         this.connecting = false;
         this.eStopped = false;
@@ -314,7 +314,7 @@ class TwoBDevice extends DeviceOutput {
         this.resetOutput();
     }
 
-    // One sample, sent as it is taken. TwoB drops it unless playing in Bridge, writes
+    // One sample, sent as it is taken. TwoBridge drops it unless playing in Bridge, writes
     // only what changed and keeps just the newest command while the line is busy.
     tick() {
         if (!this.connected || !this.sink) return;
@@ -328,9 +328,9 @@ class TwoBDevice extends DeviceOutput {
             try {
                 command = this.commandNow();
             } catch (e) {
-                console.error('2B sample error:', e);
+                console.error('TwoBridge sample error:', e);
                 this.reportError(
-                    new Error(`Could not read the audio for the 2B (${describeError(e)})`, { cause: e }),
+                    new Error(`Could not read the audio for the TwoBridge (${describeError(e)})`, { cause: e }),
                 );
                 command = this.silentCommand();
             }
@@ -398,7 +398,7 @@ class TwoBDevice extends DeviceOutput {
     }
 }
 
-// The page's one 2B
-const twoBDevice = new TwoBDevice();
+// The page's one TwoBridge
+const twoBridgeDevice = new TwoBridgeDevice();
 
-export { TwoBDevice, twoBDevice };
+export { TwoBridgeDevice, twoBridgeDevice };

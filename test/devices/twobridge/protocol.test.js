@@ -1,13 +1,13 @@
 'use strict';
 
-// The 2B's frame reader, against the box's reply sizes.
+// The TwoBridge's frame reader, against the box's reply sizes.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
-// devices/twob/protocol.js is an ES module in a package without "type", which the browser loads
+// devices/twobridge/protocol.js is an ES module in a package without "type", which the browser loads
 // as one; Node warns when it finds that out. Every other warning still shows.
 process.removeAllListeners('warning');
 process.on('warning', warning => {
@@ -15,7 +15,7 @@ process.on('warning', warning => {
 });
 
 const protocol = import(
-    pathToFileURL(path.join(__dirname, '..', '..', '..', 'public', 'js', 'devices', 'twob', 'protocol.js')).href
+    pathToFileURL(path.join(__dirname, '..', '..', '..', 'public', 'js', 'devices', 'twobridge', 'protocol.js')).href
 );
 
 function frameOf(crc8, command, payload) {

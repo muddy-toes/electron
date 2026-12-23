@@ -11,11 +11,15 @@ test("the device panels' and the emoji responses' modules load and run in the pl
     const page = await loadPlayer({ features: { coyote: true, twobridge: true, emojiResponses: true } });
     t.after(() => page.close());
     assert.deepEqual(page.errors, []);
-    assert.equal(typeof page.module('/js/devices/twob/device.js').twoBDevice, 'object', 'device.js made the device');
-    assert.equal(page.window.toggleTwoBPanel, undefined, 'the panels put nothing on window');
+    assert.equal(
+        typeof page.module('/js/devices/twobridge/device.js').twoBridgeDevice,
+        'object',
+        'device.js made the device',
+    );
+    assert.equal(page.window.toggleTwoBridgePanel, undefined, 'the panels put nothing on window');
 });
 
-for (const prefix of ['coyote', 'twob']) {
+for (const prefix of ['coyote', 'twobridge']) {
     test(`the ${prefix} panel's Enable button shows it, and its header opens and closes it`, async (t) => {
         const page = await loadPlayer({ features: { coyote: true, twobridge: true } });
         t.after(() => page.close());
@@ -44,7 +48,7 @@ for (const prefix of ['coyote', 'twob']) {
         const doc = page.window.document;
         const device = prefix === 'coyote'
             ? page.module('/js/devices/coyote/coyote.js').coyoteDevice
-            : page.module('/js/devices/twob/device.js').twoBDevice;
+            : page.module('/js/devices/twobridge/device.js').twoBridgeDevice;
         const el = (name) => doc.getElementById(`${prefix}-${name}`);
 
         // Its checkbox's click reaches the option: centered, once

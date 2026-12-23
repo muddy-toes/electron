@@ -1,0 +1,143 @@
+<%# The TwoBridge panel, in Electron's panel style. Connected, it
+    shows what the box reports (mode, knobs, supply) beside min power; not connected,
+    what ended the last connection and a Reconnect. The knobs are the only volume: the
+    page sends each channel as a share of its knob. %>
+<div id="twobridge-panel" class="coyote-panel twobridge-panel hidden">
+    <div class="coyote-header" data-action="toggle">
+        <h3>
+            <span class="toggle-icon">&#9658;</span>
+            TwoBridge
+            <span class="device-summary" id="twobridge-summary"></span>
+            <span class="twobridge-dot" id="twobridge-dot" hidden></span>
+        </h3>
+        <div class="coyote-header-buttons">
+            <button class="coyote-resume" id="twobridge-start-btn" data-action="start" style="display: none;">Start output</button>
+            <button class="coyote-estop" data-action="estop" title="Ends a Bridge session on the box at once (Esc). A pattern the box plays on its own is left to its operator.">E-STOP</button>
+        </div>
+    </div>
+
+    <div class="coyote-content">
+        <div class="coyote-browser-warning" id="twobridge-browser-warning" style="display: none;">
+            Web Serial is not supported in this browser. Please use Chrome, Edge, or Opera on a desktop computer.
+        </div>
+
+        <div class="coyote-status twobridge-status">
+            <span class="coyote-status-text disconnected" id="twobridge-status-text">Status: Disconnected</span>
+            <span class="twobridge-facts" id="twobridge-facts"></span>
+            <span class="twobridge-mode" id="twobridge-mode" hidden></span>
+        </div>
+
+        <div class="coyote-settings twobridge-device" id="twobridge-device" hidden>
+            <div class="coyote-setting">
+                <div class="twobridge-volume-head">
+                    <label>Volume</label>
+                    <label class="twobridge-swap">
+                        <input type="checkbox" id="twobridge-swap" data-setting="swapChannels">
+                        Swap A/B
+                    </label>
+                </div>
+                <div class="twobridge-dials">
+                    <div class="twobridge-dial">
+                        <svg viewBox="0 0 100 100" role="img" id="twobridge-knob-a">
+                            <circle class="track" cx="50" cy="50" r="40"/>
+                            <circle class="value" cx="50" cy="50" r="40" stroke-dasharray="0 251.3"/>
+                            <text x="50" y="58"></text>
+                        </svg>
+                        <span>A</span>
+                    </div>
+                    <div class="twobridge-dial">
+                        <svg viewBox="0 0 100 100" role="img" id="twobridge-knob-b">
+                            <circle class="track" cx="50" cy="50" r="40"/>
+                            <circle class="value" cx="50" cy="50" r="40" stroke-dasharray="0 251.3"/>
+                            <text x="50" y="58"></text>
+                        </svg>
+                        <span>B</span>
+                    </div>
+                </div>
+                <span class="device-hint">Set on the box's knobs. After a stop it starts at zero, so turn the knobs up once output starts.</span>
+            </div>
+
+            <div class="coyote-setting">
+                <label for="twobridge-minimum-a">Min power</label>
+                <div class="coyote-setting-row">
+                    <span class="twobridge-letter">A</span>
+                    <input type="range" id="twobridge-minimum-a" min="0" max="100" value="0" aria-label="Channel A min power" data-setting="minimumA">
+                    <span class="value-display" id="twobridge-minimum-a-display">0%</span>
+                </div>
+                <div class="coyote-setting-row">
+                    <span class="twobridge-letter">B</span>
+                    <input type="range" id="twobridge-minimum-b" min="0" max="100" value="0" aria-label="Channel B min power" data-setting="minimumB">
+                    <span class="value-display" id="twobridge-minimum-b-display">0%</span>
+                </div>
+                <span class="device-hint">A channel that is on never drops below this share of its knob. A stopped channel, a volume of 0 and the off part of an on/off cycle still go to zero.</span>
+            </div>
+        </div>
+
+        <div class="coyote-settings" id="twobridge-settings">
+            <div class="coyote-setting coyote-freq-band">
+                <div class="coyote-freq-label-row">
+                    <div class="coyote-freq-mapping-label">
+                        <label>Frequency Mapping</label>
+                        <span class="coyote-help-icon" id="twobridge-freq-help">?</span>
+                    </div>
+                    <div class="coyote-freq-note">(maps to 80-980Hz strobe)</div>
+                    <div class="coyote-help-tooltip" id="twobridge-freq-help-tooltip">
+                        <strong>Choose how audio frequency maps to the TwoBridge's strobe rate:</strong><br><br>
+                        <strong>Fixed Range:</strong> Set frequency limits for both channels. The default, 100 to 3000 Hz, is the whole frequency control: 100 Hz or below gives an 80 Hz strobe, 3000 Hz or above 980 Hz, and in between maps on a log scale. A range narrower than two octaves is widened to two octaves around its middle, so a small frequency change stays a small change of feel.<br><br>
+                        <strong>Centered Width:</strong> Uses a range of this width centered on each channel's base frequency, widened to at least two octaves. Makes the base frequency not matter: with FM controls disabled, the strobe sits mid-band, and only FM modulation moves it.
+                    </div>
+                </div>
+                <div class="coyote-freq-mapping">
+                    <div class="coyote-freq-option" id="twobridge-freq-fixed-option" data-freq-mode="fixed">
+                        <input type="checkbox" id="twobridge-freq-fixed-check" aria-label="Map the frequency over a fixed band">
+                        <input type="number" id="twobridge-freq-low" aria-label="Band from, in Hz" min="10" max="3000" value="300" data-setting="freqBandLow">
+                        <span>to</span>
+                        <input type="number" id="twobridge-freq-high" aria-label="Band to, in Hz" min="10" max="3000" value="700" data-setting="freqBandHigh">
+                        <span>Hz</span>
+                    </div>
+                    <div class="coyote-freq-divider">- or -</div>
+                    <div class="coyote-freq-option" id="twobridge-freq-centered-option" data-freq-mode="centered">
+                        <input type="checkbox" id="twobridge-freq-centered-check" aria-label="Map the frequency over a band centred on the channel's">
+                        <span>Width:</span>
+                        <input type="number" id="twobridge-freq-width" aria-label="Band width, in Hz" min="10" max="2000" value="200" data-setting="freqCenterWidth">
+                        <span>Hz</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="coyote-setting">
+                <label for="twobridge-start-ramp">Start ramp</label>
+                <div class="coyote-setting-row">
+                    <input type="range" id="twobridge-start-ramp" min="0.1" max="5" step="0.1" value="5" data-setting="startRampSeconds">
+                    <span class="value-display" id="twobridge-start-ramp-display">5.0 s</span>
+                </div>
+                <span class="device-hint">How long the box takes to come up on Start output and on re-entering Bridge. Audio is unaffected.</span>
+            </div>
+        </div>
+
+        <div class="coyote-error twobridge-ended" id="twobridge-ended" role="status" hidden>
+            <div>
+                <strong id="twobridge-ended-title"></strong>
+                <div id="twobridge-ended-detail"></div>
+            </div>
+            <button class="coyote-scan-btn" id="twobridge-reconnect-btn" data-action="reconnect">Reconnect</button>
+        </div>
+
+        <div class="coyote-error" id="twobridge-error" style="display: none;"></div>
+
+        <div class="coyote-scan-buttons" id="twobridge-scan-buttons">
+            <button class="coyote-scan-btn" id="twobridge-connect-btn" data-action="connect">Connect TwoBridge over USB</button>
+            <div class="coyote-pairing-hint">
+                <strong>Only for a box running the TwoBridge replacement firmware; its original firmware
+                is not supported.</strong><br>
+                Plug the box in over USB, connect, select
+                Bridge on the box, then press Start output. Volume is set on the box's knobs.
+                E-STOP (or Esc) ends the output on the box.
+            </div>
+        </div>
+
+        <div class="coyote-disconnect-buttons" id="twobridge-disconnect-buttons" style="display: none;">
+            <button class="coyote-disconnect-btn" data-action="disconnect">Disconnect</button>
+        </div>
+    </div>
+</div>

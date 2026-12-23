@@ -538,7 +538,7 @@ class CoyoteDevice extends DeviceOutput {
                 new Error(`Could not read the audio for the Coyote (${describeError(e)})`, { cause: e }),
             );
 
-            // A sample that throws goes out as silence, as the 2B's does, so the device
+            // A sample that throws goes out as silence, as the TwoBridge's does, so the device
             // never plays on from the last level: the samples gathered go, and each
             // packet due meanwhile is zero
             this.v3Slots = [];
