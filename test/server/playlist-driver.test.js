@@ -126,6 +126,11 @@ function fakeSession(riderCount = 1) {
         getRiderSockets() {
             return this.riders;
         },
+        // A playlist session has no driver page, and its riders declare no modes
+        getDriverSocket: () => undefined,
+        declaredModesBySocket: new WeakMap(),
+        declaredModes: ElectronState.prototype.declaredModes,
+        emitChannel: ElectronState.prototype.emitChannel,
         clearLastMessages() {
             this.cleared++;
         },

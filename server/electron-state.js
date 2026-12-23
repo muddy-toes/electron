@@ -419,11 +419,8 @@ class ElectronState {
         const mode = modeOf(message?.amMode);
         const outdated = [];
         for (const socket of [...sockets]) {
-            const declared = typeof this.declaredModes === 'function'
-                ? this.declaredModes(socket)
-                : new Set(['fixed']);
-            if (!declared.has(mode)) {
-                const isDriver = typeof this.getDriverSocket === 'function' && this.getDriverSocket(sessId) === socket;
+            if (!this.declaredModes(socket).has(mode)) {
+                const isDriver = this.getDriverSocket(sessId) === socket;
                 socket.emit(isDriver ? 'driverRejected' : 'riderRejected', { reason: 'outdated' });
                 outdated.push(socket);
                 continue;
