@@ -2,7 +2,7 @@
 // with values it can use. A driver's client is not to be trusted any more than a rider's;
 // whatever it sends reaches every rider, their audio and any device they have connected.
 
-const { toNumber } = require('../shared/am-modes.js');
+const { MODE_DEPENDENT_FIELDS, modeOf, normalizeDepth, toNumber } = require('../shared/am-modes.js');
 const {
     BOTTLE_DEFAULT_SECONDS,
     BOTTLE_SECONDS,
@@ -12,6 +12,8 @@ const {
 } = require('../shared/limits.js');
 
 const WAVEFORMS = new Set(['none', 'sine', 'square', 'triangle', 'sawtooth']);
+
+const SERVER_PLAYS_AM_MODES = Object.freeze(['fixed']);
 
 const CHANNEL_NUMBERS = [
     'volume',
@@ -40,10 +42,18 @@ function clamp(value, [min, max]) {
 // started loud where the riders who were there all along were silent. An empty field,
 // null, stays null: the player reads it as 0.
 function clampChannelNumbers(msg) {
+    const mode = modeOf(msg.amMode);
+    if (mode === null) return { active: false };
     const out = { ...msg };
     for (const [key, range] of Object.entries(CHANNEL_LIMITS)) {
+        if (MODE_DEPENDENT_FIELDS.includes(key)) continue;
         const value = toNumber(out[key]);
         if (value !== null) out[key] = clamp(value, range);
+    }
+    for (const key of MODE_DEPENDENT_FIELDS) {
+        if (!(key in out)) continue;
+        const value = normalizeDepth(mode, out[key]);
+        if (value !== null) out[key] = value;
     }
     const tAtt = toNumber(out.tAtt);
     if (tAtt !== null) out.tAtt = clamp(tAtt, [0, Math.max(0, toNumber(out.tOn) ?? 0)]);
@@ -51,9 +61,13 @@ function clampChannelNumbers(msg) {
 }
 
 // A left or right channel update, with the fields the player reads and nothing else,
-// its numbers in range.
-function cleanChannelMessage(msg) {
+// its numbers in range, or null when its mode is unknown or one this server does not play.
+function cleanChannelMessage(msg, accepted = SERVER_PLAYS_AM_MODES) {
+    const hasAmMode = Object.hasOwn(msg, 'amMode');
+    const mode = modeOf(hasAmMode ? msg.amMode : undefined);
+    if (mode === null || !accepted.includes(mode)) return null;
     let out = { sessId: msg.sessId, active: !!msg.active };
+    if (hasAmMode) out.amMode = msg.amMode;
     for (const key of CHANNEL_NUMBERS) {
         if (key in msg) out[key] = toNumber(msg[key]);
     }
@@ -61,6 +75,15 @@ function cleanChannelMessage(msg) {
     for (const key of CHANNEL_WAVEFORMS) {
         if (key in msg) out[key] = WAVEFORMS.has(msg[key]) ? msg[key] : 'none';
     }
+    return out;
+}
+
+// A refused channel message's replacement: the last stored message turned into a stop,
+// without the fade-only fields, or a plain stop when there was nothing stored.
+function refusalStop(last) {
+    const out = last && typeof last === 'object' ? { ...last, active: false } : { active: false };
+    delete out.stopAtTarget;
+    delete out.amFollowsRamp;
     return out;
 }
 
@@ -123,8 +146,11 @@ function channelMessageAfter(msg, ms) {
 }
 
 module.exports = {
+    SERVER_PLAYS_AM_MODES,
     channelMessageAfter,
+    clampChannelNumbers,
     cleanChannelMessage,
     cleanPainMessage,
     cleanBottleSeconds,
+    refusalStop,
 };

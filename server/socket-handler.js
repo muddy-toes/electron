@@ -1,6 +1,12 @@
 const net = require('node:net');
 const { logger, generateToken, validSessId, trustProxySetting } = require('./utils');
-const { channelMessageAfter, cleanChannelMessage, cleanPainMessage, cleanBottleSeconds } = require('./message-limits');
+const {
+    channelMessageAfter,
+    cleanChannelMessage,
+    cleanPainMessage,
+    cleanBottleSeconds,
+    refusalStop,
+} = require('./message-limits');
 const proxyaddr = require('proxy-addr');
 
 // Events a socket may send: a burst of EVENT_BURST, refilled at EVENT_RATE a second. A
@@ -120,6 +126,7 @@ module.exports = function (electronState) {
         const events = allowance(EVENT_BURST, EVENT_RATE);
         const joins = allowance(JOIN_BURST, JOIN_RATE);
         let eventsDropped = 0;
+        let refusals = 0;
 
         function remote_ip() {
             return socket.handshake.headers['x-forwarded-for'] || socket.handshake.address;
@@ -160,6 +167,28 @@ module.exports = function (electronState) {
             electronState.getRiderSockets(sessId).forEach((s) => {
                 s.emit('updateFlags', flags);
             });
+        }
+
+        // A refused left or right update: log it (the first and every hundredth), store
+        // and relay a stop in its place, and tell the driver why.
+        function refuseChannel(channel, msg) {
+            if (refusals++ % 100 === 0) {
+                logger(
+                    '[%s] Refused %s from %s: unsupported amMode %s (%d refused)',
+                    msg.sessId,
+                    channel,
+                    remote_ip(),
+                    JSON.stringify(String(msg.amMode).slice(0, 40)),
+                    refusals,
+                );
+            }
+            const last = electronState.getLastMessage(msg.sessId, channel)?.message ?? null;
+            const stop = electronState.forRiders(refusalStop(last));
+            electronState.storeLastMessage(msg.sessId, channel, stop);
+            electronState.getRiderSockets(msg.sessId).forEach((s) => {
+                s.emit(channel, stop);
+            });
+            socket.emit('channelRefused', { channel, reason: 'amMode' });
         }
 
         // A session's state, sent to `to`: the last left and right settings, unless
@@ -497,7 +526,12 @@ module.exports = function (electronState) {
                 return;
             }
 
-            const update = electronState.forRiders(cleanChannelMessage(msg));
+            const clean = cleanChannelMessage(msg);
+            if (clean === null) {
+                refuseChannel('left', msg);
+                return;
+            }
+            const update = electronState.forRiders(clean);
             if (electronState.getVerbose()) logger('[%s] left, %o', msg.sessId, JSON.stringify(update));
 
             // store the current status of the left channel for the future
@@ -515,7 +549,12 @@ module.exports = function (electronState) {
                 return;
             }
 
-            const update = electronState.forRiders(cleanChannelMessage(msg));
+            const clean = cleanChannelMessage(msg);
+            if (clean === null) {
+                refuseChannel('right', msg);
+                return;
+            }
+            const update = electronState.forRiders(clean);
             if (electronState.getVerbose()) logger('[%s] right, %o', msg.sessId, JSON.stringify(update));
 
             // store the current status of the right channel for the future

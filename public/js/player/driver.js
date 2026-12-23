@@ -102,6 +102,13 @@ export class Driver {
             );
         });
 
+        socket.on('channelRefused', (msg) => {
+            const channel = typeof msg?.channel === 'string' ? msg.channel : 'channel';
+            $('#status-message').append(
+                $('<p>').text(`The server refused a ${channel} channel update: its A.M. mode is not supported.`),
+            );
+        });
+
         ['left', 'right'].forEach((channel) => this.#sendChannel(channel));
     }
 

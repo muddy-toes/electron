@@ -1,0 +1,45 @@
+{
+  "meta": {
+    "driverName": "Anonymous",
+    "version": 1,
+    "fileType": "e l e c t r o n script"
+  },
+  "left": [
+    {
+      "stamp": 0,
+      "message": {
+        "active": false,
+        "volume": 25,
+        "freq": 600,
+        "amDepth": 10,
+        "amFreq": 0,
+        "fmDepth": 10,
+        "fmFreq": 0,
+        "rampTarget": 30,
+        "rampRate": 10,
+        "freqRampRate": 0,
+        "amType": "none",
+        "fmType": "none"
+      }
+    }
+  ],
+  "right": [
+    {
+      "stamp": 0,
+      "message": {
+        "active": true,
+        "volume": 10,
+        "freq": 1400,
+        "amDepth": 10,
+        "amFreq": 0,
+        "fmDepth": 10,
+        "fmFreq": 0,
+        "rampTarget": 20,
+        "rampRate": 10,
+        "freqRampRate": 0,
+        "amType": "none",
+        "fmType": "none"
+      }
+    }
+  ]
+}

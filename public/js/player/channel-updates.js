@@ -4,8 +4,11 @@
  * channel's controls, in the ranges the controls take, and start or stop the channel.
  */
 
+import { modeOf } from '/shared/am-modes.js';
 import { CHANNEL_LIMITS } from '/shared/limits.js';
 import { applyChanges, refreshControls, stopChannel } from './channels.js';
+
+export const PLAYS_AM_MODES = Object.freeze(['fixed']);
 
 // A field's value held to its range in shared/limits.js
 function clamp(value, [min, max]) {
@@ -28,6 +31,13 @@ export function followChannelUpdates(session, mayPlay) {
                 );
             }
             if (!mayPlay()) return;
+
+            const mode = modeOf(msg.amMode);
+            if (mode === null || !PLAYS_AM_MODES.includes(mode)) {
+                session.playing[channel] = false;
+                stopChannel(channel);
+                return;
+            }
 
             const $channelCol = $(`#${channel}-channel-column`);
             $channelCol.find('input[name="volume"]').val(clamp(msg.volume, CHANNEL_LIMITS.volume));

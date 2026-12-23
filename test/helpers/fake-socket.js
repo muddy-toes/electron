@@ -39,8 +39,8 @@ class FakeSocket {
         next();
     }
 
-    disconnect() {
-        this.handlers.get('disconnect')?.('transport close');
+    disconnect(close) {
+        this.handlers.get('disconnect')?.(close ? 'server namespace disconnect' : 'transport close');
     }
 
     // The payloads of every event of this name sent to the client, oldest first.

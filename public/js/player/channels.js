@@ -4,6 +4,7 @@
  * oscillators are audio.js's.
  */
 
+import { DEFAULT_AM_MODE, normalizeDepth } from '/shared/am-modes.js';
 import { CHANNEL_LIMITS, CONTROLS, PAIN_LIMITS } from '/shared/limits.js';
 import { onOffCycleRuns } from '/shared/pro-mode.js';
 import { loadPromode, proModeField } from '../pro-mode.js';
@@ -276,9 +277,9 @@ function applyToChannel(channelName, osc, ampModulator, freqModulator, ampModula
     // Each field held to its range in shared/limits.js
     validateRange($channelCol.find('input[name="frequency"]'), CHANNEL_LIMITS.freq);
     validateRange($channelCol.find('input[name="volume"]'), CHANNEL_LIMITS.volume);
-    validateRange($channelCol.find('input[name="am-depth"]'), CHANNEL_LIMITS.amDepth);
+    validateDepth($channelCol.find('input[name="am-depth"]'));
     validateRange($channelCol.find('input[name="am-frequency"]'), CHANNEL_LIMITS.amFreq);
-    validateRange($channelCol.find('input[name="am2-depth"]'), CHANNEL_LIMITS.amDepth2);
+    validateDepth($channelCol.find('input[name="am2-depth"]'));
     validateRange($channelCol.find('input[name="am2-frequency"]'), CHANNEL_LIMITS.amFreq2);
     validateRange($channelCol.find('input[name="fm-depth"]'), CHANNEL_LIMITS.fmDepth);
     validateRange($channelCol.find('input[name="fm-frequency"]'), CHANNEL_LIMITS.fmFreq);
@@ -436,6 +437,11 @@ function validateRange(field, [min, max]) {
     } else if (value > max) {
         field.val(max);
     }
+}
+
+function validateDepth(field) {
+    const value = normalizeDepth(DEFAULT_AM_MODE, field.val());
+    if (value !== null) field.val(value);
 }
 
 function initSpinners() {
