@@ -2,6 +2,7 @@
 // with values it can use. A driver's client is not to be trusted any more than a rider's;
 // whatever it sends reaches every rider, their audio and any device they have connected.
 
+const { toNumber } = require('../shared/am-modes.js');
 const {
     BOTTLE_DEFAULT_SECONDS,
     BOTTLE_SECONDS,
@@ -29,13 +30,6 @@ const CHANNEL_NUMBERS = [
     'tAtt',
 ];
 const CHANNEL_WAVEFORMS = ['amType', 'amType2', 'fmType'];
-
-// A finite number from a number or numeric text, else null. A driver's empty field
-// arrives as null (JSON has no NaN), and the player reads null as 0, so null is kept.
-function toNumber(value) {
-    const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
-    return typeof n === 'number' && Number.isFinite(n) ? n : null;
-}
 
 function clamp(value, [min, max]) {
     return Math.min(max, Math.max(min, value));

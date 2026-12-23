@@ -19,6 +19,7 @@ const {
     FakeAudioWorkletNode,
     FakeOscillator,
 } = require('./fake-audio.js');
+const { seededRandom } = require('./arbitrary.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const ORIGIN = 'http://electron.test';
@@ -74,18 +75,6 @@ class FakeClock {
         this.now = until;
         this.onTick(this.now);
     }
-}
-
-// Math.random, the same every run
-function seededRandom(seed) {
-    let s = seed >>> 0;
-    return function () {
-        s = (s + 0x6d2b79f5) >>> 0;
-        let t = s;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
 }
 
 class FakeSocket {
