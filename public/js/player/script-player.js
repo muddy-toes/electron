@@ -14,6 +14,11 @@ import { convertSS4ToElectron } from './ss4.js';
 
 const { applyChanges, executePain, painRunning } = channels;
 
+// A page can hold an older cached channels.js, from before a fade to stop was channel
+// state: it has no fadeToStop, and its applyChanges takes fromSilence where options go
+// now. With it, steps and fades go through the channel's Apply button, as they did then.
+const LEGACY_CHANNELS = typeof channels.fadeToStop !== 'function';
+
 // A pause fades from full volume to silence in this long; a resume fades back up at the
 // same rate. Its rate, 100 / PAUSE_RAMP_SECS, has to be within the ramp rate's range,
 // 0-10, or it is clamped to 10 on every page: 5 s here took 10 s.
@@ -172,7 +177,9 @@ export class ScriptPlayer {
             at = stepAfter(step['message'], since + fadeSecs * 1000);
             if (at['rampRate'] > 0) this.#resumedRamps[ch] = step;
             if (playing && Number(at['volume']) === current_vol) {
-                if (this.#resumedRamps[ch]) this.#applyStep(ch, { ...at, volume: current_vol }, {});
+                if (this.#resumedRamps[ch]) {
+                    this.#applyStep(ch, { ...at, volume: current_vol }, transportOptions(step['message']));
+                }
                 delete this.#resumedRamps[ch];
                 return;
             }
@@ -223,7 +230,13 @@ export class ScriptPlayer {
                         return;
                     }
                     if (!this.#session.playing[ch]) return;
-                    channels.fadeToStop(ch, 100 / PAUSE_RAMP_SECS);
+                    if (LEGACY_CHANNELS) {
+                        $channelCol.find('input[name=ramp-target]').val(0);
+                        $channelCol.find('input[name=ramp-rate]').val(100 / PAUSE_RAMP_SECS);
+                        $channelCol.find('.apply-btn').trigger('click');
+                    } else {
+                        channels.fadeToStop(ch, 100 / PAUSE_RAMP_SECS);
+                    }
                 });
             }
         }
@@ -384,11 +397,11 @@ export class ScriptPlayer {
             if (step['tOn'] !== undefined) $channelCol.find('input[name="ton"]').val(step['tOn']);
             if (step['tOff'] !== undefined) $channelCol.find('input[name="toff"]').val(step['tOff']);
             if (step['tAtt'] !== undefined) $channelCol.find('input[name="tatt"]').val(step['tAtt']);
-            if (options !== undefined) {
+            if (LEGACY_CHANNELS) {
+                $channelCol.find('.apply-btn').trigger('click');
+            } else {
                 applyChanges(channel, options);
                 $(window).trigger(`applied-${channel}`, [options]);
-            } else {
-                $channelCol.find('.apply-btn').trigger('click');
             }
         }
     }

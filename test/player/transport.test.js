@@ -443,6 +443,66 @@ test('Play at 5 s means no stop fires', async (t) => {
     assert.deepEqual(rider.errors, []);
 });
 
+test("Play during a file step's own fade to stop keeps it: driver, rider and a late joiner stop", async (t) => {
+    for (const pauseMs of [200, 1000, 3000]) {
+        await t.test(`Play after ${pauseMs} ms`, async (t2) => {
+            const sessId = `playstop${String(pauseMs).padStart(2, '0')}`.slice(0, 10);
+            const { state, join, advance, driver, rider, loadScript } = await startSession(t2, sessId);
+            const stopStep = channel({ ...AM_STEP, rampTarget: 0, rampRate: 10, stopAtTarget: true });
+            await loadScript({
+                left: [
+                    { stamp: 0, message: stopStep },
+                    { stamp: 300000, message: stopStep },
+                ],
+            });
+            advance(1000);
+            driver.$('#playPauseButton').trigger('click');
+            advance(pauseMs);
+            assert.equal(pageStopped(driver, 'left'), false, 'the driver is still fading when Play is pressed');
+
+            const from = driver.socket.emitted.length;
+            driver.$('#playPauseButton').trigger('click');
+            // The driver changes the packet it sent once the ramp moves, so it is read now
+            const played = driver.socket.emitted.slice(from).filter((e) => e.event === 'left')
+                .map((e) => structuredClone(e.data));
+            assert.ok(played.length > 0, 'Play sent the left channel');
+            assert.equal(played.at(-1).active, true);
+            assert.equal(played.at(-1).rampTarget, 0);
+            assert.equal(played.at(-1).stopAtTarget, true, "Play kept the step's stopAtTarget");
+            assert.equal(state.getLastMessage(sessId, 'left').message.stopAtTarget, true, 'the server stored it');
+
+            advance(5000);
+            assertPageStopped(driver, 'driver after Play', 'left');
+            assertPageStopped(rider, 'rider after Play', 'left');
+            assertSilent(driver, 'driver after Play', 'left');
+            assertSilent(rider, 'rider after Play', 'left');
+
+            const late = await loadPlayer({ mode: 'play', sessId });
+            const received = [];
+            const receive = late.socket.receive.bind(late.socket);
+            late.socket.receive = (event, data) => {
+                received.push({ event, data });
+                receive(event, data);
+            };
+            t2.after(() => late.close());
+            join(late);
+            late.$('#initialize-audio a').trigger('click');
+            advance(100);
+            assert.ok(
+                late.socket.emitted.some((e) => e.event === 'requestLast'),
+                'the late joiner asked for the last state',
+            );
+            const left = received.filter((m) => m.event === 'left').at(-1);
+            assert.ok(left, 'the late joiner was sent the left channel');
+            assert.equal(left.data.active, false, 'the late joiner was told the channel is stopped');
+            assert.equal(Boolean(oscillator(late, 'left').started), false, 'the late joiner did not start the channel');
+            assert.deepEqual(driver.errors, []);
+            assert.deepEqual(rider.errors, []);
+            assert.deepEqual(late.errors, []);
+        });
+    }
+});
+
 test('a late joiner after the fade gets a stopped channel', async (t) => {
     const { join, advance, driver, loadScript } = await startSession(t, 'latejoin01');
     const loudStep = { volume: 80, amType: 'sine', amDepth: 50, amFreq: 2 };

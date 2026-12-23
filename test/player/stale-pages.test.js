@@ -135,6 +135,65 @@ test('a page holding only old channels.js with the new channel-updates.js links,
     });
 });
 
+test('a driver page holding old channels.js plays a script and fades it out on Pause and Cancel, as before', async (t) => {
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+    for (const control of ['#playPauseButton', '#cancel-script']) {
+        await t.test(control, async (t2) => {
+            t2.mock.method(console, 'log', () => {});
+            const { state, join, advance } = joinServer(t2);
+            const sessId = control === '#playPauseButton' ? 'legacypaus' : 'legacycanc';
+            const driver = await loadPlayer({
+                mode: 'drive',
+                sessId,
+                moduleOverrides: { '/js/player/channels.js': legacy('channels') },
+            });
+            t2.after(() => driver.close());
+            join(driver);
+            advance(100);
+
+            const step = channel({ volume: 50, amType: 'sine', amDepth: 50, amFreq: 2 });
+            const louder = channel({ volume: 60, amType: 'sine', amDepth: 50, amFreq: 2 });
+            const script = {
+                left: [{ stamp: 0, message: step }, { stamp: 2000, message: louder }, { stamp: 300000, message: step }],
+            };
+            const picker = driver.window.document.getElementById('load-file-picker');
+            const file = new driver.window.File([JSON.stringify(script)], 'legacy.json', {
+                type: 'application/json',
+            });
+            Object.defineProperty(picker, 'files', { value: [file], configurable: true });
+            driver.$(picker).trigger('change');
+            for (let i = 0; i < 20; i++) await settle();
+            advance(1000);
+            const audio = driver.module('/js/player/audio.js');
+            assert.equal(Boolean(audio.leftOsc.started), true, 'the script plays');
+            assert.equal(Number(driver.$('#left-channel-column [name="volume"]').val()), 50);
+
+            // The next step fades the playing channel up, as its Apply did: an options
+            // object taken for the old fromSilence restarted it from silence with a jump
+            const stepFrom = driver.lines.length;
+            advance(1200);
+            const stepLines = driver.lines.slice(stepFrom);
+            assert.ok(stepLines.some((l) => l.endsWith(' L.volume linear 0.6 @2.6')), 'the step fades up');
+            assert.equal(stepLines.some((l) => l.includes(' L.envelope.gain set 0 ')), false, 'not from silence');
+            assert.equal(Number(driver.$('#left-channel-column [name="volume"]').val()), 60);
+
+            const from = driver.socket.emitted.length;
+            driver.$(control).trigger('click');
+            const faded = driver.socket.emitted.slice(from).filter((e) => e.event === 'left')
+                .map((e) => structuredClone(e.data));
+            assert.equal(faded.length, 1, 'the fade was sent');
+            assert.equal(faded[0].rampTarget, 0);
+            assert.equal(faded[0].rampRate, 10);
+            assert.deepEqual(driver.errors, []);
+
+            advance(6100);
+            assert.equal(Number(driver.$('#left-channel-column [name="volume"]').val()), 0, 'faded to 0');
+            assert.equal(Number(state.getLastMessage(sessId, 'left').message.rampTarget), 0);
+            assert.deepEqual(driver.errors, []);
+        });
+    }
+});
+
 test('for each declared mode, a message in it plays at channelLevel(mode)', async (t) => {
     const probe = await loadPlayer({ mode: 'play', sessId: 'modeprobe1' });
     const modes = [...probe.module('/js/player/channel-updates.js').PLAYS_AM_MODES];
