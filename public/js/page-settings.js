@@ -9,6 +9,8 @@ const settings = block ? JSON.parse(block.textContent) : {};
 
 /** The features config.js turns on, by name: features.coyote, features.promode, ... */
 export const features = settings.features ?? {};
+/** The instance's AM mode from config.js: 'fixed' unless the server runs 'relative' */
+export const instanceAmMode = settings.amMode ?? 'fixed';
 export const camUrlList = settings.camUrlList ?? [];
 export const emojiPickerConfig = settings.emojiPicker ?? {};
 export const autoBottleConfig = settings.autoBottle ?? null;

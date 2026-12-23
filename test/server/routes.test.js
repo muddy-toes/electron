@@ -76,6 +76,43 @@ async function stopServer(child) {
     }
 }
 
+// Runs a server with this config.js source and waits for it to exit, at most 5 s.
+async function runToExit(configSource) {
+    const serverDir = fs.mkdtempSync(path.join(os.tmpdir(), 'electron-routes-'));
+    dirs.push(serverDir);
+    const configPath = path.join(serverDir, 'config.js');
+    fs.writeFileSync(configPath, configSource);
+    const port = await freePort();
+    let log = '';
+    const child = spawn(process.execPath, [path.join(ROOT, 'index.js')], {
+        cwd: serverDir,
+        env: {
+            ...process.env,
+            PORT: String(port),
+            DB_PATH: path.join(serverDir, 'state.sqlite3'),
+            ELECTRON_CONFIG: configPath,
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    child.stdout.on('data', (d) => {
+        log += d;
+    });
+    child.stderr.on('data', (d) => {
+        log += d;
+    });
+    const code = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+            child.kill('SIGKILL');
+            reject(new Error(`The server did not exit within 5 s:\n${log}`));
+        }, 5000);
+        child.once('exit', (exitCode) => {
+            clearTimeout(timer);
+            resolve(exitCode);
+        });
+    });
+    return { code, log };
+}
+
 before(async () => {
     const started = await startServer({
         features: { promode: true, trafficLight: true, coyote: true, twobridge: true, emojiResponses: true },
@@ -357,6 +394,46 @@ test('the automated driver form renders', async () => {
     const res = await get('/config-automated-driver');
     assert.equal(res.status, 200);
     assert.match(await res.text(), /start-automated-driver/);
+});
+
+test('an unknown amMode in config.js stops the server with a clear error', async () => {
+    const result = await runToExit(
+        `module.exports = ${JSON.stringify({ listen_addr: '127.0.0.1', amMode: 'Relative' })};\n`,
+    );
+    assert.equal(result.code, 1);
+    assert.ok(
+        result.log.includes("Unknown amMode 'Relative' in config.js: use 'fixed' or 'relative'"),
+        result.log,
+    );
+});
+
+test('an amMode that cannot be turned into text is logged by type and still stops the server', async () => {
+    const result = await runToExit(
+        "module.exports = { listen_addr: '127.0.0.1', amMode: { toString: 1 } };\n",
+    );
+    assert.equal(result.code, 1);
+    assert.ok(
+        result.log.includes("Unknown amMode 'object' in config.js: use 'fixed' or 'relative'"),
+        result.log,
+    );
+});
+
+test('the player page carries the instance mode in its page settings', async () => {
+    const amModeOf = async (url) => {
+        const doc = new JSDOM(await (await fetch(url)).text()).window.document;
+        return JSON.parse(doc.getElementById('page-settings').textContent).amMode;
+    };
+    for (const urlPath of ['/player/drive/routes0001', '/player/play/solo']) {
+        assert.equal(await amModeOf(base + urlPath), 'fixed', urlPath);
+    }
+    const started = await startServer({ amMode: 'relative' });
+    try {
+        for (const urlPath of ['/player/drive/routes0001', '/player/play/solo']) {
+            assert.equal(await amModeOf(started.base + urlPath), 'relative', urlPath);
+        }
+    } finally {
+        await stopServer(started.child);
+    }
 });
 
 test('starting an automated driver: a valid form starts one, an invalid one is refused, and the limit holds', async () => {

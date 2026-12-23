@@ -137,7 +137,7 @@ const DEFAULT_FEATURES = {
     twobridge: false,
 };
 
-function renderPlayer(features) {
+function renderPlayer(features, amMode = 'fixed') {
     const template = path.join(ROOT, 'views', 'pages', 'player.ejs');
     return ejs.render(
         fs.readFileSync(template, 'utf8'),
@@ -145,6 +145,7 @@ function renderPlayer(features) {
             automatedSession: false,
             flags: { driverName: 'Anonymous' },
             features,
+            amMode,
             camUrlList: [],
             bottleImage: 'bottle.png',
             playlistSession: false,
@@ -229,7 +230,9 @@ async function linkModules(context, entries, modules) {
 // Loads the player page at /player/<mode>/<sessId>. Returns the window, the clock, the
 // fake socket and the log, which only holds what happened after the page had loaded
 // unless `fromStart`.
-async function loadPlayer({ mode = 'play', sessId = 'reference1', features = {}, fromStart = false } = {}) {
+async function loadPlayer(
+    { mode = 'play', sessId = 'reference1', features = {}, amMode = 'fixed', fromStart = false } = {},
+) {
     const lines = [];
     const errors = [];
     const clock = new FakeClock();
@@ -247,7 +250,7 @@ async function loadPlayer({ mode = 'play', sessId = 'reference1', features = {},
     virtualConsole.on('error', (...args) => errors.push(args.map(String).join(' ')));
 
     const modules = new Map();
-    const { html, entries } = takeModuleScripts(renderPlayer({ ...DEFAULT_FEATURES, ...features }));
+    const { html, entries } = takeModuleScripts(renderPlayer({ ...DEFAULT_FEATURES, ...features }, amMode));
     // The module scripts' place: linked first, then run as the page reaches it. A module
     // body runs as evaluate() is called, so they run in order and before the next script.
     const runModules = requestInterceptor(async (request) => {

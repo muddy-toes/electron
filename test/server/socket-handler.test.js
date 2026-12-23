@@ -69,6 +69,39 @@ test('a session ID that names a built-in property of an object reaches no handle
     assert.deepEqual(socket.sent, []);
 });
 
+test('every accepted registerDriver is answered with amModes, then driverToken', (t) => {
+    const server = startServer(t);
+    const checkAdvertisement = (socket) => {
+        const names = socket.sent.map(([name]) => name);
+        const tokenAt = names.indexOf('driverToken');
+        assert.ok(tokenAt > 0, 'a driverToken was sent');
+        assert.equal(names[tokenAt - 1], 'amModes');
+        assert.deepEqual(socket.sent[tokenAt - 1][1], { instance: 'fixed', supported: ['fixed'] });
+    };
+
+    const driver = server.connect();
+    driver.receive('registerDriver', { sessId: 'advertise1' });
+    checkAdvertisement(driver);
+    const [token] = driver.sentNamed('driverToken');
+    assert.ok(token);
+
+    const again = server.connect();
+    again.receive('registerDriver', { sessId: 'advertise1', driverToken: token });
+    checkAdvertisement(again);
+
+    const rejected = server.connect();
+    rejected.receive('registerDriver', { sessId: 'advertise1' });
+    assert.deepEqual(rejected.sentNamed('amModes'), []);
+    assert.deepEqual(rejected.sentNamed('driverRejected'), [{ reason: 'driven' }]);
+});
+
+test('the advertisement carries the instance mode from config', (t) => {
+    const server = startServer(t, { amMode: 'relative' });
+    const driver = server.connect();
+    driver.receive('registerDriver', { sessId: 'advertise2' });
+    assert.deepEqual(driver.sentNamed('amModes'), [{ instance: 'relative', supported: ['fixed'] }]);
+});
+
 test('a driver is told why it was refused: a taken session, or one only the server drives', (t) => {
     t.mock.method(console, 'log', () => {});
     const server = startServer(t);

@@ -1,12 +1,14 @@
 const net = require('node:net');
 const { logger, generateToken, validSessId, trustProxySetting } = require('./utils');
 const {
+    SERVER_PLAYS_AM_MODES,
     channelMessageAfter,
     cleanChannelMessage,
     cleanPainMessage,
     cleanBottleSeconds,
     refusalStop,
 } = require('./message-limits');
+const { DEFAULT_AM_MODE, modeOf } = require('../shared/am-modes.js');
 const proxyaddr = require('proxy-addr');
 
 // Events a socket may send: a burst of EVENT_BURST, refilled at EVENT_RATE a second. A
@@ -81,6 +83,8 @@ function compileTrust(value) {
 
 module.exports = function (electronState) {
     const trustProxy = compileTrust(trustProxySetting(electronState.config?.security));
+    // What the server advertises as this instance's mode, and the modes it plays
+    const instance = modeOf(electronState.config?.amMode) ?? DEFAULT_AM_MODE;
     let warnedUntrustedProxy = false;
     // The sessions each address started recently, oldest first, with when
     const sessionStarts = new Map();
@@ -313,6 +317,7 @@ module.exports = function (electronState) {
                 logger('[%s] Invalid sessId received.  REJECTED driver from %s.', sessId, remote_ip());
             } else if (electronState.validateDriverToken(sessId, msg.driverToken)) {
                 electronState.setDriverSocket(msg.sessId, socket);
+                socket.emit('amModes', { instance, supported: [...SERVER_PLAYS_AM_MODES] });
                 socket.emit('driverToken', msg.driverToken);
                 logger(
                     '[%s] User RECONNECTED as driver from %s (session riders: %d)',
@@ -339,6 +344,7 @@ module.exports = function (electronState) {
             } else if (!electronState.driverTokenExists(sessId)) {
                 const token = generateToken();
                 electronState.addDriverToken(sessId, token, socket);
+                socket.emit('amModes', { instance, supported: [...SERVER_PLAYS_AM_MODES] });
                 socket.emit('driverToken', token);
                 sendLast(msg.sessId, socket, msg.resume !== true);
                 logger(

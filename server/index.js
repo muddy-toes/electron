@@ -21,6 +21,7 @@ const config = {
 };
 
 const { logger } = require('./utils');
+const { DEFAULT_AM_MODE, modeOf } = require('../shared/am-modes.js');
 
 // ELECTRON_CONFIG names a config file other than config.js in the app's folder, as the
 // tests use to run the server with settings of their own
@@ -59,6 +60,22 @@ if (process.env.TRUST_PROXY) {
         : value;
     config.security = { ...config.security, trustProxy };
 }
+
+// The instance's AM mode is Fixed unless config.js picks another known mode. A typo
+// stops the server here rather than quietly playing the wrong mode.
+const configuredAmMode = config.amMode ?? DEFAULT_AM_MODE;
+const amMode = modeOf(configuredAmMode);
+if (amMode === null) {
+    let value;
+    try {
+        value = JSON.stringify(String(configuredAmMode).slice(0, 40)).slice(1, -1);
+    } catch {
+        value = typeof configuredAmMode;
+    }
+    logger(`[] Unknown amMode '${value}' in config.js: use 'fixed' or 'relative'`);
+    process.exit(1);
+}
+config.amMode = amMode;
 
 const express = require('express');
 const path = require('path');
@@ -320,6 +337,7 @@ app.get('/player/:mode/:sessId', (req, res) => {
             emojiPicker: config.emojiPicker || {},
             autoBottle: config.autoBottle || null,
             idleTimeoutHours: config.idleTimeoutHours,
+            amMode: electronState.config.amMode,
             version: version(),
         });
     } else if (mode === 'play' && sessId === 'solo') {
@@ -335,6 +353,7 @@ app.get('/player/:mode/:sessId', (req, res) => {
             emojiPicker: config.emojiPicker || {},
             autoBottle: config.autoBottle || null,
             idleTimeoutHours: config.idleTimeoutHours,
+            amMode: electronState.config.amMode,
             version: version(),
         });
     } else {

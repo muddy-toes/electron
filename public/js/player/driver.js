@@ -9,6 +9,7 @@ import { proModeField } from '../pro-mode.js';
 import { highlightDriveInfo } from './bottle.js';
 import { transientMessage } from './session.js';
 import { camUrlList, features } from '../page-settings.js';
+import { advertise, noteRegistration } from './live-mode.js';
 import { showPromode } from '../pro-mode.js';
 
 // ---------------------------------------------------------------------------
@@ -56,7 +57,10 @@ export class Driver {
                 !!localStorage.getItem(tokenKey),
             );
         }
+        noteRegistration();
         socket.emit('registerDriver', { sessId, driverToken: localStorage.getItem(tokenKey) || undefined });
+
+        socket.on('amModes', (payload) => advertise(payload));
 
         socket.on('driverToken', (token) => {
             session.driverToken = token;
@@ -198,6 +202,7 @@ export class Driver {
         // would undo what the driver changed while offline.
         socket.on('connect', () => {
             if (window.console) console.log('Reconnected, registering again as driver');
+            noteRegistration();
             socket.emit('registerDriver', { sessId, driverToken: session.driverToken, resume: true });
         });
 

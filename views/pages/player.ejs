@@ -22,6 +22,7 @@
   <%# The page's settings, read by js/page-settings.js; JSON, so the page runs no inline script %>
   <script type="application/json" id="page-settings"><%- JSON.stringify({
     features,
+    amMode: locals.amMode ?? 'fixed',
     camUrlList: camUrlList || [],
     emojiPicker: emojiPicker || {},
     autoBottle: autoBottle || null,
