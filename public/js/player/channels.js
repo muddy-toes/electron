@@ -5,7 +5,7 @@
  */
 
 import { DEFAULT_AM_MODE, normalizeDepth } from '/shared/am-modes.js';
-import { CHANNEL_LIMITS, CONTROLS, PAIN_LIMITS } from '/shared/limits.js';
+import { CHANNEL_LIMITS, CONTROLS, PAIN_LIMITS, rampReached } from '/shared/limits.js';
 import { onOffCycleRuns } from '/shared/pro-mode.js';
 import { loadPromode, proModeField } from '../pro-mode.js';
 import { makeSelectMenus } from '../select-menus.js';
@@ -158,7 +158,7 @@ function stepRamps(channelName) {
         // At the target to the field's 0.001: a target such as 7.000000000000001,
         // from a script's 0.07 times 100, was never reached exactly, and the ramp
         // ran on for good, pulling back every volume the driver typed
-        if (Math.abs(Number(volume) - rampTarget) < 0.0005) {
+        if (rampReached(Number(volume), rampTarget)) {
             // ramp finished executing
             $channelCol.find('input[name="ramp-rate"]').val(0);
             noteRamped(channelName, 'ramp-rate', 0);

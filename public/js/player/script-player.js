@@ -4,7 +4,7 @@
  * plays one the same way, for themselves.
  */
 
-import { CHANNEL_LIMITS, RAMP_STEPS_PER_SECOND } from '/shared/limits.js';
+import { CHANNEL_LIMITS, RAMP_STEPS_PER_SECOND, rampReached } from '/shared/limits.js';
 import { usesProMode } from '/shared/pro-mode.js';
 import { features } from '../page-settings.js';
 import { togglePromode } from '../pro-mode.js';
@@ -43,7 +43,10 @@ export function stepAfter(message, ms) {
     if (rate > 0 && Number.isFinite(volume) && Number.isFinite(target)) {
         const moved = rate / RAMP_STEPS_PER_SECOND * steps;
         out['volume'] = target > volume ? Math.min(target, volume + moved) : Math.max(target, volume - moved);
-        if (Math.abs(out['volume'] - target) < 0.0005) out['rampRate'] = 0;
+        if (rampReached(out['volume'], target)) {
+            out['volume'] = target;
+            out['rampRate'] = 0;
+        }
     }
     const freq = parseFloat(out['freq']);
     const freqRate = clamp(parseFloat(out['freqRampRate']) || 0, CHANNEL_LIMITS.freqRampRate);
@@ -179,7 +182,7 @@ export class ScriptPlayer {
             // stays stopped: faded up to it, it played on at the target for every rider
             if (
                 !playing && transportOptions(step['message']).stopAtTarget &&
-                parseFloat(at['volume']) === parseFloat(at['rampTarget'])
+                rampReached(at['volume'], at['rampTarget'])
             ) return;
             if (at['rampRate'] > 0) this.#resumedRamps[ch] = step;
             if (playing && Number(at['volume']) === current_vol) {

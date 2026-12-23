@@ -29,6 +29,35 @@ test('a fade with stopAtTarget is stopped once it reaches its target, and not be
     assert.equal(channelMessageAfter(fade, 5000).active, false);
 });
 
+test('a fade whose sum ends a float hair off its target is stopped at the step a page reaches it', () => {
+    // 20 - 0.1 * 182 is 1.8000000000000007, not 1.8; a page's ramp is at 1.800 there and stops
+    const fade = { active: true, volume: 20, rampTarget: 1.8, rampRate: 1, stopAtTarget: true };
+    const before = channelMessageAfter(fade, 18100);
+    assert.equal(before.active, true);
+    assert.ok(Math.abs(before.volume - 1.9) < 1e-9, `at 18100 ms: ${before.volume}`);
+    const at = channelMessageAfter(fade, 18200);
+    assert.equal(at.active, false, 'stopped at 18200 ms');
+    assert.equal(at.volume, 1.8);
+    assert.equal(at.rampRate, 0);
+
+    const ordinary = channelMessageAfter({ ...fade, stopAtTarget: false }, 18200);
+    assert.equal(ordinary.active, true);
+    assert.equal(ordinary.volume, 1.8);
+    assert.equal(ordinary.rampRate, 0, 'an ordinary ramp ends there too');
+});
+
+test('ramps judge their target as reached by the one shared rule', async () => {
+    const { rampReached } = await import('../../shared/limits.js');
+    assert.equal(rampReached(1.8000000000000007, 1.8), true);
+    assert.equal(rampReached(8.881784197001252e-16, 0), true);
+    assert.equal(rampReached('1.800', 1.8), true);
+    assert.equal(rampReached(1.8004, 1.8), true);
+    assert.equal(rampReached(1.801, 1.8), false);
+    assert.equal(rampReached(NaN, 0), false);
+    assert.equal(rampReached(0, undefined), false);
+    assert.equal(rampReached(null, 0), false);
+});
+
 test("a playlist step's numbers stored as text ramp as numbers", () => {
     const step = { active: true, volume: '70', rampTarget: '0', rampRate: '10', freq: '100', freqRampRate: '1' };
     const after = channelMessageAfter(step, 1000);

@@ -546,6 +546,73 @@ test('Play after the pause has stopped an ordinary fading step restarts it, as b
     assert.deepEqual(rider.errors, []);
 });
 
+test('a fade to stop whose ramp ends a float hair off its target stays stopped on Play', async (t) => {
+    const cases = [
+        // 7 - 0.07 * 100 leaves 8.9e-16, not 0
+        { sessId: 'floatzero1', step: { volume: 7, rampTarget: 0, rampRate: 0.7 }, at: 10000, stop: 'pause' },
+        // 20 - 0.1 * 180 leaves 1.8000000000000007, not 1.8
+        { sessId: 'floattarg1', step: { volume: 20, rampTarget: 1.8, rampRate: 1 }, at: 18000, stop: 'stop' },
+    ];
+    for (const c of cases) {
+        await t.test(`${c.step.volume} to ${c.step.rampTarget} at ${c.step.rampRate}, ${c.stop}`, async (t2) => {
+            const { state, join, advance, driver, rider, loadScript } = await startSession(t2, c.sessId);
+            const step = channel({ ...c.step, stopAtTarget: true });
+            await loadScript({
+                left: [
+                    { stamp: 0, message: step },
+                    { stamp: 300000, message: step },
+                ],
+            });
+            advance(c.at);
+            if (c.stop === 'pause') {
+                driver.$('#playPauseButton').trigger('click');
+                advance(1000);
+            } else {
+                driver.$('#left-channel-column .stop-btn').trigger('click');
+                advance(100);
+            }
+            assert.equal(pageStopped(driver, 'left'), true, 'the driver is stopped when Play is pressed');
+            assert.equal(pageStopped(rider, 'left'), true, 'the rider is stopped when Play is pressed');
+
+            const from = driver.socket.emitted.length;
+            driver.$('#playPauseButton').trigger('click');
+            const played = driver.socket.emitted.slice(from).filter((e) => e.event === 'left')
+                .map((e) => structuredClone(e.data));
+            assert.deepEqual(played, [], 'Play sent no start for the stopped channel');
+            const stored = state.getLastMessage(c.sessId, 'left').message;
+            assert.ok(
+                stored.active === false || stored.stopAtTarget === true,
+                `the server's stored row stops the channel: ${JSON.stringify(stored)}`,
+            );
+
+            advance(20000);
+            assertPageStopped(driver, 'driver after Play', 'left');
+            assertPageStopped(rider, 'rider after Play', 'left');
+            assertSilent(driver, 'driver after Play', 'left');
+            assertSilent(rider, 'rider after Play', 'left');
+
+            const late = await loadPlayer({ mode: 'play', sessId: c.sessId });
+            const received = [];
+            const receive = late.socket.receive.bind(late.socket);
+            late.socket.receive = (event, data) => {
+                received.push({ event, data });
+                receive(event, data);
+            };
+            t2.after(() => late.close());
+            join(late);
+            late.$('#initialize-audio a').trigger('click');
+            advance(100);
+            const left = received.filter((m) => m.event === 'left').at(-1);
+            assert.ok(left, 'the late joiner was sent the left channel');
+            assert.equal(left.data.active, false, 'the late joiner was told the channel is stopped');
+            assert.equal(Boolean(oscillator(late, 'left').started), false, 'the late joiner did not start the channel');
+            assert.deepEqual(driver.errors, []);
+            assert.deepEqual(rider.errors, []);
+            assert.deepEqual(late.errors, []);
+        });
+    }
+});
+
 test('a late joiner after the fade gets a stopped channel', async (t) => {
     const { join, advance, driver, loadScript } = await startSession(t, 'latejoin01');
     const loudStep = { volume: 80, amType: 'sine', amDepth: 50, amFreq: 2 };

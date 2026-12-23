@@ -9,6 +9,7 @@ const {
     CHANNEL_LIMITS,
     PAIN_LIMITS,
     RAMP_STEPS_PER_SECOND,
+    rampReached,
 } = require('../shared/limits.js');
 
 const WAVEFORMS = new Set(['none', 'sine', 'square', 'triangle', 'sawtooth']);
@@ -133,9 +134,12 @@ function channelMessageAfter(msg, ms) {
     if (rate > 0 && volume !== null && target !== null) {
         const step = rate / RAMP_STEPS_PER_SECOND * steps;
         out.volume = target > volume ? Math.min(target, volume + step) : Math.max(target, volume - step);
-        if (out.volume === target) out.rampRate = 0;
+        if (rampReached(out.volume, target)) {
+            out.volume = target;
+            out.rampRate = 0;
+        }
     }
-    if (out.stopAtTarget === true && volume !== null && target !== null && out.volume === target) {
+    if (out.stopAtTarget === true && volume !== null && target !== null && rampReached(out.volume, target)) {
         out.active = false;
     }
 

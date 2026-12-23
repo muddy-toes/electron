@@ -30,6 +30,18 @@ export const CHANNEL_LIMITS = Object.freeze({
 /** How often a player steps its ramps: the volume by rampRate / 10, the frequency by freqRampRate */
 export const RAMP_STEPS_PER_SECOND = 10;
 
+/**
+ * Whether a volume ramp has reached its target: to the volume field's 0.001, which a
+ * page's ramp is rounded to. Sums of a rate's steps end a float hair off the target
+ * (20 - 0.1 * 182 is 1.8000000000000007), so pages, the script player and the server
+ * all judge it by this.
+ */
+export function rampReached(volume, target) {
+    const v = typeof volume === 'string' ? parseFloat(volume) : volume;
+    const t = typeof target === 'string' ? parseFloat(target) : target;
+    return Number.isFinite(v) && Number.isFinite(t) && Math.abs(v - t) < 0.0005;
+}
+
 /** The pain tool's: volume as a fraction, 0-100 shocks, durations in seconds */
 export const PAIN_LIMITS = Object.freeze({
     volume: [0, 1],
