@@ -1,0 +1,519 @@
+'use strict';
+
+// A fade to stop is channel state: the driver and rider pages stop when the fade reaches
+// its target, a pain sequence pauses and resumes the fade, and a stop survives a reapply,
+// a resend and a pain hold until a new Apply replaces it.
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { joinServer } = require('../helpers/page-server.js');
+const { loadPlayer } = require('../helpers/player-harness.js');
+const { channelLevelFromGraph } = require('../helpers/graph-level.js');
+const { channelMessageAfter, cleanChannelMessage } = require('../../server/message-limits.js');
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+function channel(fields) {
+    return {
+        active: true,
+        volume: 50,
+        freq: 500,
+        amType: 'none',
+        amDepth: 10,
+        amFreq: 0,
+        amType2: 'none',
+        amDepth2: 10,
+        amFreq2: 0,
+        fmType: 'none',
+        fmDepth: 10,
+        fmFreq: 0,
+        rampRate: 0,
+        rampTarget: 50,
+        freqRampRate: 0,
+        tOn: 0.1,
+        tOff: 0,
+        tAtt: 0.1,
+        ...fields,
+    };
+}
+
+async function startSession(t, sessId) {
+    t.mock.method(console, 'log', () => {});
+    const { state, join, advance } = joinServer(t);
+    const driver = await loadPlayer({ mode: 'drive', sessId });
+    const driverSocket = join(driver);
+    const rider = await loadPlayer({ mode: 'play', sessId });
+    join(rider);
+    advance(100);
+    rider.$('#initialize-audio a').trigger('click');
+    advance(100);
+
+    const loadScript = async (script) => {
+        const picker = driver.window.document.getElementById('load-file-picker');
+        const file = new driver.window.File([JSON.stringify(script)], 'test.json', {
+            type: 'application/json',
+        });
+        Object.defineProperty(picker, 'files', { value: [file], configurable: true });
+        driver.$(picker).trigger('change');
+        for (let i = 0; i < 20; i++) await settle();
+    };
+
+    t.after(() => {
+        driver.close();
+        rider.close();
+    });
+    return { state, join, advance, driver, rider, driverSocket, loadScript };
+}
+
+function oscillator(page, ch) {
+    const audio = page.module('/js/player/audio.js');
+    return ch === 'left' ? audio.leftOsc : audio.rightOsc;
+}
+
+function pageStopped(page, ch) {
+    return !oscillator(page, ch).started &&
+        page.$('#controls').attr(`data-${ch}-playing`) === 'false';
+}
+
+function assertSilent(page, label, ch = 'left') {
+    for (const w1 of [-1, 1]) {
+        for (const w2 of [-1, 1]) {
+            const level = channelLevelFromGraph(page, ch, { w1, w2 });
+            assert.ok(
+                Math.abs(level) < 1e-12,
+                `${label}: ${ch} level at w1=${w1}, w2=${w2} was ${level}`,
+            );
+        }
+    }
+}
+
+function assertPageStopped(page, label, ch = 'left') {
+    assert.equal(Boolean(oscillator(page, ch).started), false, `${label}: oscillator still started`);
+    assert.equal(page.$('#controls').attr(`data-${ch}-playing`), 'false', `${label}: not shown stopped`);
+}
+
+function startPain(page, { volume = 60, frequency = 600, duration = 0.2, between = 0.3, shocks = 3 } = {}) {
+    const { $ } = page;
+    $('#left-channel-column .pain-btn').trigger('click');
+    $('input[name="pain-volume"]').val(String(volume));
+    $('input[name="pain-frequency"]').val(String(frequency));
+    $('input[name="pain-duration"]').val(String(duration));
+    $('input[name="pain-time-between"]').val(String(between));
+    $('input[name="pain-number"]').val(String(shocks));
+    const startShocks = $('.ui-dialog-buttonpane button').filter((_, b) => $(b).text() === 'Start Shocks');
+    assert.equal(startShocks.length, 1, 'the pain dialog has its Start Shocks button');
+    startShocks.trigger('click');
+}
+
+const AM_STEP = { volume: 50, amType: 'sine', amDepth: 50, amFreq: 2 };
+
+test('pause and end reach silence and a stopped channel on driver and rider', async (t) => {
+    await t.test('pause', async (t2) => {
+        const { advance, driver, rider, loadScript } = await startSession(t2, 'transpaus1');
+        await loadScript({
+            left: [
+                { stamp: 0, message: channel(AM_STEP) },
+                { stamp: 300000, message: channel(AM_STEP) },
+            ],
+        });
+        advance(1000);
+        assert.equal(Boolean(oscillator(driver, 'left').started), true, 'driver plays before pause');
+        assert.equal(Boolean(oscillator(rider, 'left').started), true, 'rider plays before pause');
+
+        driver.$('#playPauseButton').trigger('click');
+        advance(5000);
+        assertPageStopped(driver, 'driver after pause', 'left');
+        assertPageStopped(rider, 'rider after pause', 'left');
+        advance(100);
+        assertSilent(driver, 'driver after the stop fade', 'left');
+        assertSilent(rider, 'rider after the stop fade', 'left');
+
+        advance(2900);
+        assertSilent(driver, 'driver at 8 s', 'left');
+        assertSilent(rider, 'rider at 8 s', 'left');
+        assert.equal(pageStopped(driver, 'left'), true, 'driver stays stopped at 8 s');
+        assert.equal(pageStopped(rider, 'left'), true, 'rider stays stopped at 8 s');
+        assert.deepEqual(driver.errors, []);
+        assert.deepEqual(rider.errors, []);
+    });
+
+    await t.test('end', async (t2) => {
+        const { advance, driver, rider, loadScript } = await startSession(t2, 'transend01');
+        await loadScript({
+            left: [
+                { stamp: 0, message: channel(AM_STEP) },
+                { stamp: 3000, message: channel(AM_STEP) },
+            ],
+        });
+        advance(3000);
+        advance(5000);
+        assertPageStopped(driver, 'driver after end fade', 'left');
+        assertPageStopped(rider, 'rider after end fade', 'left');
+        advance(100);
+        assertSilent(driver, 'driver after the end stop fade', 'left');
+        assertSilent(rider, 'rider after the end stop fade', 'left');
+
+        advance(2900);
+        assertSilent(driver, 'driver at 8 s after end', 'left');
+        assertSilent(rider, 'rider at 8 s after end', 'left');
+        assert.deepEqual(driver.errors, []);
+        assert.deepEqual(rider.errors, []);
+    });
+});
+
+test('a pain shock during the fade does not freeze it: the channel still stops at 0 and stays there', async (t) => {
+    await t.test('pause', async (t2) => {
+        const { advance, driver, rider, loadScript } = await startSession(t2, 'painfade01');
+        await loadScript({
+            left: [
+                { stamp: 0, message: channel(AM_STEP) },
+                { stamp: 300000, message: channel(AM_STEP) },
+            ],
+        });
+        advance(1000);
+        driver.$('#playPauseButton').trigger('click');
+        const pausedAt = driver.clock.now;
+        advance(2000);
+        const volume = parseFloat(driver.$('#left-channel-column [name="volume"]').val());
+        assert.ok(Math.abs(volume - 30) < 1e-6, `fade paused at 30 at 2 s: ${volume}`);
+
+        startPain(driver);
+        assert.equal(driver.module('/js/player/channels.js').painRunning('left'), true, 'driver in pain');
+        assert.equal(rider.module('/js/player/channels.js').painRunning('left'), true, 'rider in pain');
+
+        advance(4700);
+        assert.equal(driver.clock.now, pausedAt + 6700);
+        assertPageStopped(driver, 'driver at 6.7 s', 'left');
+        assertPageStopped(rider, 'rider at 6.7 s', 'left');
+        assertSilent(driver, 'driver at 6.7 s', 'left');
+        assertSilent(rider, 'rider at 6.7 s', 'left');
+
+        while (driver.clock.now < pausedAt + 10000) {
+            advance(100);
+            assertSilent(driver, `driver at ${driver.clock.now}`, 'left');
+            assertSilent(rider, `rider at ${rider.clock.now}`, 'left');
+        }
+        assert.equal(pageStopped(driver, 'left'), true, 'driver stays stopped through 10 s');
+        assert.equal(pageStopped(rider, 'left'), true, 'rider stays stopped through 10 s');
+        assert.deepEqual(driver.errors, []);
+        assert.deepEqual(rider.errors, []);
+    });
+
+    await t.test('end', async (t2) => {
+        const { advance, driver, rider, loadScript } = await startSession(t2, 'painfade02');
+        await loadScript({
+            left: [
+                { stamp: 0, message: channel(AM_STEP) },
+                { stamp: 2000, message: channel(AM_STEP) },
+            ],
+        });
+        advance(2000);
+        const endedAt = driver.clock.now;
+        advance(2000);
+        const volume = parseFloat(driver.$('#left-channel-column [name="volume"]').val());
+        assert.ok(Math.abs(volume - 30) < 1e-6, `end fade paused at 30 at 2 s: ${volume}`);
+
+        startPain(driver);
+        assert.equal(driver.module('/js/player/channels.js').painRunning('left'), true, 'driver in pain');
+        assert.equal(rider.module('/js/player/channels.js').painRunning('left'), true, 'rider in pain');
+
+        advance(4700);
+        assert.equal(driver.clock.now, endedAt + 6700);
+        assertPageStopped(driver, 'driver at 6.7 s after end', 'left');
+        assertPageStopped(rider, 'rider at 6.7 s after end', 'left');
+        assertSilent(driver, 'driver at 6.7 s after end', 'left');
+        assertSilent(rider, 'rider at 6.7 s after end', 'left');
+
+        while (driver.clock.now < endedAt + 10000) {
+            advance(100);
+            assertSilent(driver, `driver at ${driver.clock.now}`, 'left');
+            assertSilent(rider, `rider at ${rider.clock.now}`, 'left');
+        }
+        assert.equal(pageStopped(driver, 'left'), true, 'driver stays stopped through 10 s');
+        assert.equal(pageStopped(rider, 'left'), true, 'rider stays stopped through 10 s');
+        assert.deepEqual(driver.errors, []);
+        assert.deepEqual(rider.errors, []);
+    });
+});
+
+test('stopAtTarget survives a reapply, a resend and a pain hold; a new Apply clears it', async (t) => {
+    await t.test('resend, pain hold and reapply', async (t2) => {
+        const { advance, driver, rider, loadScript } = await startSession(t2, 'survive001');
+        const stopStep = channel({
+            ...AM_STEP,
+            rampTarget: 0,
+            rampRate: 10,
+            stopAtTarget: true,
+            amFollowsRamp: true,
+        });
+        await loadScript({
+            left: [
+                { stamp: 0, message: stopStep },
+                { stamp: 300000, message: stopStep },
+            ],
+        });
+        advance(250);
+
+        const from = driver.socket.emitted.length;
+        const token = driver.window.localStorage.getItem('driverToken:survive001');
+        driver.socket.receive('driverToken', token);
+        const resent = driver.socket.emitted.slice(from).filter((e) => e.event === 'left');
+        assert.ok(resent.length > 0, 'the driver resent the left channel');
+        assert.equal(resent.at(-1).data.stopAtTarget, true, 'resend keeps stopAtTarget');
+        assert.equal(resent.at(-1).data.amFollowsRamp, true, 'resend keeps amFollowsRamp');
+        assert.equal(resent.at(-1).data.active, true);
+        assert.equal(driver.module('/js/player/channels.js').painRunning('left'), false);
+
+        advance(1000);
+        startPain(driver);
+        assert.equal(driver.module('/js/player/channels.js').painRunning('left'), true, 'driver held in pain');
+        assert.equal(rider.module('/js/player/channels.js').painRunning('left'), true, 'rider held in pain');
+        advance(1500);
+        assert.equal(driver.module('/js/player/channels.js').painRunning('left'), false);
+        assert.equal(rider.module('/js/player/channels.js').painRunning('left'), false);
+        assert.equal(Boolean(oscillator(driver, 'left').started), true, 'driver resumed by the reapply');
+        assert.equal(Boolean(oscillator(rider, 'left').started), true, 'rider resumed by the reapply');
+
+        advance(4500);
+        assertPageStopped(driver, 'driver after resuming fade', 'left');
+        assertPageStopped(rider, 'rider after resuming fade', 'left');
+        assertSilent(driver, 'driver after resuming fade', 'left');
+        assertSilent(rider, 'rider after resuming fade', 'left');
+        assert.deepEqual(driver.errors, []);
+        assert.deepEqual(rider.errors, []);
+    });
+
+    await t.test('a step applied during a pain sequence holds its options until the end', async (t2) => {
+        const { advance, driver, rider, loadScript } = await startSession(t2, 'painhold01');
+        const stopStep = channel({
+            ...AM_STEP,
+            rampTarget: 0,
+            rampRate: 10,
+            stopAtTarget: true,
+            amFollowsRamp: true,
+        });
+        await loadScript({
+            left: [
+                { stamp: 0, message: channel(AM_STEP) },
+                { stamp: 1000, message: stopStep },
+                { stamp: 300000, message: stopStep },
+            ],
+        });
+        advance(250);
+        startPain(driver);
+        assert.equal(driver.module('/js/player/channels.js').painRunning('left'), true);
+        assert.equal(rider.module('/js/player/channels.js').painRunning('left'), true);
+
+        advance(750);
+        const held = driver.socket.emitted.filter((e) => e.event === 'left').at(-1).data;
+        assert.equal(held.stopAtTarget, true, 'the held step sent stopAtTarget');
+        assert.equal(held.amFollowsRamp, true, 'the held step sent amFollowsRamp');
+        assert.equal(driver.module('/js/player/channels.js').painRunning('left'), true, 'still held in pain');
+
+        const token = driver.window.localStorage.getItem('driverToken:painhold01');
+        const from = driver.socket.emitted.length;
+        driver.socket.receive('driverToken', token);
+        const resent = driver.socket.emitted.slice(from).filter((e) => e.event === 'left');
+        assert.equal(resent.at(-1).data.stopAtTarget, true, 'the held options survive a resend');
+        assert.equal(resent.at(-1).data.amFollowsRamp, true, 'the held options survive a resend');
+
+        advance(800);
+        assert.equal(driver.module('/js/player/channels.js').painRunning('left'), false);
+        assert.equal(rider.module('/js/player/channels.js').painRunning('left'), false);
+        assert.equal(Boolean(oscillator(driver, 'left').started), true, 'driver restored at the pain end');
+        assert.equal(Boolean(oscillator(rider, 'left').started), true, 'rider restored at the pain end');
+
+        advance(5500);
+        assertPageStopped(driver, 'driver after the held fade', 'left');
+        assertPageStopped(rider, 'rider after the held fade', 'left');
+        assertSilent(driver, 'driver after the held fade', 'left');
+        assertSilent(rider, 'rider after the held fade', 'left');
+        assert.deepEqual(driver.errors, []);
+        assert.deepEqual(rider.errors, []);
+    });
+
+    await t.test('a new Apply clears the options', async (t2) => {
+        const { state, advance, driver, rider, loadScript } = await startSession(t2, 'clearopts1');
+        const stopStep = channel({
+            volume: 60,
+            rampTarget: 0,
+            rampRate: 1,
+            stopAtTarget: true,
+            amFollowsRamp: true,
+        });
+        await loadScript({
+            left: [
+                { stamp: 0, message: stopStep },
+                { stamp: 300000, message: stopStep },
+            ],
+        });
+        advance(250);
+        const stopSent = driver.socket.emitted.filter((e) => e.event === 'left').at(-1).data;
+        assert.equal(stopSent.stopAtTarget, true, 'the file step sent stopAtTarget');
+        assert.equal(stopSent.amFollowsRamp, true, 'the file step sent amFollowsRamp');
+
+        driver.$('#left-channel-column [name="volume"]').val(60);
+        driver.$('#left-channel-column [name="ramp-target"]').val(70);
+        driver.$('#left-channel-column [name="ramp-rate"]').val(10);
+        driver.$('#left-channel-column .apply-btn').trigger('click');
+        advance(0);
+        const applied = driver.socket.emitted.filter((e) => e.event === 'left').at(-1);
+        assert.equal(Object.hasOwn(applied.data, 'stopAtTarget'), false, 'new Apply has no stopAtTarget');
+        assert.equal(Object.hasOwn(applied.data, 'amFollowsRamp'), false, 'new Apply has no amFollowsRamp');
+
+        const token = driver.window.localStorage.getItem('driverToken:clearopts1');
+        const from = driver.socket.emitted.length;
+        driver.socket.receive('driverToken', token);
+        const resent = driver.socket.emitted.slice(from).filter((e) => e.event === 'left');
+        assert.equal(resent.length, 1, 'the cleared channel is resent');
+        assert.equal(Object.hasOwn(resent[0].data, 'stopAtTarget'), false, 'resend has no stopAtTarget');
+        assert.equal(Object.hasOwn(resent[0].data, 'amFollowsRamp'), false, 'resend has no amFollowsRamp');
+        const stored = state.getLastMessage('clearopts1', 'left').message;
+        assert.equal(Object.hasOwn(stored, 'stopAtTarget'), false, 'stored update has no stopAtTarget');
+        assert.equal(Object.hasOwn(stored, 'amFollowsRamp'), false, 'stored update has no amFollowsRamp');
+
+        advance(2000);
+        assert.equal(Boolean(oscillator(driver, 'left').started), true, 'the ramp to 70 did not stop the driver');
+        assert.equal(Boolean(oscillator(rider, 'left').started), true, 'the ramp to 70 did not stop the rider');
+        assert.equal(pageStopped(driver, 'left'), false);
+        assert.equal(pageStopped(rider, 'left'), false);
+        assert.equal(Number(driver.$('#left-channel-column [name="volume"]').val()), 70);
+        assert.deepEqual(driver.errors, []);
+        assert.deepEqual(rider.errors, []);
+    });
+});
+
+test('pause, then the driver disconnects at 5 s: riders are stopped by the end of the fade', async (t) => {
+    const { advance, driver, rider, driverSocket, loadScript } = await startSession(t, 'discfade01');
+    const loudStep = { volume: 80, amType: 'sine', amDepth: 50, amFreq: 2 };
+    await loadScript({
+        left: [
+            { stamp: 0, message: channel(loudStep) },
+            { stamp: 300000, message: channel(loudStep) },
+        ],
+    });
+    advance(1000);
+    driver.$('#playPauseButton').trigger('click');
+    advance(5000);
+    assert.equal(Boolean(oscillator(rider, 'left').started), true, 'the rider is still fading at 5 s');
+    driverSocket.disconnect(false);
+    advance(3000);
+    assertPageStopped(rider, 'rider at the end of the fade', 'left');
+
+    advance(2000);
+    assertSilent(rider, 'rider after the fade', 'left');
+    assert.equal(pageStopped(rider, 'left'), true, 'rider stays stopped');
+    assert.deepEqual(rider.errors, []);
+});
+
+test('Play at 5 s means no stop fires', async (t) => {
+    const { advance, driver, rider, loadScript } = await startSession(t, 'playfade01');
+    const loudStep = { volume: 80, amType: 'sine', amDepth: 50, amFreq: 2 };
+    await loadScript({
+        left: [
+            { stamp: 0, message: channel(loudStep) },
+            { stamp: 300000, message: channel(loudStep) },
+        ],
+    });
+    advance(1000);
+    let driverStops = 0;
+    let riderStops = 0;
+    driver.$(driver.window).on('stopped-at-target-left', () => driverStops++);
+    rider.$(rider.window).on('stopped-at-target-left', () => riderStops++);
+
+    driver.$('#playPauseButton').trigger('click');
+    const pausedSent = driver.socket.emitted.filter((e) => e.event === 'left').at(-1).data;
+    assert.equal(pausedSent.stopAtTarget, true, 'pause sent stopAtTarget');
+    advance(5000);
+    const volume = parseFloat(driver.$('#left-channel-column [name="volume"]').val());
+    assert.ok(Math.abs(volume - 30) < 1e-6, `mid-fade volume at 5 s: ${volume}`);
+
+    driver.$('#playPauseButton').trigger('click');
+    advance(6000);
+    assert.equal(Boolean(oscillator(driver, 'left').started), true, 'driver still plays after Play');
+    assert.equal(Boolean(oscillator(rider, 'left').started), true, 'rider still plays after Play');
+    assert.equal(driverStops, 0, 'no stop fired on the driver');
+    assert.equal(riderStops, 0, 'no stop fired on the rider');
+    const sent = driver.socket.emitted.filter((e) => e.event === 'left').at(-1).data;
+    assert.equal(sent.active, true);
+    assert.equal(Object.hasOwn(sent, 'stopAtTarget'), false, 'Play cleared stopAtTarget');
+    assert.ok(channelLevelFromGraph(driver, 'left', { w1: 1, w2: 1 }) > 0, 'driver is audible');
+    assert.ok(channelLevelFromGraph(rider, 'left', { w1: 1, w2: 1 }) > 0, 'rider is audible');
+    assert.deepEqual(driver.errors, []);
+    assert.deepEqual(rider.errors, []);
+});
+
+test('a late joiner after the fade gets a stopped channel', async (t) => {
+    const { join, advance, driver, loadScript } = await startSession(t, 'latejoin01');
+    const loudStep = { volume: 80, amType: 'sine', amDepth: 50, amFreq: 2 };
+    await loadScript({
+        left: [
+            { stamp: 0, message: channel(loudStep) },
+            { stamp: 300000, message: channel(loudStep) },
+        ],
+    });
+    advance(1000);
+    driver.$('#playPauseButton').trigger('click');
+    advance(9000);
+
+    const late = await loadPlayer({ mode: 'play', sessId: 'latejoin01' });
+    const received = [];
+    const receive = late.socket.receive.bind(late.socket);
+    late.socket.receive = (event, data) => {
+        received.push({ event, data });
+        receive(event, data);
+    };
+    t.after(() => late.close());
+    join(late);
+    late.$('#initialize-audio a').trigger('click');
+    advance(100);
+
+    const left = received.filter((m) => m.event === 'left').at(-1);
+    assert.ok(left, 'the late joiner was sent the left channel');
+    assert.equal(left.data.active, false, 'the late joiner was told the channel is stopped');
+    assert.equal(Boolean(oscillator(late, 'left').started), false, 'the late joiner did not start the channel');
+    assert.deepEqual(late.errors, []);
+});
+
+test('only exactly true counts', async (t) => {
+    t.mock.method(console, 'log', () => {});
+    const page = await loadPlayer({ mode: 'play', sessId: 'onlytrue01' });
+    t.after(() => page.close());
+    page.$('#initialize-audio a').trigger('click');
+    const { socket, clock } = page;
+
+    for (const bad of ['true', 1, {}]) {
+        socket.receive(
+            'left',
+            channel({ volume: 50, rampTarget: 0, rampRate: 10, stopAtTarget: bad }),
+        );
+        clock.advance(6000);
+        assert.equal(
+            Boolean(oscillator(page, 'left').started),
+            true,
+            `stopAtTarget ${JSON.stringify(bad)} does not stop the page`,
+        );
+    }
+
+    socket.receive('left', channel({ volume: 50, rampTarget: 0, rampRate: 10, stopAtTarget: true }));
+    clock.advance(5200);
+    assertPageStopped(page, 'exactly true stops the page', 'left');
+    assertSilent(page, 'exactly true stops the page', 'left');
+
+    const fade = { active: true, volume: 50, rampTarget: 0, rampRate: 10 };
+    for (const bad of ['true', 1, {}]) {
+        assert.equal(
+            channelMessageAfter({ ...fade, stopAtTarget: bad }, 5000).active,
+            true,
+            `channelMessageAfter with stopAtTarget ${JSON.stringify(bad)} stays active`,
+        );
+        assert.equal(
+            Object.hasOwn(cleanChannelMessage({ sessId: 's', ...fade, stopAtTarget: bad }), 'stopAtTarget'),
+            false,
+            `cleanChannelMessage drops stopAtTarget ${JSON.stringify(bad)}`,
+        );
+    }
+    assert.equal(channelMessageAfter({ ...fade, stopAtTarget: true }, 5000).active, false);
+    assert.equal(cleanChannelMessage({ sessId: 's', ...fade, stopAtTarget: true }).stopAtTarget, true);
+    assert.deepEqual(page.errors, []);
+});

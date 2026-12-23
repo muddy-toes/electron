@@ -37,10 +37,15 @@ export class Session {
 
     /** Follows the channels' starts and stops on this page */
     trackPlaying() {
-        $(window).on('applied-left applied-right stopped-left stopped-right', (e) => {
-            const [kind, channel] = e.type.split('-');
-            this.playing[channel] = kind === 'applied';
-        });
+        $(window).on(
+            'applied-left applied-right stopped-left stopped-right stopped-at-target-left stopped-at-target-right',
+            (e) => {
+                const parts = e.type.split('-');
+                const kind = parts[0];
+                const channel = parts[parts.length - 1];
+                this.playing[channel] = kind === 'applied';
+            },
+        );
     }
 
     /**

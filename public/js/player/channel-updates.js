@@ -61,7 +61,10 @@ export function followChannelUpdates(session, mayPlay) {
             channels.refreshControls(channel);
             session.playing[channel] = !!msg.active;
             if (msg.active) {
-                channels.applyChanges(channel);
+                channels.applyChanges(channel, {
+                    stopAtTarget: msg.stopAtTarget === true,
+                    amFollowsRamp: msg.amFollowsRamp === true,
+                });
             } else {
                 channels.stopChannel(channel);
             }

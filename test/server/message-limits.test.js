@@ -23,6 +23,12 @@ test("a frequency ramp moves as a player's does, 0.1 Hz at a time, every 100 ms"
     assert.equal(at(-5), 10);
 });
 
+test('a fade with stopAtTarget is stopped once it reaches its target, and not before', () => {
+    const fade = { active: true, volume: 50, rampTarget: 0, rampRate: 10, stopAtTarget: true };
+    assert.equal(channelMessageAfter(fade, 4900).active, true);
+    assert.equal(channelMessageAfter(fade, 5000).active, false);
+});
+
 test("a playlist step's numbers stored as text ramp as numbers", () => {
     const step = { active: true, volume: '70', rampTarget: '0', rampRate: '10', freq: '100', freqRampRate: '1' };
     const after = channelMessageAfter(step, 1000);

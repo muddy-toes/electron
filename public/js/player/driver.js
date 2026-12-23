@@ -288,8 +288,8 @@ export class Driver {
 
         // helper function to assemble the data we want to send to the server,
         // including all signal generation parameters
-        const getDataToSend = function () {
-            return {
+        const getDataToSend = function (options = {}) {
+            const data = {
                 sessId: session.sessId,
                 driverToken: session.driverToken,
                 active: true,
@@ -311,6 +311,9 @@ export class Driver {
                 tOff: parseFloat(proModeField('toff', $channelCol.find('input[name="toff"]').val())),
                 tAtt: parseFloat(proModeField('tatt', $channelCol.find('input[name="tatt"]').val())),
             };
+            if (options?.stopAtTarget === true) data.stopAtTarget = true;
+            if (options?.amFollowsRamp === true) data.amFollowsRamp = true;
+            return data;
         };
 
         // helper function to assemble the pain function data to send it to the server
@@ -329,8 +332,8 @@ export class Driver {
         // register event listeners for applying changes, stopping a channel and using
         // the pain tool (total 6 events, 3 per channel)
         const channelNotSent = 'riders get these settings once it is back';
-        $(window).on(`applied-${channel}`, () => {
-            const data = getDataToSend();
+        $(window).on(`applied-${channel}`, (e, options) => {
+            const data = getDataToSend(options);
             data.active = true;
             lastSent[channel] = data;
             session.emitNow(channel, data, channelNotSent);
@@ -342,6 +345,13 @@ export class Driver {
             data.active = false;
             lastSent[channel] = data;
             session.emitNow(channel, data, channelNotSent);
+            return false;
+        });
+
+        // The fade message already told riders and the server to stop at its target;
+        // this page stops too, and its next resend carries the stop.
+        $(window).on(`stopped-at-target-${channel}`, () => {
+            if (lastSent[channel]) lastSent[channel].active = false;
             return false;
         });
 

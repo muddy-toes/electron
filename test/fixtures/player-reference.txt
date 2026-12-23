@@ -1180,7 +1180,7 @@
 8.500 L.envelope.gain cancel @8.5
 8.500 L.envelope.gain set 1 @8.5
 8.500 L.envelope.gain linear 1 @8.6
-8.500 emit left {"sessId":"reference2","driverToken":"token-ref","active":true,"volume":30,"freq":600,"amType":"none","amDepth":10,"amFreq":0,"amType2":"none","amDepth2":10,"amFreq2":0,"fmType":"none","fmDepth":10,"fmFreq":0,"rampTarget":0,"rampRate":10,"freqRampRate":0,"tOn":0.1,"tOff":0,"tAtt":0.1}
+8.500 emit left {"sessId":"reference2","driverToken":"token-ref","active":true,"volume":30,"freq":600,"amType":"none","amDepth":10,"amFreq":0,"amType2":"none","amDepth2":10,"amFreq2":0,"fmType":"none","fmDepth":10,"fmFreq":0,"rampTarget":0,"rampRate":10,"freqRampRate":0,"tOn":0.1,"tOff":0,"tAtt":0.1,"stopAtTarget":true}
 8.500 R.volume cancel @8.5
 8.500 R.volume set 0.25 @8.5
 8.500 R.volume linear 0.25 @9
@@ -1201,7 +1201,7 @@
 8.500 R.envelope.gain cancel @8.5
 8.500 R.envelope.gain set 1 @8.5
 8.500 R.envelope.gain linear 1 @8.6
-8.500 emit right {"sessId":"reference2","driverToken":"token-ref","active":true,"volume":25,"freq":1500,"amType":"none","amDepth":10,"amFreq":0,"amType2":"none","amDepth2":10,"amFreq2":0,"fmType":"none","fmDepth":10,"fmFreq":0,"rampTarget":0,"rampRate":10,"freqRampRate":0,"tOn":0.1,"tOff":0,"tAtt":0.1}
+8.500 emit right {"sessId":"reference2","driverToken":"token-ref","active":true,"volume":25,"freq":1500,"amType":"none","amDepth":10,"amFreq":0,"amType2":"none","amDepth2":10,"amFreq2":0,"fmType":"none","fmDepth":10,"fmFreq":0,"rampTarget":0,"rampRate":10,"freqRampRate":0,"tOn":0.1,"tOff":0,"tAtt":0.1,"stopAtTarget":true}
 8.600 L.volume cancel @8.6
 8.600 L.volume set 0.3 @8.6
 8.600 L.volume linear 0.29 @8.7
@@ -2007,7 +2007,7 @@
 12.750 L.envelope.gain cancel @12.75
 12.750 L.envelope.gain set 1 @12.75
 12.750 L.envelope.gain linear 1 @12.85
-12.750 emit left {"sessId":"reference2","driverToken":"token-ref","active":true,"volume":60,"freq":650,"amType":"none","amDepth":10,"amFreq":0,"amType2":"none","amDepth2":10,"amFreq2":0,"fmType":"none","fmDepth":10,"fmFreq":0,"rampTarget":0,"rampRate":10,"freqRampRate":0,"tOn":0.1,"tOff":0,"tAtt":0.1}
+12.750 emit left {"sessId":"reference2","driverToken":"token-ref","active":true,"volume":60,"freq":650,"amType":"none","amDepth":10,"amFreq":0,"amType2":"none","amDepth2":10,"amFreq2":0,"fmType":"none","fmDepth":10,"fmFreq":0,"rampTarget":0,"rampRate":10,"freqRampRate":0,"tOn":0.1,"tOff":0,"tAtt":0.1,"stopAtTarget":true}
 12.750 R.volume cancel @12.75
 12.750 R.volume set 0.25 @12.75
 12.750 R.volume linear 0.25 @13.25
@@ -2028,7 +2028,7 @@
 12.750 R.envelope.gain cancel @12.75
 12.750 R.envelope.gain set 1 @12.75
 12.750 R.envelope.gain linear 1 @12.85
-12.750 emit right {"sessId":"reference2","driverToken":"token-ref","active":true,"volume":25,"freq":1500,"amType":"none","amDepth":10,"amFreq":0,"amType2":"none","amDepth2":10,"amFreq2":0,"fmType":"none","fmDepth":10,"fmFreq":0,"rampTarget":0,"rampRate":10,"freqRampRate":0,"tOn":0.1,"tOff":0,"tAtt":0.1}
+12.750 emit right {"sessId":"reference2","driverToken":"token-ref","active":true,"volume":25,"freq":1500,"amType":"none","amDepth":10,"amFreq":0,"amType2":"none","amDepth2":10,"amFreq2":0,"fmType":"none","fmDepth":10,"fmFreq":0,"rampTarget":0,"rampRate":10,"freqRampRate":0,"tOn":0.1,"tOff":0,"tAtt":0.1,"stopAtTarget":true}
 12.750 emit setFilePlaying {"sessId":"reference2","driverToken":"token-ref","filePlaying":"","fileDriver":"","duration":0}
 12.800 L.volume cancel @12.8
 12.800 L.volume set 0.33 @12.8
@@ -2476,13 +2476,11 @@
 15.200 L.am2.depth linear 0 @15.3
 15.200 R.volume cancel @15.2
 15.200 R.volume set 0.01 @15.2
-15.200 R.volume linear 0 @15.3
-15.200 R.am.depth cancel @15.2
-15.200 R.am.depth set 0 @15.2
-15.200 R.am.depth linear 0 @15.3
-15.200 R.am2.depth cancel @15.2
-15.200 R.am2.depth set 0 @15.2
-15.200 R.am2.depth linear 0 @15.3
+15.200 R.volume linear 0 @15.25
+15.200 R.envelope.gain cancel @15.2
+15.200 R.envelope.gain set 1 @15.2
+15.200 R.envelope.gain linear 0 @15.25
+15.200 R.osc stop @15.25
 15.300 L.volume cancel @15.3
 15.300 L.volume set 0.35 @15.3
 15.300 L.volume linear 0.34 @15.4

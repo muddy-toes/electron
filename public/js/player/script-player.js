@@ -8,9 +8,11 @@ import { CHANNEL_LIMITS, RAMP_STEPS_PER_SECOND } from '/shared/limits.js';
 import { usesProMode } from '/shared/pro-mode.js';
 import { features } from '../page-settings.js';
 import { togglePromode } from '../pro-mode.js';
-import { executePain, painRunning } from './channels.js';
+import * as channels from './channels.js';
 import { transientMessage } from './session.js';
 import { convertSS4ToElectron } from './ss4.js';
+
+const { applyChanges, executePain, painRunning } = channels;
 
 // A pause fades from full volume to silence in this long; a resume fades back up at the
 // same rate. Its rate, 100 / PAUSE_RAMP_SECS, has to be within the ramp rate's range,
@@ -51,6 +53,13 @@ export function stepAfter(message, ms) {
 
 function clamp(value, [min, max]) {
     return Math.min(max, Math.max(min, value));
+}
+
+function transportOptions(message) {
+    return {
+        stopAtTarget: message?.['stopAtTarget'] === true,
+        amFollowsRamp: message?.['amFollowsRamp'] === true,
+    };
 }
 
 function formatTime(seconds) {
@@ -163,12 +172,12 @@ export class ScriptPlayer {
             at = stepAfter(step['message'], since + fadeSecs * 1000);
             if (at['rampRate'] > 0) this.#resumedRamps[ch] = step;
             if (playing && Number(at['volume']) === current_vol) {
-                if (this.#resumedRamps[ch]) this.#applyStep(ch, { ...at, volume: current_vol });
+                if (this.#resumedRamps[ch]) this.#applyStep(ch, { ...at, volume: current_vol }, {});
                 delete this.#resumedRamps[ch];
                 return;
             }
             secs = Math.max(secs, Math.abs(parseFloat(at['volume']) - current_vol) / rate || 0);
-            this.#applyStep(ch, { ...at, rampTarget: at['volume'], rampRate: rate, volume: current_vol });
+            this.#applyStep(ch, { ...at, rampTarget: at['volume'], rampRate: rate, volume: current_vol }, {});
         });
         return secs;
     }
@@ -180,7 +189,11 @@ export class ScriptPlayer {
             if (this.#stepInEffect(ch) !== step) return;
             const at = stepAfter(step['message'], this.#scriptTimer - (step['stamp'] || 0));
             if (!(at['rampRate'] > 0)) return;
-            this.#applyStep(ch, { ...at, volume: $(`#${ch}-channel-column input[name=volume]`).val() });
+            this.#applyStep(
+                ch,
+                { ...at, volume: $(`#${ch}-channel-column input[name=volume]`).val() },
+                transportOptions(step['message']),
+            );
         });
         this.#resumedRamps = {};
     }
@@ -210,9 +223,7 @@ export class ScriptPlayer {
                         return;
                     }
                     if (!this.#session.playing[ch]) return;
-                    $channelCol.find('input[name=ramp-target]').val(0);
-                    $channelCol.find('input[name=ramp-rate]').val(100 / PAUSE_RAMP_SECS);
-                    $channelCol.find('.apply-btn').trigger('click');
+                    channels.fadeToStop(ch, 100 / PAUSE_RAMP_SECS);
                 });
             }
         }
@@ -287,7 +298,7 @@ export class ScriptPlayer {
                 ) {
                     const step = script[ch][ch_pos];
                     this.#channelPos[ch]++;
-                    this.#applyStep(ch, step['message']);
+                    this.#applyStep(ch, step['message'], transportOptions(step['message']));
                 }
             });
         }
@@ -327,7 +338,7 @@ export class ScriptPlayer {
         });
     }
 
-    #applyStep(channel, step) {
+    #applyStep(channel, step, options) {
         const { sessId, driverToken } = this.#session;
         if (window.console) console.log('Step %s: %o', channel, step);
         const chmatch = channel.match(/^pain-(left|right)/);
@@ -373,7 +384,12 @@ export class ScriptPlayer {
             if (step['tOn'] !== undefined) $channelCol.find('input[name="ton"]').val(step['tOn']);
             if (step['tOff'] !== undefined) $channelCol.find('input[name="toff"]').val(step['tOff']);
             if (step['tAtt'] !== undefined) $channelCol.find('input[name="tatt"]').val(step['tAtt']);
-            $channelCol.find('.apply-btn').trigger('click');
+            if (options !== undefined) {
+                applyChanges(channel, options);
+                $(window).trigger(`applied-${channel}`, [options]);
+            } else {
+                $channelCol.find('.apply-btn').trigger('click');
+            }
         }
     }
 

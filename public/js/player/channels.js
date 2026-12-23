@@ -154,6 +154,7 @@ function stepRamps(channelName) {
         // Where the ramp has got to, for what a reconnecting driver resends
         const ramped = { volume: parseFloat(volume) };
 
+        let stopAtTarget = false;
         // At the target to the field's 0.001: a target such as 7.000000000000001,
         // from a script's 0.07 times 100, was never reached exactly, and the ramp
         // ran on for good, pulling back every volume the driver typed
@@ -163,15 +164,21 @@ function stepRamps(channelName) {
             noteRamped(channelName, 'ramp-rate', 0);
             rampInfo[channelName].rate = 0;
             ramped.rampRate = 0;
+            stopAtTarget = lastApplied[channelName]?.stopAtTarget === true;
             // The rate's slider, and the folded ramp's summary, say the ramp has ended
             refreshControls(channelName);
         }
         $(window).trigger(`ramped-${channelName}`, [ramped]);
 
-        // Over the 100 ms to the next step. The on/off cycle shapes the envelope,
-        // so the volume reaches the channel in either phase.
-        rampVolume(osc, volume / 100, 0.1);
-        holdAmToVolume(channelName, volume / 100, 0.1);
+        if (stopAtTarget) {
+            stopChannel(channelName);
+            $(window).trigger(`stopped-at-target-${channelName}`);
+        } else {
+            // Over the 100 ms to the next step. The on/off cycle shapes the envelope,
+            // so the volume reaches the channel in either phase.
+            rampVolume(osc, volume / 100, 0.1);
+            holdAmToVolume(channelName, volume / 100, 0.1);
+        }
     }
 
     // A pain sequence sets its own frequency
@@ -242,12 +249,16 @@ function repairFields(channelName) {
 function reapplyLastApplied(channelName) {
     const applied = lastApplied[channelName];
     if (!applied) {
-        applyChanges(channelName, true);
+        applyChanges(channelName, { fromSilence: true });
         return;
     }
     const edited = formValues(channelName);
     setFormValues(channelName, applied);
-    applyChanges(channelName, true);
+    applyChanges(channelName, {
+        fromSilence: true,
+        stopAtTarget: applied.stopAtTarget === true,
+        amFollowsRamp: applied.amFollowsRamp === true,
+    });
     setFormValues(channelName, edited);
     // The sliders and summaries show the form again, not what was applied
     refreshControls(channelName);
@@ -562,11 +573,18 @@ export function refreshControls(channelName) {
     refreshControlGroups(channelName);
 }
 
-export function applyChanges(channelName, fromSilence = false) {
+export function applyChanges(
+    channelName,
+    { fromSilence = false, stopAtTarget = false, amFollowsRamp = false } = {},
+) {
     repairFields(channelName);
     refreshControls(channelName);
     showPlaying(channelName, true);
-    lastApplied[channelName] = formValues(channelName);
+    lastApplied[channelName] = {
+        ...formValues(channelName),
+        stopAtTarget: stopAtTarget === true,
+        amFollowsRamp: amFollowsRamp === true,
+    };
     // During a pain sequence the oscillator is the sequence's: restarting the on/off
     // cycle and the channel's frequency fought its shocks. The channel's settings are
     // applied once it ends.
@@ -575,10 +593,19 @@ export function applyChanges(channelName, fromSilence = false) {
         return;
     }
     if (channelName === 'left') {
-        applyToChannel('left', leftOsc, modL, fModL, modL2, fromSilence);
+        applyToChannel('left', leftOsc, modL, fModL, modL2, fromSilence === true);
     } else if (channelName === 'right') {
-        applyToChannel('right', rightOsc, modR, fModR, modR2, fromSilence);
+        applyToChannel('right', rightOsc, modR, fModR, modR2, fromSilence === true);
     }
+}
+
+/** Fades a channel to 0 at `rate` and stops it when the ramp reaches its target */
+export function fadeToStop(channelName, rate) {
+    const $channelCol = $(`#${channelName}-channel-column`);
+    $channelCol.find('input[name="ramp-target"]').val(0);
+    $channelCol.find('input[name="ramp-rate"]').val(rate);
+    applyChanges(channelName, { stopAtTarget: true });
+    $(window).trigger(`applied-${channelName}`, [{ stopAtTarget: true }]);
 }
 
 // Cancels a pain sequence still running on this channel: its remaining shocks, and

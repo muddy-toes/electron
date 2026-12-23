@@ -68,6 +68,8 @@ function cleanChannelMessage(msg, accepted = SERVER_PLAYS_AM_MODES) {
     if (mode === null || !accepted.includes(mode)) return null;
     let out = { sessId: msg.sessId, active: !!msg.active };
     if (hasAmMode) out.amMode = msg.amMode;
+    if (msg.stopAtTarget === true) out.stopAtTarget = true;
+    if (msg.amFollowsRamp === true) out.amFollowsRamp = true;
     for (const key of CHANNEL_NUMBERS) {
         if (key in msg) out[key] = toNumber(msg[key]);
     }
@@ -132,6 +134,9 @@ function channelMessageAfter(msg, ms) {
         const step = rate / RAMP_STEPS_PER_SECOND * steps;
         out.volume = target > volume ? Math.min(target, volume + step) : Math.max(target, volume - step);
         if (out.volume === target) out.rampRate = 0;
+    }
+    if (out.stopAtTarget === true && volume !== null && target !== null && out.volume === target) {
+        out.active = false;
     }
 
     const freq = toNumber(out.freq);
