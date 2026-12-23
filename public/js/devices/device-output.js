@@ -4,7 +4,7 @@
 // intensities that start at zero, the soft ramp, the 25 ms clock with one sample of both
 // channels per tick, and the reset when the link goes. Escape stops every device.
 // A device whose settings have max intensities gets them at zero on every start and
-// disconnect; one with a ceiling of its own, such as the 2B's knobs, has none.
+// disconnect; one with a ceiling of its own, such as the TwoBridge's knobs, has none.
 
 import { frequencyBandsOf, sampleOscillators, startDeviceClock } from './oscillator-sample.js';
 

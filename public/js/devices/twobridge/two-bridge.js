@@ -1,17 +1,17 @@
 // @ts-check
 /*
- * Envelope output to a 2B running the TwoBridge firmware, over Web Serial.
+ * Envelope output to a box running the TwoBridge firmware, over Web Serial.
  *
  * Follows the host rules of the TwoBridge firmware's host guide (§6): connecting, the
  * gate, the stall watchdog, the heartbeat and when to stop. Five hooks are Electron's:
  * the constructor takes an optional `toCommand`, so Electron can map its own intensity
  * and frequency settings;
  * `stopOutput()` runs the stop sequence with the link kept open, for the panel's E-STOP,
- * and resolves what it did (`TWO_B_STOPS`);
+ * and resolves what it did (`TWO_BRIDGE_STOPS`);
  * `isPlaying` reports the gate, which a stall stop can close without the panel asking;
  * `beatIfDue()` lets the audio-clocked send loop drive the heartbeat too, which a hidden
  * tab's throttled timer would starve;
- * `onEnded` gets, after a lost link's error, what was lost (`TWO_B_LOSSES`) and the error
+ * `onEnded` gets, after a lost link's error, what was lost (`TWO_BRIDGE_LOSSES`) and the error
  * behind it, so the panel can say why rather than only that it was lost.
  *
  * Play and pause are handled in the order they arrive, by `#inTurn`.
@@ -22,7 +22,7 @@
  * rule here is the first line: no frame for 1 s takes the power to zero and
  * keeps the box in Bridge with its knob levels, so a hiccup costs a dip rather than the
  * session; none for 3 s runs the stop sequence. The firmware is the backstop when the
- * page is gone. The heartbeat keeps a paused 2B inside its window.
+ * page is gone. The heartbeat keeps a paused box inside its window.
  */
 
 import {
@@ -72,7 +72,7 @@ export const STALLS = Object.freeze({
 });
 
 // Why a session ended, as the strip reports it.
-export const TWO_B_ERRORS = Object.freeze({
+export const TWO_BRIDGE_ERRORS = Object.freeze({
     pingFailed: 'ping-failed',
     vendorFirmware: 'vendor-firmware',
     newerFirmware: 'newer-firmware',
@@ -82,7 +82,7 @@ export const TWO_B_ERRORS = Object.freeze({
 
 // What the user's stop did, as stopOutput resolves it, so the panel says E-STOPPED only
 // for a box that was stopped
-export const TWO_B_STOPS = Object.freeze({
+export const TWO_BRIDGE_STOPS = Object.freeze({
     // An ESTOP was acknowledged
     stopped: 'stopped',
     // SET_POWER 0 0 and every ESTOP went out to a box in Bridge, and none was acknowledged
@@ -96,7 +96,7 @@ export const TWO_B_STOPS = Object.freeze({
 
 // What was lost, when a session ends with connectionLost: onEnded's second argument,
 // `{ kind, cause }`, with the error behind it as cause where there is one.
-export const TWO_B_LOSSES = Object.freeze({
+export const TWO_BRIDGE_LOSSES = Object.freeze({
     // The port's disconnect event: the cable, or the USB-serial adapter, went
     unplugged: 'unplugged',
     // The port stopped giving data, and gave no fresh readable to read on from
@@ -261,9 +261,9 @@ export class PowerRamp {
  * disconnect asked for; `loss` is set for connectionLost.
  *
  * A box that leaves PING unanswered is sent the vendor firmware's probe before the
- * connect gives up, so a stock 2B is named as one rather than as a silent box.
+ * connect gives up, so a box on its original firmware is named as one rather than as a silent box.
  */
-export class TwoB {
+export class TwoBridge {
     onStatus = null;
     onEnded = null;
 
@@ -331,19 +331,21 @@ export class TwoB {
         catch (error) {
             // A disconnect asked for meanwhile has closed the link: no probe, no verdict
             if (this.#link !== 'connecting') {
-                throw new Error(TWO_B_ERRORS.connectionLost, { cause: error });
+                throw new Error(TWO_BRIDGE_ERRORS.connectionLost, { cause: error });
             }
             const isVendor = await this.#probeVendor();
-            return this.#refuse(isVendor ? TWO_B_ERRORS.vendorFirmware : TWO_B_ERRORS.pingFailed, error);
+            return this.#refuse(isVendor ? TWO_BRIDGE_ERRORS.vendorFirmware : TWO_BRIDGE_ERRORS.pingFailed, error);
         }
         // A disconnect asked for while the PONG was on its way has closed the link, and
         // the session has ended: opening it now left the page connected to a closed port.
         if (this.#link !== 'connecting') {
-            throw new Error(TWO_B_ERRORS.connectionLost);
+            throw new Error(TWO_BRIDGE_ERRORS.connectionLost);
         }
         if (identity.protocol !== PROTOCOL_VERSION) {
             return this.#refuse(
-                identity.protocol > PROTOCOL_VERSION ? TWO_B_ERRORS.newerFirmware : TWO_B_ERRORS.olderFirmware,
+                identity.protocol > PROTOCOL_VERSION
+                    ? TWO_BRIDGE_ERRORS.newerFirmware
+                    : TWO_BRIDGE_ERRORS.olderFirmware,
             );
         }
 
@@ -354,7 +356,7 @@ export class TwoB {
         // A disconnect or a lost link while STATE was awaited is closing the session and
         // will tell onEnded: the connect fails rather than report a link that is going.
         if (this.#link !== 'open') {
-            throw new Error(TWO_B_ERRORS.connectionLost);
+            throw new Error(TWO_BRIDGE_ERRORS.connectionLost);
         }
 
         this.#nextBeatAt = performance.now() + HEARTBEAT_MILLISECONDS;
@@ -398,7 +400,7 @@ export class TwoB {
 
     // The user's stop: SET_POWER 0 0, then for a box in Bridge ESTOP until acknowledged.
     // The box leaves Bridge for its menu showing `Host stopped`; the link stays open and
-    // only a play reopens the gate. Resolves what it did, one of TWO_B_STOPS.
+    // only a play reopens the gate. Resolves what it did, one of TWO_BRIDGE_STOPS.
     stopOutput() {
         return this.#inTurn(() => this.#quiesce());
     }
@@ -490,7 +492,7 @@ export class TwoB {
         // The gate first, so a frame arriving mid-sequence is refused.
         this.#gate.close();
         if (this.#link !== 'open' && this.#link !== 'closing') {
-            return TWO_B_STOPS.noLink;
+            return TWO_BRIDGE_STOPS.noLink;
         }
 
         // Power zero at once; the box ignores it outside Bridge.
@@ -502,20 +504,20 @@ export class TwoB {
         if (this.#isInBridge) {
             return this.#estop();
         }
-        return TWO_B_STOPS.notInBridge;
+        return TWO_BRIDGE_STOPS.notInBridge;
     }
 
     async #estop() {
         for (let attempt = 0; attempt < ESTOP_ATTEMPTS; attempt++) {
             try {
                 await this.#request(OPCODES.estop, RESPONSES.ack, ESTOP_TIMEOUT_MILLISECONDS);
-                return TWO_B_STOPS.stopped;
+                return TWO_BRIDGE_STOPS.stopped;
             }
             catch {
                 // Unacknowledged: the SET_POWER 0 0 before it still stands.
             }
         }
-        return TWO_B_STOPS.unconfirmed;
+        return TWO_BRIDGE_STOPS.unconfirmed;
     }
 
     #watch(now) {
@@ -539,7 +541,7 @@ export class TwoB {
         catch (error) {
             this.#heartbeatFailures += 1;
             if (this.#heartbeatFailures >= MAX_HEARTBEAT_FAILURES) {
-                this.#lose({ kind: TWO_B_LOSSES.noHeartbeat, cause: error });
+                this.#lose({ kind: TWO_BRIDGE_LOSSES.noHeartbeat, cause: error });
             }
         }
     }
@@ -553,7 +555,7 @@ export class TwoB {
 
         this.#link = 'closing';
         await this.#quiesce();
-        this.#close(TWO_B_ERRORS.connectionLost, loss);
+        this.#close(TWO_BRIDGE_ERRORS.connectionLost, loss);
     }
 
     #close(error, loss = null) {
@@ -577,7 +579,7 @@ export class TwoB {
         // Settles once the port has taken the bytes; a failure ends the session instead
         // of rejecting.
         return this.#transport.write(bytes).catch((error) =>
-            this.#lose({ kind: TWO_B_LOSSES.writeFailed, cause: error })
+            this.#lose({ kind: TWO_BRIDGE_LOSSES.writeFailed, cause: error })
         );
     }
 
@@ -679,10 +681,10 @@ export class TwoB {
 
 
 /*
- * The 2B's serial port through Web Serial, on whatever USB-serial cable is plugged in.
+ * The box's serial port through Web Serial, on whatever USB-serial cable is plugged in.
  *
  * `request()` opens the browser's port chooser, unfiltered: the box has no USB of its own,
- * so no USB ID identifies it, and a port is a 2B only once it answers PING. It must run
+ * so no USB ID identifies it, and a port is a TwoBridge only once it answers PING. It must run
  * inside a user gesture. `reopen(info)` finds a port already allowed by its cable's USB
  * IDs, as `info` gives them, and falls back to the chooser. The read loop runs until the
  * port goes or is closed; going is reported once.
@@ -717,7 +719,7 @@ export class SerialTransport {
         this.#handlers = handlers;
         this.#port.addEventListener(
             'disconnect',
-            () => this.#disconnected({ kind: TWO_B_LOSSES.unplugged, cause: null }),
+            () => this.#disconnected({ kind: TWO_BRIDGE_LOSSES.unplugged, cause: null }),
         );
         this.#read();
     }
@@ -760,7 +762,7 @@ export class SerialTransport {
             }
         }
 
-        this.#disconnected({ kind: TWO_B_LOSSES.readEnded, cause: lastError });
+        this.#disconnected({ kind: TWO_BRIDGE_LOSSES.readEnded, cause: lastError });
     }
 
     #disconnected(loss) {

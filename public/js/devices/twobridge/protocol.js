@@ -1,6 +1,6 @@
 // @ts-check
 /*
- * The 2B's serial protocol, as the TwoBridge firmware speaks it, and the mapping
+ * The box's serial protocol, as the TwoBridge firmware speaks it, and the mapping
  * from an envelope frame to the two values it takes.
  *
  * Follows the TwoBridge firmware's host guide ("TwoBridge Host Guide.md", shipped with
@@ -194,7 +194,7 @@ export function supplyOf(adc) {
 
 
 /*
- * Recognising a 2B that runs its original firmware, whose "Commander" protocol
+ * Recognising a box that runs its original firmware, whose "Commander" protocol
  * answers each CR-ended text command with a colon-separated status line. The probe sets
  * both channel levels to zero, so a stock box at worst goes quiet; the TwoBridge
  * firmware drops it as unframed bytes.
@@ -207,7 +207,7 @@ export function containsVendorStatusLine(text) {
 
 
 /*
- * A frame envelope as the two values the 2B takes per channel, its carrier mapped
+ * A frame envelope as the two values the box takes per channel, its carrier mapped
  * against `trackRange`: a session's own band while one plays, the live dial band
  * otherwise. Each amplitude is raised onto its channel's min power, `minimum.a` and
  * `minimum.b` in 0…1, so a silent envelope stands there; the ramp gain scales after

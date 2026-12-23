@@ -15,7 +15,7 @@ to the centre. Equal-power panning sends each side 0.71 of the signal.
 
 **Kept because** every session and saved script was driven by ear against it.
 
-**Devices follow it.** The Coyote and 2B are given the same 71% (`AM_IN_AUDIO` in
+**Devices follow it.** The Coyote and TwoBridge are given the same 71% (`AM_IN_AUDIO` in
 `public/js/devices/oscillator-sample.js`), so a device feels as the audio sounds. The
 meters and visualizations read the modulators before the panner, so they show the full
 depth.

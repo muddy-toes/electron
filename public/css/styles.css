@@ -648,11 +648,16 @@ h2 {
     background: #FFF;
     border-radius: 5px;
     box-sizing: border-box;
-    /* Room under the last one, which would end flush with the page */
-    margin: var(--gap) auto 40px;
+    margin: var(--gap) auto;
     padding: 20px 25px;
     width: var(--column);
     text-align: left;
+}
+
+/* Room under the last one, which would end flush with the page. Only the last: the
+   FAQ's own room stood between it and an instance's footnotes under it. */
+.footnotes:last-child {
+    margin-bottom: 40px;
 }
 
 .footnotes h2 {
@@ -765,7 +770,7 @@ h2 {
 
 /* Device panels on the column too; their own sheet sets a width of its own */
 body #coyote-panel,
-body #twob-panel {
+body #twobridge-panel {
     box-sizing: border-box;
     margin: 0 auto var(--gap);
     width: var(--column);
@@ -790,7 +795,7 @@ body #twob-panel {
 }
 
 .app-tools #coyote-toggler,
-.app-tools #twob-toggler,
+.app-tools #twobridge-toggler,
 .app-tools #promode-toggler,
 .app-tools #theme-toggler {
     border-radius: 20px;

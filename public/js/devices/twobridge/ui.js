@@ -1,5 +1,5 @@
-// 2B UI Management
-// Handles the 2B panel: connecting and what ended the last connection, the box's mode,
+// TwoBridge UI Management
+// Handles the TwoBridge panel: connecting and what ended the last connection, the box's mode,
 // knobs and supply, min power, Swap A/B, the start ramp, Start output and E-STOP. What
 // every device panel shares (settings, frequency mapping) is DevicePanel, in
 // device-panel.js.
@@ -8,7 +8,7 @@
 import { DevicePanel } from '../device-panel.js';
 import { describeError } from '../device-output.js';
 import { isAudioRunning, isPausedWhilePlaying } from '../oscillator-sample.js';
-import { TwoBDevice, twoBDevice } from './device.js';
+import { TwoBridgeDevice, twoBridgeDevice } from './device.js';
 import { features } from '../../page-settings.js';
 
 const MODE_LABELS = {
@@ -33,28 +33,28 @@ let panel = null;
 let shownEnding = null;
 
 function device() {
-    return twoBDevice;
+    return twoBridgeDevice;
 }
 
-function initTwoBUI() {
+function initTwoBridgeUI() {
     if (!features.twobridge) return;
-    if (!$('twob-panel') || !device()) return;
+    if (!$('twobridge-panel') || !device()) return;
 
-    panel = new DevicePanel('twob', device());
+    panel = new DevicePanel('twobridge', device());
     panel.showSettings();
     panel.bindControls({
-        enable: enableTwoB,
+        enable: enableTwoBridge,
         toggle: () => panel.toggle(),
-        start: twoBStart,
-        estop: twoBEmergencyStop,
-        connect: twoBConnect,
-        reconnect: twoBReconnect,
-        disconnect: twoBDisconnect,
-    }, updateTwoBSetting);
+        start: twoBridgeStart,
+        estop: twoBridgeEmergencyStop,
+        connect: twoBridgeConnect,
+        reconnect: twoBridgeReconnect,
+        disconnect: twoBridgeDisconnect,
+    }, updateTwoBridgeSetting);
     showMinimum();
     showStartRamp();
     device().onStatusChange = render;
-    $('twob-status-text').addEventListener('click', resumeAudioIfPaused);
+    $('twobridge-status-text').addEventListener('click', resumeAudioIfPaused);
     device().onError = error => panel.reportError(error);
 
     render();
@@ -62,15 +62,15 @@ function initTwoBUI() {
 }
 
 // The header's Enable TwoBridge: shows the panel, or hides it and disconnects
-function enableTwoB() {
+function enableTwoBridge() {
     if (!panel) return;
-    if (panel.isShown()) return panel.close(twoBDisconnect);
+    if (panel.isShown()) return panel.close(twoBridgeDisconnect);
 
-    if (!TwoBDevice.isSupported()) {
+    if (!TwoBridgeDevice.isSupported()) {
         panel.show({ restoreExpanded: false });
-        $('twob-browser-warning').style.display = 'block';
-        $('twob-scan-buttons').style.display = 'none';
-        $('twob-settings').style.display = 'none';
+        $('twobridge-browser-warning').style.display = 'block';
+        $('twobridge-scan-buttons').style.display = 'none';
+        $('twobridge-settings').style.display = 'none';
         panel.setExpanded(true);
         return;
     }
@@ -81,24 +81,24 @@ function enableTwoB() {
 // Everything from the device's state: run on every status change, and five times a
 // second, as a stall, a lost Bridge or Escape can end output without a click here.
 function render() {
-    const twoB = device();
-    const state = twoB.getState();
-    const connected = twoB.connected;
+    const twoBridge = device();
+    const state = twoBridge.getState();
+    const connected = twoBridge.connected;
 
     // While connected, what keeps the box silent comes first: an E-STOP, or the page's
     // audio paused while playing, which the status line then resumes when clicked
-    const statusText = $('twob-status-text');
+    const statusText = $('twobridge-status-text');
     statusText.classList.remove('connected', 'disconnected', 'connecting', 'estopped', 'paused');
-    if (connected && twoB.eStopped) {
+    if (connected && twoBridge.eStopped) {
         statusText.classList.add('estopped');
-        statusText.textContent = 'Status: E-STOPPED: select Bridge on the 2B, then press Start output';
-    } else if (connected && twoB.playing && isPausedWhilePlaying()) {
+        statusText.textContent = 'Status: E-STOPPED: select Bridge on the box, then press Start output';
+    } else if (connected && twoBridge.playing && isPausedWhilePlaying()) {
         statusText.classList.add('paused');
         statusText.textContent = "Status: Silent: the page's audio is paused. Click here to resume it";
     } else if (connected) {
         statusText.classList.add('connected');
         statusText.textContent = 'Status: Connected';
-    } else if (twoB.connecting) {
+    } else if (twoBridge.connecting) {
         statusText.classList.add('connecting');
         statusText.textContent = 'Status: Connecting...';
     } else {
@@ -107,34 +107,34 @@ function render() {
     }
 
     // What the box reports, while connected
-    $('twob-facts').textContent = connected ? factsText(state) : '';
-    const mode = $('twob-mode');
+    $('twobridge-facts').textContent = connected ? factsText(state) : '';
+    const mode = $('twobridge-mode');
     mode.hidden = !connected;
     if (connected) {
         const [tone, text] = modeOf(state);
         mode.dataset.tone = tone;
         mode.textContent = text;
     }
-    $('twob-device').hidden = !connected;
-    $('twob-disconnect-buttons').style.display = connected ? 'flex' : 'none';
+    $('twobridge-device').hidden = !connected;
+    $('twobridge-disconnect-buttons').style.display = connected ? 'flex' : 'none';
     if (connected) {
-        showKnob($('twob-knob-a'), 'A', state.volumeA);
-        showKnob($('twob-knob-b'), 'B', state.volumeB);
+        showKnob($('twobridge-knob-a'), 'A', state.volumeA);
+        showKnob($('twobridge-knob-b'), 'B', state.volumeB);
     }
-    $('twob-swap').checked = twoB.swapChannels;
+    $('twobridge-swap').checked = twoBridge.swapChannels;
 
     // Not connected: what ended the last connection, and the ways back
-    const ending = connected ? null : twoB.ending;
-    $('twob-ended').hidden = ending === null;
-    $('twob-ended-title').textContent = ending?.title ?? '';
-    $('twob-ended-detail').textContent = ending?.detail ?? '';
-    $('twob-reconnect-btn').hidden = ending?.isFinal ?? false;
-    $('twob-reconnect-btn').disabled = twoB.connecting;
-    $('twob-scan-buttons').style.display = connected || !TwoBDevice.isSupported() ? 'none' : 'flex';
-    $('twob-connect-btn').disabled = twoB.connecting;
+    const ending = connected ? null : twoBridge.ending;
+    $('twobridge-ended').hidden = ending === null;
+    $('twobridge-ended-title').textContent = ending?.title ?? '';
+    $('twobridge-ended-detail').textContent = ending?.detail ?? '';
+    $('twobridge-reconnect-btn').hidden = ending?.isFinal ?? false;
+    $('twobridge-reconnect-btn').disabled = twoBridge.connecting;
+    $('twobridge-scan-buttons').style.display = connected || !TwoBridgeDevice.isSupported() ? 'none' : 'flex';
+    $('twobridge-connect-btn').disabled = twoBridge.connecting;
 
     renderSummary(state, ending);
-    $('twob-start-btn').style.display = connected && !twoB.playing ? 'inline-block' : 'none';
+    $('twobridge-start-btn').style.display = connected && !twoBridge.playing ? 'inline-block' : 'none';
 
     // A new ending opens a collapsed panel, which hides it, once
     if (ending !== null && ending !== shownEnding && panel?.isShown()) panel.setExpanded(true);
@@ -144,24 +144,24 @@ function render() {
 // The header, readable with the panel closed: the knobs and a dot, green while output
 // can reach the box, amber while it can't or a connection ended with a reason
 function renderSummary(state, ending) {
-    const twoB = device();
+    const twoBridge = device();
     let summary = '';
     let tone = ending ? 'warn' : null;
-    if (twoB.connecting) {
+    if (twoBridge.connecting) {
         summary = '· Connecting...';
         tone = null;
-    } else if (twoB.connected) {
+    } else if (twoBridge.connected) {
         // What keeps it silent goes first, so a closed panel shows it too
-        const paused = twoB.playing && isPausedWhilePlaying();
-        const silent = twoB.eStopped ? '· E-STOPPED ' : paused ? '· audio paused ' : '';
+        const paused = twoBridge.playing && isPausedWhilePlaying();
+        const silent = twoBridge.eStopped ? '· E-STOPPED ' : paused ? '· audio paused ' : '';
         const knobs = state.volumeA === null
             ? ''
             : `· A ${knobText(state.volumeA)} · B ${knobText(state.volumeB)}`;
         summary = (silent + knobs).trim();
-        tone = isPlayable(state) && twoB.playing && !paused ? 'ok' : 'warn';
+        tone = isPlayable(state) && twoBridge.playing && !paused ? 'ok' : 'warn';
     }
-    $('twob-summary').textContent = summary;
-    const dot = $('twob-dot');
+    $('twobridge-summary').textContent = summary;
+    const dot = $('twobridge-dot');
     dot.hidden = tone === null;
     if (tone !== null) dot.dataset.tone = tone;
 }
@@ -169,10 +169,10 @@ function renderSummary(state, ending) {
 // The mode as the box names it, and what to do. The box plays for the page only in
 // Bridge, and only after Start output here.
 function modeOf(state) {
-    if (state.supply?.kind === 'switchedOff') return ['warn', 'Switch the 2B on'];
-    if (state.mode === null) return ['warn', 'Waiting for the 2B'];
+    if (state.supply?.kind === 'switchedOff') return ['warn', 'Switch the box on'];
+    if (state.mode === null) return ['warn', 'Waiting for the box'];
     if (state.mode === 'bridge') return state.playing ? ['ok', 'In Bridge'] : ['warn', 'In Bridge: press Start output'];
-    return ['warn', `In ${MODE_LABELS[state.mode] || 'an unknown mode'}: switch the 2B to Bridge`];
+    return ['warn', `In ${MODE_LABELS[state.mode] || 'an unknown mode'}: switch the box to Bridge`];
 }
 
 function isPlayable(state) {
@@ -193,7 +193,7 @@ function knobText(volume) {
     return volume === 0 ? 'Off' : String(volume);
 }
 
-// One of the 2B's knobs as an arc over three quarters of a circle, with its volume in
+// One of the box's knobs as an arc over three quarters of a circle, with its volume in
 // the middle: a dash while the box has said nothing, Off at zero.
 function showKnob(svg, letter, volume) {
     const share = volume === null ? 0 : Math.min(volume / KNOB_TOP, 1);
@@ -223,15 +223,15 @@ function supplyText(supply) {
 function showMinimum() {
     for (const letter of ['a', 'b']) {
         const value = device().settings[`minimum${letter.toUpperCase()}`];
-        $(`twob-minimum-${letter}`).value = value;
-        $(`twob-minimum-${letter}-display`).textContent = `${value}%`;
+        $(`twobridge-minimum-${letter}`).value = value;
+        $(`twobridge-minimum-${letter}-display`).textContent = `${value}%`;
     }
 }
 
 function showStartRamp() {
     const seconds = device().settings.startRampSeconds;
-    $('twob-start-ramp').value = seconds;
-    $('twob-start-ramp-display').textContent = `${seconds.toFixed(1)} s`;
+    $('twobridge-start-ramp').value = seconds;
+    $('twobridge-start-ramp-display').textContent = `${seconds.toFixed(1)} s`;
 }
 
 // While the page's audio is paused, the status line resumes it
@@ -249,44 +249,44 @@ async function connectWith(connect) {
         await connect();
     } catch (e) {
         if (e.message === 'No device selected') {
-            console.info('2B connect ended:', e.message);
+            console.info('TwoBridge connect ended:', e.message);
         } else {
             // The link's codes (ping-failed, ...) carry what went wrong underneath
-            console.error('2B connect failed:', e, ...(e.cause ? ['caused by', e.cause] : []));
+            console.error('TwoBridge connect failed:', e, ...(e.cause ? ['caused by', e.cause] : []));
         }
     }
     render();
 }
 
-function twoBConnect() {
+function twoBridgeConnect() {
     return connectWith(() => device().connect());
 }
 
-function twoBReconnect() {
+function twoBridgeReconnect() {
     return connectWith(() => device().reconnect());
 }
 
-async function twoBDisconnect() {
+async function twoBridgeDisconnect() {
     try {
         await device().disconnect();
     } catch (e) {
-        console.error('2B disconnect failed:', e);
+        console.error('TwoBridge disconnect failed:', e);
         panel?.showError(`Disconnect failed: ${describeError(e)}`);
     }
 }
 
-async function twoBEmergencyStop() {
+async function twoBridgeEmergencyStop() {
     await device().emergencyStop();
     render();
 }
 
-async function twoBStart() {
+async function twoBridgeStart() {
     await device().start();
     render();
 }
 
 // Swap A/B is the device's, not a saved setting
-function updateTwoBSetting(setting, value) {
+function updateTwoBridgeSetting(setting, value) {
     if (setting === 'swapChannels') {
         device().swapChannels = !!value;
         return;
@@ -297,7 +297,7 @@ function updateTwoBSetting(setting, value) {
 }
 
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initTwoBUI);
+    document.addEventListener('DOMContentLoaded', initTwoBridgeUI);
 } else {
-    initTwoBUI();
+    initTwoBridgeUI();
 }

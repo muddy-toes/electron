@@ -310,6 +310,20 @@ test("security.contentSecurityPolicy: false sends no Content-Security-Policy, ke
     assert.match(started.log(), /Content-Security-Policy is off/);
 });
 
+test('a device the config leaves off has no panel, no script and no way to fetch either', async () => {
+    const started = await startServer({ features: {} });
+    try {
+        const player = await (await fetch(`${started.base}/player/play/solo/`)).text();
+        for (const name of ['coyote', 'twobridge']) {
+            assert.doesNotMatch(player, new RegExp(`id="${name}-(panel|toggler)"`), `${name} on the player page`);
+            assert.doesNotMatch(player, new RegExp(`/js/devices/${name}/ui\\.js`), `${name} script on the player page`);
+            assert.equal((await fetch(`${started.base}/devices/${name}`)).status, 404, `/devices/${name}`);
+        }
+    } finally {
+        await stopServer(started.child);
+    }
+});
+
 test("pages come in the theme picked in the cookie, or else in the system's", async () => {
     const media = async (cookie) => {
         const res = await fetch(`${base}/`, { headers: cookie ? { cookie } : {} });

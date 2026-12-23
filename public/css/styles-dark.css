@@ -328,7 +328,7 @@ html .ui-button.ui-state-disabled:active {
 }
 
 
-/* The device panels (Coyote, 2B) on the page's dark greys, keeping their brown accent */
+/* The device panels (Coyote, TwoBridge) on the page's dark greys, keeping their brown accent */
 .coyote-toggler {
     background-color: #303030;
     color: #e0c0a0;
@@ -363,7 +363,7 @@ html .ui-button.ui-state-disabled:active {
 .coyote-panel .device-hint,
 .coyote-panel .coyote-freq-divider,
 .coyote-panel .coyote-freq-note,
-.twob-panel .twob-facts {
+.twobridge-panel .twobridge-facts {
     color: #c0a080;
 }
 
@@ -385,21 +385,21 @@ html .ui-button.ui-state-disabled:active {
 }
 
 .coyote-panel .coyote-browser-warning,
-.twob-panel .twob-mode[data-tone="warn"] {
+.twobridge-panel .twobridge-mode[data-tone="warn"] {
     background: #3a3000;
     color: #ffd966;
 }
 
-.twob-panel .twob-mode[data-tone="ok"] {
+.twobridge-panel .twobridge-mode[data-tone="ok"] {
     background: #0f3a1a;
     color: #8fd9a0;
 }
 
-.twob-panel .twob-dial .track {
+.twobridge-panel .twobridge-dial .track {
     stroke: rgba(224, 192, 160, 0.2);
 }
 
-.twob-panel .twob-dial text {
+.twobridge-panel .twobridge-dial text {
     fill: #e0c0a0;
 }
 

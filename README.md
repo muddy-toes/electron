@@ -172,9 +172,9 @@ Besides the audio output, the player can drive an e-stim device directly from th
 
 Enable `coyote` in config.js to support direct Bluetooth connection to DG-Lab Coyote V2 and V3 devices (Web Bluetooth).
 
-## TwoBridge (2B)
+## TwoBridge
 
-Enable `twobridge` in config.js to support a 2B connected over USB (Web Serial). It needs a 2B running the TwoBridge replacement firmware; a 2B on its original firmware is refused.
+Enable `twobridge` in config.js to support a TwoBridge connected over USB (Web Serial): a box running the TwoBridge replacement firmware. A box on its original firmware is refused.
 
 The box's own knobs set the maximum, and the page sends each channel as a share of its knob. Output starts only once the box is in Bridge mode and Start output is pressed; E-STOP or Escape ends it, and so does a pulled cable or a stalled connection.
 

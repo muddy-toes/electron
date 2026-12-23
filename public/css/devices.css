@@ -442,53 +442,53 @@
     margin: 15px 0 0;
 }
 
-/* The 2B panel's own parts: the box's mode, its knobs, what ended a connection */
+/* The TwoBridge panel's own parts: the box's mode, its knobs, what ended a connection */
 
-.twob-panel .twob-dot {
+.twobridge-panel .twobridge-dot {
     width: 9px;
     height: 9px;
     border-radius: 50%;
     display: inline-block;
 }
 
-.twob-panel .twob-dot[data-tone="ok"] {
+.twobridge-panel .twobridge-dot[data-tone="ok"] {
     background: #28a745;
 }
 
-.twob-panel .twob-dot[data-tone="warn"] {
+.twobridge-panel .twobridge-dot[data-tone="warn"] {
     background: #ffc107;
 }
 
-.twob-panel .twob-status {
+.twobridge-panel .twobridge-status {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
 }
 
-.twob-panel .twob-facts {
+.twobridge-panel .twobridge-facts {
     font-size: 13px;
     color: #8a6040;
 }
 
-.twob-panel .twob-mode {
+.twobridge-panel .twobridge-mode {
     font-size: 12px;
     font-weight: bold;
     padding: 2px 8px;
     border-radius: 10px;
 }
 
-.twob-panel .twob-mode[data-tone="ok"] {
+.twobridge-panel .twobridge-mode[data-tone="ok"] {
     background: #d4edda;
     color: #1e6b30;
 }
 
-.twob-panel .twob-mode[data-tone="warn"] {
+.twobridge-panel .twobridge-mode[data-tone="warn"] {
     background: #fff3cd;
     color: #856404;
 }
 
-.twob-panel .twob-ended {
+.twobridge-panel .twobridge-ended {
     margin: 15px 0 0;
     display: flex;
     align-items: center;
@@ -496,33 +496,33 @@
     gap: 15px;
 }
 
-.twob-panel .twob-ended .coyote-scan-btn {
+.twobridge-panel .twobridge-ended .coyote-scan-btn {
     flex: none;
 }
 
-.twob-panel .twob-device {
+.twobridge-panel .twobridge-device {
     margin-bottom: 15px;
 }
 
-.twob-panel .twob-dials {
+.twobridge-panel .twobridge-dials {
     display: flex;
     justify-content: flex-start;
     gap: 30px;
 }
 
-.twob-panel .twob-dial {
+.twobridge-panel .twobridge-dial {
     display: flex;
     flex-direction: column;
     align-items: center;
     font-weight: bold;
 }
 
-.twob-panel .twob-dial svg {
+.twobridge-panel .twobridge-dial svg {
     width: 76px;
     height: 76px;
 }
 
-.twob-panel .twob-dial circle {
+.twobridge-panel .twobridge-dial circle {
     fill: none;
     stroke-width: 8;
     stroke-linecap: round;
@@ -530,36 +530,36 @@
     transform-origin: 50% 50%;
 }
 
-.twob-panel .twob-dial .track {
+.twobridge-panel .twobridge-dial .track {
     stroke: rgba(181, 112, 48, 0.25);
     stroke-dasharray: 188.5 251.3;
 }
 
-.twob-panel .twob-dial .value {
+.twobridge-panel .twobridge-dial .value {
     stroke: #b57030;
 }
 
-.twob-panel .twob-dial text {
+.twobridge-panel .twobridge-dial text {
     text-anchor: middle;
     font-size: 22px;
     font-weight: bold;
     fill: #704020;
 }
 
-.twob-panel .twob-letter {
+.twobridge-panel .twobridge-letter {
     font-weight: bold;
     width: 1em;
 }
 
 /* The volume box's heading, with Swap A/B on its right */
-.twob-panel .twob-volume-head {
+.twobridge-panel .twobridge-volume-head {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: 10px;
 }
 
-.twob-panel .coyote-setting .twob-swap {
+.twobridge-panel .coyote-setting .twobridge-swap {
     display: flex;
     align-items: center;
     gap: 6px;
