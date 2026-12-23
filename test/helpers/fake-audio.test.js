@@ -176,6 +176,191 @@ test('a source is silent before its start and from its stop', () => {
     assert.equal(ctx.signalAt(gain, 1.06), 1);
 });
 
+test('a param refuses a time before its last cancel, as rampGain cancels, and reads on from it', () => {
+    const ctx = new FakeAudioContext();
+    const source = ctx.createOscillator();
+    source.start(0);
+    ctx.sourceValues.set(source, 1);
+    const gain = ctx.createGain();
+    source.connect(gain);
+    gain.gain.setValueAtTime(0, 0);
+    gain.gain.linearRampToValueAtTime(1, 1);
+    near(ctx.signalAt(gain, 0.25), 0.25, 'before the cancel');
+
+    ctx._time = 0.5;
+    gain.gain.cancelScheduledValues(0.5);
+    gain.gain.setValueAtTime(0.5, 0.5);
+    gain.gain.linearRampToValueAtTime(0, 1.5);
+
+    assert.throws(() => ctx.signalAt(gain, 0.25), /Cannot evaluate gain\.gain at 0\.25.*0\.5/);
+    assert.equal(ctx.signalAt(gain, 0.5), 0.5);
+    near(ctx.signalAt(gain, 1), 0.25, 'after the cancel');
+    assert.equal(gain.gain.value, 0.5, '.value still reads');
+});
+
+test('a cancel at a past time and a cancel and hold refuse earlier times; an event set in the past plays from now', () => {
+    const ctx = new FakeAudioContext();
+    const source = ctx.createOscillator();
+    source.start(0);
+    ctx.sourceValues.set(source, 1);
+    const ramp = () => {
+        const gain = ctx.createGain();
+        source.connect(gain);
+        gain.gain.setValueAtTime(0, 0);
+        gain.gain.linearRampToValueAtTime(1, 10);
+        return gain;
+    };
+    const [cancelled, held, late] = [ramp(), ramp(), ramp()];
+    const flat = ctx.createGain();
+    source.connect(flat);
+    flat.gain.setValueAtTime(0.4, 0);
+    ctx._time = 5;
+
+    // A cancel from 0 at 5 erased what was played from 0 to 5: 5 is the first known time
+    cancelled.gain.cancelScheduledValues(0);
+    assert.throws(() => ctx.signalAt(cancelled, 3), /Cannot evaluate gain\.gain at 3/);
+    assert.equal(ctx.signalAt(cancelled, 5), 0);
+
+    // A cancel and hold at a future 7 drops the ramp's course from 0 to 7
+    held.gain.cancelAndHoldAtTime(7);
+    assert.throws(() => ctx.signalAt(held, 3), /Cannot evaluate gain\.gain at 3/);
+    assert.throws(() => ctx.signalAt(held, 6), /Cannot evaluate gain\.gain at 6/);
+    near(ctx.signalAt(held, 7), 0.7, 'held at 7');
+    near(ctx.signalAt(held, 9), 0.7, 'still held');
+
+    // An event set in the past plays from now, as in a browser. Filed ahead of the ramp's end it
+    // moves the ramp's start, and the ramp as played is lost.
+    late.gain.setValueAtTime(0.2, 1);
+    assert.throws(() => ctx.signalAt(late, 3), /Cannot evaluate gain\.gain at 3/);
+    assert.equal(ctx.signalAt(late, 5), 0.2);
+    near(ctx.signalAt(late, 7.5), 0.6, 'ramping on from 0.2 at 5');
+
+    // Filed after everything else it leaves the past alone
+    flat.gain.setValueAtTime(0.9, 1);
+    assert.equal(ctx.signalAt(flat, 3), 0.4);
+    assert.equal(ctx.signalAt(flat, 5), 0.9);
+});
+
+test('a start or stop timed in the past counts from the call, and the recorded times are kept', () => {
+    const ctx = new FakeAudioContext();
+    const events = [];
+    ctx.onEvent((event) => {
+        if (event.type === 'start' || event.type === 'stop') events.push([event.type, event.at]);
+    });
+    ctx._time = 5;
+    const early = ctx.createOscillator();
+    ctx.sourceValues.set(early, 1);
+    early.start(0);
+    assert.equal(early.started, 0);
+    assert.equal(ctx.signalAt(early, 3), 0);
+    assert.equal(ctx.signalAt(early, 5), 1);
+
+    const late = ctx.createOscillator();
+    ctx.sourceValues.set(late, 1);
+    late.start(5);
+    ctx._time = 6;
+    late.stop(0);
+    assert.equal(late.stopped, 0);
+    assert.equal(ctx.signalAt(late, 5.5), 1);
+    assert.equal(ctx.signalAt(late, 6), 0);
+
+    // A source that has stopped stays stopped: a second stop() cannot bring back its past
+    const ended = ctx.createOscillator();
+    ctx.sourceValues.set(ended, 1);
+    ended.start(6);
+    ended.stop(7);
+    ctx._time = 8;
+    ended.stop(9);
+    assert.equal(ctx.signalAt(ended, 6.5), 1);
+    assert.equal(ctx.signalAt(ended, 7.5), 0);
+    assert.equal(ctx.signalAt(ended, 8.5), 0);
+
+    assert.deepEqual(events, [['start', 0], ['start', 5], ['stop', 0], ['start', 6], ['stop', 7], ['stop', 9]]);
+});
+
+test('a connection counts from when it was made until it was undone', () => {
+    const ctx = new FakeAudioContext();
+    const source = ctx.createOscillator();
+    source.start(0);
+    ctx.sourceValues.set(source, 1);
+    const gain = ctx.createGain();
+    ctx._time = 1;
+    source.connect(gain);
+    ctx._time = 2;
+    source.disconnect(gain);
+    ctx._time = 3;
+    source.connect(gain);
+    ctx._time = 4;
+    source.disconnect();
+
+    assert.equal(ctx.signalAt(gain, 0.5), 0);
+    assert.equal(ctx.signalAt(gain, 1), 1);
+    assert.equal(ctx.signalAt(gain, 2), 0);
+    assert.equal(ctx.signalAt(gain, 3.5), 1);
+    assert.equal(ctx.signalAt(gain, 4), 0);
+});
+
+test('a panner with anything connected to its pan throws', () => {
+    const ctx = new FakeAudioContext();
+    const source = ctx.createOscillator();
+    source.start(0);
+    ctx.sourceValues.set(source, 1);
+    const panner = ctx.createStereoPanner();
+    source.connect(panner);
+    const mod = ctx.createOscillator();
+    mod.start(0);
+    ctx.sourceValues.set(mod, 0);
+    mod.connect(panner.pan);
+
+    assert.throws(() => ctx.signalAt(panner, 0), { message: 'Unmodelled input to stereoPanner.pan' });
+    mod.disconnect(panner.pan);
+    near(ctx.signalAt(panner, 0), Math.SQRT1_2, 'with the input gone');
+});
+
+test('a pan other than -1, 0 or 1 throws', () => {
+    const ctx = new FakeAudioContext();
+    const source = ctx.createOscillator();
+    source.start(0);
+    ctx.sourceValues.set(source, 1);
+    const panner = ctx.createStereoPanner();
+    source.connect(panner);
+    panner.pan.setValueAtTime(0.5, 0);
+    assert.throws(() => ctx.signalAt(panner, 0), { message: 'Unmodelled pan 0.5' });
+
+    panner.pan.setValueAtTime(-1, 1);
+    panner.pan.linearRampToValueAtTime(1, 2);
+    assert.equal(ctx.signalAt(panner, 1), 1);
+    near(ctx.signalAt(panner, 1.5), Math.SQRT1_2, 'centred on the way');
+    assert.throws(() => ctx.signalAt(panner, 1.25), { message: 'Unmodelled pan -0.5' });
+    assert.equal(ctx.signalAt(panner, 2), 1);
+
+    panner.pan.setValueAtTime(2, 3);
+    assert.throws(() => ctx.signalAt(panner, 3), { message: 'Unmodelled pan 2' });
+});
+
+test('on a page: an oscillator sounding into the channel without a value throws', async () => {
+    const page = await loadPlayer({ mode: 'play', sessId: 'stray' });
+    const { socket, clock, $ } = page;
+    $('#initialize-audio a').trigger('click');
+    clock.advance(0);
+    socket.receive('left', channel({ volume: 50, amType: 'sine', amDepth: 40, amFreq: 2 }));
+    clock.advance(1000);
+    const audio = page.module('/js/player/audio.js');
+    const ctx = audio.leftOsc.envelope.context;
+
+    const stray = ctx.createOscillator();
+    ctx.sourceValues.set(stray, 0.3);
+    stray.connect(audio.leftOsc.output.gain);
+    stray.start(ctx.currentTime);
+    assert.throws(() => channelLevelFromGraph(page, 'left', { w1: 1 }), /oscillator .*no value/);
+
+    stray.stop(ctx.currentTime);
+    near(channelLevelFromGraph(page, 'left', { w1: 1 }), 0.5 + Math.SQRT1_2 * 0.4, 'once it has stopped');
+
+    assert.deepEqual(page.errors, []);
+    page.close();
+});
+
 test('on a page: a centred AM reaches the volume gain at 0.71', async () => {
     const page = await loadPlayer({ mode: 'play', sessId: 'amlevel' });
     const { socket, clock, $ } = page;

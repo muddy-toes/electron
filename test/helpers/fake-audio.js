@@ -16,6 +16,9 @@ class FakeAudioParam {
         this.automationRate = 'a-rate';
         this._base = value;
         this._events = [];
+        // Before this time the schedule has been rewritten, by a cancel or by an event filed ahead
+        // of a later one, so what the param played then is not known
+        this._knownFrom = -Infinity;
     }
 
     get value() {
@@ -54,12 +57,32 @@ class FakeAudioParam {
         return value;
     }
 
+    _forgetBefore(time) {
+        this._knownFrom = Math.max(this._knownFrom, Number(time) || 0, this.context.currentTime);
+    }
+
+    // The value at `t` for the evaluator, which refuses a time whose schedule was rewritten
+    _evaluateAt(t) {
+        if (t < this._knownFrom) {
+            const where = `${this.owner ? this.owner.kind : 'param'}.${this.name}`;
+            throw new Error(
+                `Cannot evaluate ${where} at ${t}: its schedule was rewritten at ${this._knownFrom}, `
+                    + 'so what it played before then is not known',
+            );
+        }
+        return this._valueAt(t);
+    }
+
     _add(op, value, time, extra = {}) {
-        const event = { op, value: Number(value), time: Math.max(0, Number(time) || 0), ...extra };
+        const at = Math.max(0, Number(time) || 0);
+        // A browser plays an event timed in the past from now; the log keeps the time it was given
+        const event = { op, value: Number(value), time: Math.max(at, this.context.currentTime), ...extra };
         let i = this._events.length;
         while (i > 0 && this._events[i - 1].time > event.time) i--;
+        // Filed before a later event, it changes the course toward that event, played or not
+        if (i < this._events.length) this._forgetBefore(this.context.currentTime);
         this._events.splice(i, 0, event);
-        this.context._emit({ type: 'param', target: this, op, value: event.value, at: event.time, ...extra });
+        this.context._emit({ type: 'param', target: this, op, value: event.value, at, ...extra });
         return this;
     }
 
@@ -87,6 +110,7 @@ class FakeAudioParam {
         const held = this._valueAt(Math.min(time, this.context.currentTime));
         this._events = this._events.filter((e) => e.time < time);
         if (this._events.length === 0) this._base = held;
+        this._forgetBefore(time);
         this.context._emit({ type: 'param', target: this, op: 'cancel', at: Number(time) });
         return this;
     }
@@ -95,6 +119,7 @@ class FakeAudioParam {
         const held = this._valueAt(time);
         this._events = this._events.filter((e) => e.time < time);
         this._events.push({ op: 'set', value: held, time: Number(time) });
+        this._forgetBefore(time);
         this.context._emit({ type: 'param', target: this, op: 'cancelAndHold', at: Number(time) });
         return this;
     }
@@ -115,10 +140,21 @@ class FakeAudioNode {
         Object.assign(this, extra);
         this._listeners = {};
         this._outputs = new Set();
+        // Every connection's span, { destination, from, until }, so a past time sees the wiring it had
+        this._links = [];
         context._nodes.add(this);
     }
 
+    _unlink(destination) {
+        for (const link of this._links) {
+            if (link.destination === destination && link.until === null) link.until = this.context.currentTime;
+        }
+    }
+
     connect(destination, output, input) {
+        if (!this._outputs.has(destination)) {
+            this._links.push({ destination, from: this.context.currentTime, until: null });
+        }
         this._outputs.add(destination);
         this.context._emit({ type: 'connect', target: this, destination });
         return destination instanceof FakeAudioNode ? destination : undefined;
@@ -130,7 +166,9 @@ class FakeAudioNode {
                 throw new DOMException('The given destination is not connected', 'InvalidAccessError');
             }
             this._outputs.delete(destination);
+            this._unlink(destination);
         } else {
+            for (const output of this._outputs) this._unlink(output);
             this._outputs.clear();
         }
         this.context._emit({ type: 'disconnect', target: this, destination });
@@ -163,16 +201,27 @@ class FakeScheduledSource extends FakeAudioNode {
         this.onended = null;
         this.started = null;
         this.stopped = null;
+        // When the source sounds, for the evaluator: a time in the past means now, as in a browser
+        this._startsAt = null;
+        this._stopsAt = null;
     }
 
     start(when = 0) {
         this.started = Number(when) || 0;
+        this._startsAt = Math.max(this.started, this.context.currentTime);
         this.context._emit({ type: 'start', target: this, at: this.started });
     }
 
     stop(when = 0) {
         this.stopped = Number(when) || 0;
+        // A source that has already stopped stays stopped
+        const now = this.context.currentTime;
+        if (this._stopsAt === null || this._stopsAt > now) this._stopsAt = Math.max(this.stopped, now);
         this.context._emit({ type: 'stop', target: this, at: this.stopped });
+    }
+
+    _soundingAt(t) {
+        return this._startsAt !== null && t >= this._startsAt && (this._stopsAt === null || t < this._stopsAt);
     }
 }
 
@@ -275,32 +324,41 @@ class FakeAudioContext {
         return this._time;
     }
 
+    // The nodes connected to `target`, a node or an AudioParam, at time `t`
+    _feedersAt(target, t) {
+        const feeders = [];
+        for (const source of this._nodes) {
+            const linked = source._links.some((link) =>
+                link.destination === target && link.from <= t && (link.until === null || t < link.until)
+            );
+            if (linked) feeders.push(source);
+        }
+        return feeders;
+    }
+
     _signalInto(target, t) {
         let sum = 0;
-        for (const source of this._nodes) {
-            if (source._outputs.has(target)) sum += this.signalAt(source, t);
-        }
+        for (const source of this._feedersAt(target, t)) sum += this.signalAt(source, t);
         return sum;
     }
 
     signalAt(node, t = this.currentTime) {
         if (node.kind === 'oscillator') {
-            if (node.started === null || node.started === undefined || t < node.started) return 0;
-            if (node.stopped !== null && node.stopped !== undefined && t >= node.stopped) return 0;
+            if (!node._soundingAt(t)) return 0;
             return this.sourceValues.get(node) ?? 0;
         }
         if (node.kind === 'gain') {
             const input = this._signalInto(node, t);
-            const gain = node.gain._valueAt(t) + this._signalInto(node.gain, t);
+            const gain = node.gain._evaluateAt(t) + this._signalInto(node.gain, t);
             return input * gain;
         }
         if (node.kind === 'stereoPanner') {
+            if (this._feedersAt(node.pan, t).length > 0) throw new Error('Unmodelled input to stereoPanner.pan');
             const input = this._signalInto(node, t);
-            const pan = node.pan._valueAt(t);
-            if (pan <= -1 || pan >= 1) return input;
+            const pan = node.pan._evaluateAt(t);
+            if (pan === -1 || pan === 1) return input;
             if (pan === 0) return input * Math.SQRT1_2;
-            const angle = ((pan + 1) * Math.PI) / 4;
-            return input * Math.max(Math.cos(angle), Math.sin(angle));
+            throw new Error(`Unmodelled pan ${pan}`);
         }
         if (node.kind === 'analyser') return this._signalInto(node, t);
         throw new Error(`Unmodelled node ${node.kind}`);
