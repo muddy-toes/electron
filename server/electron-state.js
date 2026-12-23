@@ -7,6 +7,9 @@ const AutomatedDriver = require('./automated-driver.js');
 const PlaylistDriver = require('./playlist-driver.js');
 const { appPath, logger, validSessId } = require('./utils.js');
 const { usesProMode } = require('../shared/pro-mode.js');
+const { knownModes, modeOf } = require('../shared/am-modes.js');
+
+const KNOWN_AM_MODES = new Set(knownModes());
 
 const channels = ['left', 'right', 'pain-left', 'pain-right', 'bottle'];
 
@@ -49,6 +52,7 @@ class ElectronState {
         this.trafficLights = Object.create(null); // dictionary binding sockets to red / yellow / green traffic lights
         this.emojiResponses = Object.create(null); // dictionary binding sockets to emoji responses
         this.driverGrace = Object.create(null); // timers of sessions whose driver may still reconnect
+        this.declaredModesBySocket = new WeakMap(); // the AM modes each socket's page declared it plays
 
         logger('[] startup');
         if (this.config.verbose) logger('[] verbose logging enabled');
@@ -386,6 +390,47 @@ class ElectronState {
 
     getDriverSocket(sessId) {
         return this.driverSockets[sessId];
+    }
+
+    // The modes a page says it can play: at most eight known ids, and always Fixed.
+    // Anything else, or no declaration at all, is Fixed only.
+    declareModes(socket, declaration) {
+        let modes = new Set(['fixed']);
+        if (Array.isArray(declaration) && declaration.length <= 8) {
+            let allKnown = true;
+            for (let i = 0; i < declaration.length; i++) {
+                if (!KNOWN_AM_MODES.has(declaration[i])) {
+                    allKnown = false;
+                    break;
+                }
+            }
+            if (allKnown) modes = new Set([...declaration, 'fixed']);
+        }
+        this.declaredModesBySocket.set(socket, modes);
+    }
+
+    declaredModes(socket) {
+        return this.declaredModesBySocket.get(socket) ?? new Set(['fixed']);
+    }
+
+    // Sends a channel update to the sockets, cutting off any page that cannot play its
+    // mode after the loop: one page's disconnect cannot make the next miss the update.
+    emitChannel(sessId, channel, message, sockets = this.getRiderSockets(sessId)) {
+        const mode = modeOf(message?.amMode);
+        const outdated = [];
+        for (const socket of [...sockets]) {
+            const declared = typeof this.declaredModes === 'function'
+                ? this.declaredModes(socket)
+                : new Set(['fixed']);
+            if (!declared.has(mode)) {
+                const isDriver = typeof this.getDriverSocket === 'function' && this.getDriverSocket(sessId) === socket;
+                socket.emit(isDriver ? 'driverRejected' : 'riderRejected', { reason: 'outdated' });
+                outdated.push(socket);
+                continue;
+            }
+            socket.emit(channel, message);
+        }
+        for (const socket of outdated) socket.disconnect(true);
     }
 
     // One transaction: one commit, rather than one for each of its writes

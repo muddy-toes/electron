@@ -6,9 +6,9 @@
 
 import { modeOf } from '/shared/am-modes.js';
 import { CHANNEL_LIMITS } from '/shared/limits.js';
-import { applyChanges, refreshControls, stopChannel } from './channels.js';
+import * as channels from './channels.js';
 
-export const PLAYS_AM_MODES = Object.freeze(['fixed']);
+export const PLAYS_AM_MODES = Object.freeze([...(channels.PLAYABLE_AM_MODES ?? ['fixed'])]);
 
 // A field's value held to its range in shared/limits.js
 function clamp(value, [min, max]) {
@@ -35,7 +35,7 @@ export function followChannelUpdates(session, mayPlay) {
             const mode = modeOf(msg.amMode);
             if (mode === null || !PLAYS_AM_MODES.includes(mode)) {
                 session.playing[channel] = false;
-                stopChannel(channel);
+                channels.stopChannel(channel);
                 return;
             }
 
@@ -58,12 +58,12 @@ export function followChannelUpdates(session, mayPlay) {
             const ton_current = parseFloat($channelCol.find('input[name="ton"]').val());
             $channelCol.find('input[name="toff"]').val(clamp(msg.tOff, CHANNEL_LIMITS.tOff));
             $channelCol.find('input[name="tatt"]').val(clamp(msg.tAtt, [0, ton_current]));
-            refreshControls(channel);
+            channels.refreshControls(channel);
             session.playing[channel] = !!msg.active;
             if (msg.active) {
-                applyChanges(channel);
+                channels.applyChanges(channel);
             } else {
-                stopChannel(channel);
+                channels.stopChannel(channel);
             }
         });
     });

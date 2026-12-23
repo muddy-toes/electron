@@ -209,12 +209,15 @@ function takeModuleScripts(html) {
 
 // The modules from each entry on, read from public/ and linked in context, into `modules`,
 // by URL
-async function linkModules(context, entries, modules) {
+async function linkModules(context, entries, modules, moduleOverrides = {}) {
     const load = (url) => {
         if (!modules.has(url)) {
             const pathname = decodeURIComponent(new URL(url).pathname);
             const file = path.join(pathname.startsWith('/shared/') ? ROOT : PUBLIC, pathname);
-            modules.set(url, new vm.SourceTextModule(fs.readFileSync(file, 'utf8'), { context, identifier: url }));
+            const source = Object.hasOwn(moduleOverrides, pathname)
+                ? moduleOverrides[pathname]
+                : fs.readFileSync(file, 'utf8');
+            modules.set(url, new vm.SourceTextModule(source, { context, identifier: url }));
         }
         return modules.get(url);
     };
@@ -231,7 +234,14 @@ async function linkModules(context, entries, modules) {
 // fake socket and the log, which only holds what happened after the page had loaded
 // unless `fromStart`.
 async function loadPlayer(
-    { mode = 'play', sessId = 'reference1', features = {}, amMode = 'fixed', fromStart = false } = {},
+    {
+        mode = 'play',
+        sessId = 'reference1',
+        features = {},
+        amMode = 'fixed',
+        fromStart = false,
+        moduleOverrides = {},
+    } = {},
 ) {
     const lines = [];
     const errors = [];
@@ -255,7 +265,7 @@ async function loadPlayer(
     // body runs as evaluate() is called, so they run in order and before the next script.
     const runModules = requestInterceptor(async (request) => {
         if (new URL(request.url).pathname !== RUN_MODULES) return undefined;
-        const roots = await linkModules(dom.getInternalVMContext(), entries, modules);
+        const roots = await linkModules(dom.getInternalVMContext(), entries, modules, moduleOverrides);
         dom.window.__runModules = () => {
             for (const module of roots) {
                 module.evaluate().catch((e) => errors.push(e.stack || String(e)));

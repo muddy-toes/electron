@@ -179,9 +179,7 @@ module.exports = function (electronState) {
             const last = electronState.getLastMessage(msg.sessId, channel)?.message ?? null;
             const stop = electronState.forRiders(refusalStop(last));
             electronState.storeLastMessage(msg.sessId, channel, stop);
-            electronState.getRiderSockets(msg.sessId).forEach((s) => {
-                s.emit(channel, stop);
-            });
+            electronState.emitChannel(msg.sessId, channel, stop);
             socket.emit('channelRefused', { channel, reason: 'amMode' });
             if (refusals++ % 100 === 0) {
                 // never String() a non-string: its toString may be anything, or not callable
@@ -208,11 +206,18 @@ module.exports = function (electronState) {
             // As they stand now: a ramp the driver started has moved on since
             const now = Date.now();
             if (lastLeft !== undefined && lastLeft !== null) {
-                to.emit('left', channelMessageAfter(lastLeft.message, now - lastLeft.at));
+                electronState.emitChannel(sessId, 'left', channelMessageAfter(lastLeft.message, now - lastLeft.at), [
+                    to,
+                ]);
             }
 
             if (lastRight !== undefined && lastRight !== null) {
-                to.emit('right', channelMessageAfter(lastRight.message, now - lastRight.at));
+                electronState.emitChannel(
+                    sessId,
+                    'right',
+                    channelMessageAfter(lastRight.message, now - lastRight.at),
+                    [to],
+                );
             }
 
             if (electronState.getVerbose()) {
@@ -266,6 +271,7 @@ module.exports = function (electronState) {
         // (or an automated session)
         on('registerRider', (msg) => {
             const sessId = msg.sessId;
+            electronState.declareModes(socket, msg.amModes);
             if (!electronState.sessionActive(sessId)) {
                 // this session doesn't exist, apparently
                 socket.emit('riderRejected');
@@ -302,6 +308,7 @@ module.exports = function (electronState) {
         // else is already driving this session!
         on('registerDriver', (msg) => {
             const sessId = msg.sessId;
+            electronState.declareModes(socket, msg.amModes);
             logger('[%s] User request to drive', sessId);
 
             // Why, so the page can say: 'invalid', 'sessionLimit', or 'driven' by someone else
@@ -547,9 +554,7 @@ module.exports = function (electronState) {
             // store the current status of the left channel for the future
             electronState.storeLastMessage(msg.sessId, 'left', update);
             // send real time updates to all riders
-            electronState.getRiderSockets(msg.sessId).forEach((s) => {
-                s.emit('left', update);
-            });
+            electronState.emitChannel(msg.sessId, 'left', update);
         });
 
         // ====== right ======
@@ -570,9 +575,7 @@ module.exports = function (electronState) {
             // store the current status of the right channel for the future
             electronState.storeLastMessage(msg.sessId, 'right', update);
             // send real time updates to all riders
-            electronState.getRiderSockets(msg.sessId).forEach((s) => {
-                s.emit('right', update);
-            });
+            electronState.emitChannel(msg.sessId, 'right', update);
         });
 
         // ====== pain-left ======

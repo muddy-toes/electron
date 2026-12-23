@@ -10,6 +10,7 @@ import { highlightDriveInfo } from './bottle.js';
 import { transientMessage } from './session.js';
 import { camUrlList, features } from '../page-settings.js';
 import { advertise, noteRegistration } from './live-mode.js';
+import * as updates from './channel-updates.js';
 import { showPromode } from '../pro-mode.js';
 
 // ---------------------------------------------------------------------------
@@ -58,7 +59,11 @@ export class Driver {
             );
         }
         noteRegistration();
-        socket.emit('registerDriver', { sessId, driverToken: localStorage.getItem(tokenKey) || undefined });
+        socket.emit('registerDriver', {
+            sessId,
+            driverToken: localStorage.getItem(tokenKey) || undefined,
+            amModes: updates.PLAYS_AM_MODES ?? ['fixed'],
+        });
 
         socket.on('amModes', (payload) => advertise(payload));
 
@@ -99,6 +104,7 @@ export class Driver {
                 sessionLimit:
                     'Too many new sessions were started from your address in the last hour. Please try again later, or drive one you already started.',
                 driven: 'Someone else is already driving this session. Please create a new one.',
+                outdated: 'This page is out of date. Please reload it.',
             };
             const reason = reasons[msg?.reason] || reasons.driven;
             $('#status-message').append(
@@ -203,7 +209,12 @@ export class Driver {
         socket.on('connect', () => {
             if (window.console) console.log('Reconnected, registering again as driver');
             noteRegistration();
-            socket.emit('registerDriver', { sessId, driverToken: session.driverToken, resume: true });
+            socket.emit('registerDriver', {
+                sessId,
+                driverToken: session.driverToken,
+                resume: true,
+                amModes: updates.PLAYS_AM_MODES ?? ['fixed'],
+            });
         });
 
         // This is the driver updateFlags, there is another for riders

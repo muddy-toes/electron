@@ -57,6 +57,16 @@ function scriptUsesPromode(script) {
     return false;
 }
 
+// A channel update through the state's emitChannel; a minimal test state without the
+// method uses ElectronState's, with no declarations (Fixed only) as a legacy page has.
+function emitChannel(electronState, sessId, channel, message) {
+    if (typeof electronState.emitChannel === 'function') {
+        electronState.emitChannel(sessId, channel, message);
+        return;
+    }
+    require('./electron-state.js').prototype.emitChannel.call(electronState, sessId, channel, message);
+}
+
 // A copy of list in random order, each order as likely as any other (Fisher-Yates).
 // Sorting with a random comparison favoured some orders over others.
 function shuffled(list) {
@@ -408,9 +418,13 @@ class PlaylistDriver {
                         delete cleaned.sessId;
                         electronState.storeLastMessage(sessId, ch, cleaned);
                         const update = electronState.forRiders(cleaned);
-                        electronState.getRiderSockets(sessId).forEach((s) => {
-                            s.emit(ch, update);
-                        });
+                        if (ch === 'left' || ch === 'right') {
+                            emitChannel(electronState, sessId, ch, update);
+                        } else {
+                            electronState.getRiderSockets(sessId).forEach((s) => {
+                                s.emit(ch, update);
+                            });
+                        }
                     }
                 }
             });

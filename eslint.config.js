@@ -87,7 +87,7 @@ const moduleScripts = [
 ];
 
 module.exports = [
-    { ignores: ['node_modules/', 'public/js/vendor/', 'claude-tmp/'] },
+    { ignores: ['node_modules/', 'public/js/vendor/', 'test/fixtures/legacy/', 'claude-tmp/'] },
     js.configs.recommended,
     {
         files: ['**/*.js'],

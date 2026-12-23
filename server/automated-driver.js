@@ -194,9 +194,7 @@ class AutomatedDriver {
             rampRate: 0,
         };
 
-        electronState.getRiderSockets(this.sessId).forEach((s) => {
-            s.emit(channelName, msg);
-        });
+        electronState.emitChannel(this.sessId, channelName, msg);
         electronState.storeLastMessage(this.sessId, channelName, msg);
     }
 
@@ -218,9 +216,7 @@ class AutomatedDriver {
             rampRate: 1,
         };
 
-        electronState.getRiderSockets(this.sessId).forEach((s) => {
-            s.emit(channelName, msg);
-        });
+        electronState.emitChannel(this.sessId, channelName, msg);
         electronState.storeLastMessage(this.sessId, channelName, msg);
     }
 

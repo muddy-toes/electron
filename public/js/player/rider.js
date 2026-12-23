@@ -6,6 +6,7 @@
  */
 
 import { executePain, stopChannel } from './channels.js';
+import * as updates from './channel-updates.js';
 import { camUrlList, features } from '../page-settings.js';
 
 // How long a rider plays on without the server, through a network blip, before both
@@ -50,7 +51,7 @@ export class Rider {
             this.#linkLostTimer = null;
             if (this.#connectedBefore) {
                 if (window.console) console.log('Reconnected, re-registering with session...');
-                socket.emit('registerRider', { sessId });
+                socket.emit('registerRider', { sessId, amModes: updates.PLAYS_AM_MODES ?? ['fixed'] });
                 if (this.riding) socket.emit('requestLast', { sessId });
                 $(window).trigger('traffic-light');
                 if (this.#currentEmoji) socket.emit('emojiResponse', { sessId, emoji: this.#currentEmoji });
@@ -67,7 +68,7 @@ export class Rider {
         $('#status-message').html(
             `<p>Joined session with Session ID ${sessId}. To start riding, click the button below.</p>`,
         );
-        socket.emit('registerRider', { sessId });
+        socket.emit('registerRider', { sessId, amModes: updates.PLAYS_AM_MODES ?? ['fixed'] });
         // Turned away on joining, or on joining again after a reconnect: the session has
         // ended meanwhile. A rider who was riding is stopped, since nothing can change or
         // stop their channels any more; they played on, for good.
