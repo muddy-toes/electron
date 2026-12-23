@@ -175,6 +175,12 @@ export class ScriptPlayer {
             let at = stepAfter(step['message'], since);
             const fadeSecs = Math.abs(parseFloat(at['volume']) - current_vol) / rate || 0;
             at = stepAfter(step['message'], since + fadeSecs * 1000);
+            // A stopped channel whose step fades to a stop, and has got to its target,
+            // stays stopped: faded up to it, it played on at the target for every rider
+            if (
+                !playing && transportOptions(step['message']).stopAtTarget &&
+                parseFloat(at['volume']) === parseFloat(at['rampTarget'])
+            ) return;
             if (at['rampRate'] > 0) this.#resumedRamps[ch] = step;
             if (playing && Number(at['volume']) === current_vol) {
                 if (this.#resumedRamps[ch]) {
