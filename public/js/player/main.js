@@ -6,7 +6,6 @@
 
 import { initCopyButtons } from '../copy-buttons.js';
 import { initFolds } from '../folds.js';
-import { features } from '../page-settings.js';
 import { initPromodeToggler } from '../pro-mode.js';
 import { initTrafficLight } from '../traffic-light.js';
 import { followChannelUpdates } from './channel-updates.js';
@@ -51,22 +50,3 @@ $(() => {
 
     initTrafficLight();
 });
-
-window.startCoyote = () => void addPanel('coyote', 'Enable Coyote BT');
-window.startTwoBridge = () => void addPanel('twobridge', 'Enable TwoBridge');
-
-async function addPanel(name, label) {
-    if (features[name]) return;
-    const res = await fetch(`/devices/${name}`);
-    if (!res.ok) throw new Error(`No ${name} panel: ${res.status}`);
-    const panel = await res.text();
-    if (features[name]) return;
-    features[name] = true;
-
-    // Before the dark theme, which overrides it
-    $('#darkmode-stylesheet').before('<link rel="stylesheet" href="/css/devices.css">');
-    $('#main-container').before(panel);
-    $('.app-tools').prepend(`<button id="${name}-toggler" class="coyote-toggler">${label}</button>`);
-    await import(`/js/devices/${name}/ui.js`);
-    document.getElementById(`${name}-toggler`).click();
-}

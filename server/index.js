@@ -344,10 +344,6 @@ app.get('/player/:mode/:sessId', (req, res) => {
     }
 });
 
-for (const name of ['coyote', 'twobridge']) {
-    app.get(`/devices/${name}`, (req, res) => res.render(`partials/devices/${name}-panel`));
-}
-
 // assign callbacks to handle sockets, which is the core
 // of the remote driving functionality
 io.on('connection', socketHandler(electronState));
