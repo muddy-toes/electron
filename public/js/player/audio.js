@@ -63,9 +63,12 @@ const STOP_FADE_SECS = 0.05;
 // once, so a device reading it goes to zero without waiting for the fade.
 // The envelope closes with it: a channel started again opens it from silence, and a
 // device sampling the channel between the start and its first sound reads silence.
-export function fadeOutAndStop(osc) {
+// The AM modulators given fade with the volume: held while the volume fell, an AM as
+// deep as the volume swung the level further from 0 on the way out.
+export function fadeOutAndStop(osc, modulators = []) {
     if (!osc.started) return;
     rampVolume(osc, 0, STOP_FADE_SECS);
+    modulators.forEach((mod) => rampGain(mod.output.gain, 0, STOP_FADE_SECS));
     rampGain(osc.envelope.gain, 0, STOP_FADE_SECS);
     osc.stop(STOP_FADE_SECS);
 }

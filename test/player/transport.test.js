@@ -790,6 +790,180 @@ test('Play from a pause rises no faster than its fade, AM included', async (t) =
     assert.deepEqual(rider.errors, []);
 });
 
+const BOTH_AM_STEP = channel({
+    volume: 60,
+    amType: 'sine',
+    amDepth: 100,
+    amFreq: 2,
+    amType2: 'square',
+    amDepth2: 50,
+    amFreq2: 1,
+});
+
+function levelsAt(page, ch = 'left') {
+    return W_COMBOS.map(([w1, w2]) => channelLevelFromGraph(page, ch, { w1, w2 }));
+}
+
+// A script holding one step, paused to a stop or part way down its fade, then played:
+// the resume fade comes in from silence or from a channel still playing
+async function resumeFade(t, sessId, { from, message = BOTH_AM_STEP }) {
+    const session = await startSession(t, sessId);
+    const { advance, driver, loadScript } = session;
+    await loadScript({
+        left: [
+            { stamp: 0, message },
+            { stamp: 300000, message },
+        ],
+    });
+    advance(1000);
+    driver.$('#playPauseButton').trigger('click');
+    advance(from === 'stopped' ? 6200 : 2000);
+    assert.equal(pageStopped(driver, 'left'), from === 'stopped', `driver paused ${from}`);
+    driver.$('#playPauseButton').trigger('click');
+    return session;
+}
+
+test('Pause or Cancel inside a resume fade never takes the level above its value at the click', async (t) => {
+    const cases = [];
+    for (const action of ['pause', 'cancel']) {
+        for (const [from, offsets] of [['stopped', [150, 1000, 3000]], ['playing', [50, 200, 1200]]]) {
+            for (const offset of offsets) cases.push({ action, from, offset });
+        }
+    }
+    for (const [index, { action, from, offset }] of cases.entries()) {
+        await t.test(`${action} ${offset} ms into a resume from ${from}`, async (t2) => {
+            const { advance, driver, rider } = await resumeFade(t2, `pausefade${index.toString(36)}`, { from });
+            advance(offset);
+            const pages = [['driver', driver], ['rider', rider]];
+            const atClick = new Map(pages.map(([who, page]) => [who, levelsAt(page)]));
+            assert.ok(Math.max(...atClick.get('driver').map(Math.abs)) > 0, 'the channel is sounding at the click');
+            driver.$(action === 'pause' ? '#playPauseButton' : '#cancel-script').trigger('click');
+            const t0 = driver.clock.now;
+            while (driver.clock.now < t0 + 8000) {
+                for (const [who, page] of pages) {
+                    levelsAt(page).forEach((level, i) => {
+                        const bound = Math.abs(atClick.get(who)[i]) + 1e-6;
+                        const [w1, w2] = W_COMBOS[i];
+                        assert.ok(
+                            Math.abs(level) <= bound,
+                            `${who} ${driver.clock.now - t0} ms after the ${action} w=(${w1},${w2}): ` +
+                                `${level} exceeds ${bound}`,
+                        );
+                    });
+                }
+                advance(10);
+            }
+            for (const [who, page] of pages) {
+                assert.equal(pageStopped(page, 'left'), true, `${who} stopped at the fade's end`);
+                assert.deepEqual(page.errors, []);
+            }
+        });
+    }
+});
+
+test('a resume fading a playing channel down never takes the AM over its depth', async (t) => {
+    const message = channel({
+        volume: 20,
+        amType: 'sine',
+        amDepth: 50,
+        amFreq: 2,
+        amType2: 'square',
+        amDepth2: 40,
+        amFreq2: 1,
+    });
+    const { advance, driver, rider, loadScript } = await startSession(t, 'resumedown');
+    await loadScript({
+        left: [
+            { stamp: 0, message },
+            { stamp: 300000, message },
+        ],
+    });
+    advance(3000);
+    driver.$('#playPauseButton').trigger('click');
+    advance(300);
+    // The driver turns the volume up by hand while the pause fades the channel
+    const $column = driver.$('#left-channel-column');
+    $column.find('input[name="volume"]').val('80');
+    $column.find('input[name="ramp-rate"]').val('0');
+    $column.find('.apply-btn').trigger('click');
+    advance(1000);
+    const [d1, d2] = appliedDepths(
+        'fixed',
+        { type: message.amType, depth: message.amDepth, freq: message.amFreq },
+        { type: message.amType2, depth: message.amDepth2, freq: message.amFreq2 },
+    );
+    driver.$('#playPauseButton').trigger('click');
+    const t0 = driver.clock.now;
+    let lowest = Infinity;
+    while (driver.clock.now < t0 + 7000) {
+        for (const [who, page] of [['driver', driver], ['rider', rider]]) {
+            const audio = page.module('/js/player/audio.js');
+            const elapsed = driver.clock.now - t0;
+            assert.ok(audio.modL.output.gain.value <= d1 + 1e-9, `${who} at ${elapsed} ms: AM 1 over ${d1}`);
+            assert.ok(audio.modL2.output.gain.value <= d2 + 1e-9, `${who} at ${elapsed} ms: AM 2 over ${d2}`);
+            lowest = Math.min(lowest, audio.leftOsc.output.gain.value);
+        }
+        advance(10);
+    }
+    assert.ok(Math.abs(lowest - 0.2) < 1e-6, `the resume faded down to the step's volume: ${lowest}`);
+    assert.deepEqual(driver.errors, []);
+    assert.deepEqual(rider.errors, []);
+});
+
+test('Play to a louder step on a playing channel rises no faster than a 0.5 s ramp', async (t) => {
+    const { advance, driver, rider, loadScript } = await startSession(t, 'resumeplay');
+    await loadScript({
+        left: [
+            { stamp: 0, message: BOTH_AM_STEP },
+            { stamp: 300000, message: BOTH_AM_STEP },
+        ],
+    });
+    advance(7000);
+    driver.$('#playPauseButton').trigger('click');
+    advance(300);
+    // The driver stops the pause with a quieter channel and no AM, by hand
+    const $column = driver.$('#left-channel-column');
+    $column.find('input[name="volume"]').val('50');
+    $column.find('input[name="ramp-rate"]').val('0');
+    $column.find('select[name="am-type"]').val('none');
+    $column.find('select[name="am2-type"]').val('none');
+    $column.find('.apply-btn').trigger('click');
+    advance(1000);
+
+    const pages = [['driver', driver], ['rider', rider]];
+    const before = new Map(pages.map(([who, page]) => [who, levelsAt(page)]));
+    for (const [who] of pages) {
+        before.get(who).forEach((level) => assert.ok(Math.abs(level - 0.5) < 1e-9, `${who} plays 0.5 alone`));
+    }
+    const after = fixedTargetLevelsAt(BOTH_AM_STEP);
+    driver.$('#playPauseButton').trigger('click');
+    const t0 = driver.clock.now;
+    // The level's size may grow by no more than the 0.5 s line from the old level to the
+    // new allows; one shrinking toward a smaller new level may not grow past the old
+    while (driver.clock.now < t0 + 2000) {
+        const share = Math.min(1, (driver.clock.now - t0) / 500);
+        for (const [who, page] of pages) {
+            levelsAt(page).forEach((level, i) => {
+                const old = before.get(who)[i];
+                const line = old + (after[i] - old) * share;
+                const bound = Math.max(Math.abs(old), Math.abs(line)) + 1e-6;
+                const [w1, w2] = W_COMBOS[i];
+                assert.ok(
+                    Math.abs(level) <= bound,
+                    `${who} at ${driver.clock.now - t0} ms w=(${w1},${w2}): ${level} exceeds ${bound}`,
+                );
+            });
+        }
+        advance(10);
+    }
+    for (const [who, page] of pages) {
+        levelsAt(page).forEach((level, i) => {
+            assert.ok(Math.abs(level - after[i]) < 1e-6, `${who} at the step's level: ${level} against ${after[i]}`);
+        });
+        assert.deepEqual(page.errors, []);
+    }
+});
+
 test('only exactly true counts', async (t) => {
     t.mock.method(console, 'log', () => {});
     const page = await loadPlayer({ mode: 'play', sessId: 'onlytrue01' });

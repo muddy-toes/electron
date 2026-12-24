@@ -392,6 +392,12 @@
 16.000 L.volume cancel @16
 16.000 L.volume set 0.8 @16
 16.000 L.volume linear 0 @16.05
+16.000 L.am.depth cancel @16
+16.000 L.am.depth set 0 @16
+16.000 L.am.depth linear 0 @16.05
+16.000 L.am2.depth cancel @16
+16.000 L.am2.depth set 0 @16
+16.000 L.am2.depth linear 0 @16.05
 16.000 L.envelope.gain cancel @16
 16.000 L.envelope.gain set 1 @16
 16.000 L.envelope.gain linear 0 @16.05
@@ -400,6 +406,12 @@
 17.000 R.volume cancel @17
 17.000 R.volume set 0.4 @17
 17.000 R.volume linear 0 @17.05
+17.000 R.am.depth cancel @17
+17.000 R.am.depth set 0 @17
+17.000 R.am.depth linear 0 @17.05
+17.000 R.am2.depth cancel @17
+17.000 R.am2.depth set 0 @17
+17.000 R.am2.depth linear 0 @17.05
 17.000 R.envelope.gain cancel @17
 17.000 R.envelope.gain set 1 @17
 17.000 R.envelope.gain linear 0 @17.05
@@ -560,6 +572,12 @@
 5.000 L.volume cancel @5
 5.000 L.volume set 0.7 @5
 5.000 L.volume linear 0 @5.05
+5.000 L.am.depth cancel @5
+5.000 L.am.depth set 0 @5
+5.000 L.am.depth linear 0 @5.05
+5.000 L.am2.depth cancel @5
+5.000 L.am2.depth set 0 @5
+5.000 L.am2.depth linear 0 @5.05
 5.000 L.envelope.gain cancel @5
 5.000 L.envelope.gain set 1 @5
 5.000 L.envelope.gain linear 0 @5.05
@@ -593,10 +611,10 @@
 6.000 R.volume linear 0.4 @6.5
 6.000 R.am.depth cancel @6
 6.000 R.am.depth set 0 @6
-6.000 R.am.depth linear 0 @6
+6.000 R.am.depth linear 0 @6.5
 6.000 R.am2.depth cancel @6
 6.000 R.am2.depth set 0 @6
-6.000 R.am2.depth linear 0 @6
+6.000 R.am2.depth linear 0 @6.5
 6.000 R.freq set 1500 @6
 6.000 R.fm.depth linear 0 @6
 6.000 R.osc stop @12
@@ -969,10 +987,10 @@
 10.500 L.volume linear 0.1 @11
 10.500 L.am.depth cancel @10.5
 10.500 L.am.depth set 0 @10.5
-10.500 L.am.depth linear 0 @10.5
+10.500 L.am.depth linear 0 @11
 10.500 L.am2.depth cancel @10.5
 10.500 L.am2.depth set 0 @10.5
-10.500 L.am2.depth linear 0 @10.5
+10.500 L.am2.depth linear 0 @11
 10.500 L.freq set 600 @10.5
 10.500 L.fm.depth linear 0 @10.5
 10.500 L.osc stop @21
@@ -990,10 +1008,10 @@
 10.500 R.volume linear 0.05 @11
 10.500 R.am.depth cancel @10.5
 10.500 R.am.depth set 0 @10.5
-10.500 R.am.depth linear 0 @10.5
+10.500 R.am.depth linear 0 @11
 10.500 R.am2.depth cancel @10.5
 10.500 R.am2.depth set 0 @10.5
-10.500 R.am2.depth linear 0 @10.5
+10.500 R.am2.depth linear 0 @11
 10.500 R.freq set 1500 @10.5
 10.500 R.fm.depth linear 0 @10.5
 10.500 R.osc stop @21
@@ -1583,6 +1601,12 @@
 15.200 R.volume cancel @15.2
 15.200 R.volume set 0.01 @15.2
 15.200 R.volume linear 0 @15.25
+15.200 R.am.depth cancel @15.2
+15.200 R.am.depth set 0 @15.2
+15.200 R.am.depth linear 0 @15.25
+15.200 R.am2.depth cancel @15.2
+15.200 R.am2.depth set 0 @15.2
+15.200 R.am2.depth linear 0 @15.25
 15.200 R.envelope.gain cancel @15.2
 15.200 R.envelope.gain set 1 @15.2
 15.200 R.envelope.gain linear 0 @15.25

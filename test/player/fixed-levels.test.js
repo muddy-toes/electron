@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const { appliedDepths, channelLevel } = require('../../shared/am-modes.js');
 const { loadPlayer } = require('../helpers/player-harness.js');
 const { channelLevelFromGraph } = require('../helpers/graph-level.js');
+const { riderSession, driverSession } = require('../helpers/reference-sessions.js');
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const W_COMBOS = [[-1, -1], [0, 0], [1, 1], [1, -1]];
@@ -76,150 +77,74 @@ async function loadScript(page, script, filename = 'fixed.json') {
 
 test("each reference step's effective level matches the Fixed formula", async () => {
     await test('rider session', async () => {
-        const page = await loadPlayer({ mode: 'play', sessId: 'reffixed1' });
-        try {
-            const { socket, clock, $ } = page;
-            const ams = { left: [OFF, OFF], right: [OFF, OFF] };
-            const receive = (ch, message) => {
-                if (ch === 'left' || ch === 'right') ams[ch] = amPair(message);
-                socket.receive(ch, message);
-            };
-            const step = (name, ms, fn) => {
-                fn();
-                clock.advance(ms);
-                assertFixedLevel(page, ams, `rider ${name}`);
-            };
-
-            step('start riding', 0, () => $('#initialize-audio a').trigger('click'));
-            step('left plays', 1000, () => receive('left', channel({ volume: 60, freq: 700 })));
-            step(
-                'volume ramp to 80 at 5 %/s',
-                4500,
-                () => receive('left', channel({ volume: 60, freq: 700, rampRate: 5, rampTarget: 80 })),
-            );
-            step(
-                'AM',
-                1000,
-                () => receive('left', channel({ volume: 80, freq: 700, amType: 'sine', amDepth: 30, amFreq: 2 })),
-            );
-            step('second AM and FM', 1000, () =>
-                receive(
-                    'left',
-                    channel({
-                        volume: 80,
-                        freq: 700,
-                        amType: 'sine',
-                        amDepth: 30,
-                        amFreq: 2,
-                        amType2: 'square',
-                        amDepth2: 20,
-                        amFreq2: 1,
-                        fmType: 'sine',
-                        fmDepth: 100,
-                        fmFreq: 3,
-                    }),
-                ));
-            step(
-                'frequency ramp',
-                1500,
-                () => receive('left', channel({ volume: 80, freq: 700, freqRampRate: 5 })),
-            );
-            step(
-                'on/off cycle',
-                3500,
-                () => receive('left', channel({ volume: 80, freq: 700, tOn: 1, tOff: 0.5, tAtt: 0.3 })),
-            );
-            step('right plays', 1000, () => receive('right', channel({ volume: 40, freq: 1000 })));
-            step('pain on the left', 2500, () => receive('pain-left', {
-                volume: 0.5,
-                frequency: 600,
-                numberOfShocks: 3,
-                shockDuration: 0.2,
-                timeBetweenShocks: 0.3,
-            }));
-            step('left stops', 1000, () => receive('left', channel({ active: false, volume: 80, freq: 700 })));
-            step('the rider stops', 1000, () => $('#rider-stop button').trigger('click'));
-            step('an update while stopped', 1000, () => receive('right', channel({ volume: 90, freq: 900 })));
-
-            assert.deepEqual(page.errors, []);
-        } finally {
-            page.close();
-        }
+        const ams = { left: [OFF, OFF], right: [OFF, OFF] };
+        await riderSession({
+            onStart(page) {
+                const receive = page.socket.receive.bind(page.socket);
+                page.socket.receive = (event, message) => {
+                    if ((event === 'left' || event === 'right') && message) ams[event] = amPair(message);
+                    return receive(event, message);
+                };
+            },
+            onStep: (page, name) => assertFixedLevel(page, ams, `rider ${name}`),
+        });
     });
 
     await test('driver session', async () => {
-        const page = await loadPlayer({ mode: 'drive', sessId: 'reffixed2' });
-        try {
-            const { socket, clock, $ } = page;
-            const win = page.window;
-            const ams = { left: [OFF, OFF], right: [OFF, OFF] };
-            const emit = socket.emit.bind(socket);
-            socket.emit = (event, data) => {
-                if ((event === 'left' || event === 'right') && data) ams[event] = amPair(data);
-                return emit(event, data);
-            };
-            const step = async (name, ms, fn) => {
-                await fn();
-                clock.advance(ms);
-                assertFixedLevel(page, ams, `driver ${name}`);
-            };
-            const set = (ch, values) => {
-                for (const [name, value] of Object.entries(values)) {
-                    $(`#${ch}-channel-column [name="${name}"]`).val(value);
-                }
-            };
-
-            await step('registered', 0, () => socket.receive('driverToken', 'token-ref'));
-            await step('apply left', 1000, () => {
-                set('left', { volume: 70, frequency: 800 });
-                $('#left-channel-column .apply-btn').trigger('click');
-            });
-            await step('apply right with a ramp', 2000, () => {
-                set('right', { volume: 20, frequency: 1200, 'ramp-target': 40, 'ramp-rate': 10 });
-                $('#right-channel-column .apply-btn').trigger('click');
-            });
-            await step('pain on the right', 2000, () => page.module('/js/player/channels.js').executePain('right', {
-                volume: 0.4,
-                frequency: 900,
-                numberOfShocks: 2,
-                shockDuration: 0.3,
-                timeBetweenShocks: 0.2,
-            }));
-            await step('STOP left', 1000, () => $('#left-channel-column .stop-btn').trigger('click'));
-
-            const script = {
-                left: [
-                    { stamp: 0, message: channel({ volume: 30, freq: 600 }) },
-                    { stamp: 3000, message: channel({ volume: 60, freq: 650 }) },
-                ],
-                right: [{ stamp: 1000, message: channel({ volume: 25, freq: 1500 }) }],
-                'pain-left': [{
-                    stamp: 2000,
-                    message: {
-                        volume: 0.3,
-                        frequency: 500,
-                        numberOfShocks: 1,
-                        shockDuration: 0.2,
-                        timeBetweenShocks: 0.1,
-                    },
-                }],
-            };
-            await step('load a script', 2500, async () => {
-                const picker = win.document.getElementById('load-file-picker');
-                const file = new win.File([JSON.stringify(script)], 'fixed.json', { type: 'application/json' });
-                Object.defineProperty(picker, 'files', { value: [file], configurable: true });
-                $(picker).trigger('change');
-                for (let i = 0; i < 20; i++) await settle();
-            });
-            await step('pause', 2000, () => $('#playPauseButton').trigger('click'));
-            await step('play', 4000, () => $('#playPauseButton').trigger('click'));
-            await step('cancel the script', 1000, () => $('#cancel-script').trigger('click'));
-
-            assert.deepEqual(page.errors, []);
-        } finally {
-            page.close();
-        }
+        const ams = { left: [OFF, OFF], right: [OFF, OFF] };
+        await driverSession({
+            onStart(page) {
+                const emit = page.socket.emit.bind(page.socket);
+                page.socket.emit = (event, data) => {
+                    if ((event === 'left' || event === 'right') && data) ams[event] = amPair(data);
+                    return emit(event, data);
+                };
+            },
+            onStep: (page, name) => assertFixedLevel(page, ams, `driver ${name}`),
+        });
     });
+});
+
+test('a Fixed volume ramp leaves both AM gains at their depths at every tick', async () => {
+    const page = await loadPlayer({ mode: 'play', sessId: 'fixedtick1' });
+    try {
+        const { socket, clock, $ } = page;
+        $('#initialize-audio a').trigger('click');
+        clock.advance(0);
+        const message = channel({
+            volume: 50,
+            amType: 'sine',
+            amDepth: 50,
+            amFreq: 2,
+            amType2: 'square',
+            amDepth2: 40,
+            amFreq2: 1,
+            rampRate: 10,
+            rampTarget: 5,
+        });
+        socket.receive('left', message);
+        const [d1, d2] = appliedDepths('fixed', ...amPair(message));
+        assert.ok(Math.abs(d1 - 0.25) < 1e-12 && Math.abs(d2 - 0.2) < 1e-12, `both on halves both: ${d1}, ${d2}`);
+        const audio = page.module('/js/player/audio.js');
+        const ams = { left: amPair(message) };
+        for (let tick = 1; tick <= 50; tick++) {
+            clock.advance(100);
+            const label = `tick ${tick}`;
+            assert.ok(
+                Math.abs(audio.modL.output.gain.value - d1) < 1e-12,
+                `${label}: AM 1 gain ${audio.modL.output.gain.value} against ${d1}`,
+            );
+            assert.ok(
+                Math.abs(audio.modL2.output.gain.value - d2) < 1e-12,
+                `${label}: AM 2 gain ${audio.modL2.output.gain.value} against ${d2}`,
+            );
+            assertFixedLevel(page, ams, label);
+        }
+        assert.equal($('#left-channel-column input[name="volume"]').val(), '5.000', 'the ramp reached 5');
+        assert.deepEqual(page.errors, []);
+    } finally {
+        page.close();
+    }
 });
 
 test('a v1 step with V = 0 and AM 50 plays the AM at 0.355', async () => {

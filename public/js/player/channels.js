@@ -291,6 +291,7 @@ function applyToChannel(
     ampModulator2,
     fromSilence = false,
     amFollowsRamp = false,
+    stopAtTarget = false,
 ) {
     const $channelCol = $(`#${channelName}-channel-column`);
 
@@ -354,15 +355,42 @@ function applyToChannel(
     // fades it in: its volume and AM are set at once. A playing one ramps to them.
     const starting = !osc.started || fromSilence;
     const volumeSecs = starting ? 0 : START_FADE_SECS;
-    rampVolume(osc, volume, volumeSecs);
+    // A fade to stop that interrupts a fade the AM follows starts from where the volume
+    // is: the field runs a ramp step ahead of it, and ramping up to it rose at the click
+    const fadeOutFollowing = amFollowsRamp && stopAtTarget;
+    const startVolume = fadeOutFollowing && !starting && Number.isFinite(osc.output.gain.value)
+        ? osc.output.gain.value
+        : volume;
+    rampVolume(osc, startVolume, volumeSecs);
     const applied = lastApplied[channelName];
-    if (applied) applied.appliedAmDepths = [d1, d2];
+    const depths = [d1, d2];
+    const amGains = [ampModulator.output.gain, ampModulator2.output.gain];
     const targetPercent = rampInfo[channelName].target;
-    const amSecs = amFollowsRamp ? 0 : volumeSecs;
-    const gain1 = amFollowsRamp ? amGainAlongRamp(d1, volumePercent, targetPercent) : d1;
-    const gain2 = amFollowsRamp ? amGainAlongRamp(d2, volumePercent, targetPercent) : d2;
-    rampGain(ampModulator.output.gain, gain1, amSecs);
-    rampGain(ampModulator2.output.gain, gain2, amSecs);
+    let amFollow = null;
+    if (fadeOutFollowing) {
+        // A fade to stop that interrupts one the AM follows: the AM is held where it is,
+        // and the ramp's ticks take it down with the volume. It never rises.
+        const held = amGains.map((gain, i) => (starting ? Math.min(gain.value, depths[i]) : gain.value));
+        amFollow = { scaleFrom: held, volumeAtStart: startVolume * 100 };
+        amGains.forEach((gain, i) => setGainNow(gain, held[i]));
+    } else if (amFollowsRamp) {
+        // A playing channel's AM ramps from where it is over the volume's ramp time, and
+        // the ticks keep it under that line
+        amFollow = {
+            rampFrom: amGains.map((gain) => gain.value),
+            rampStart: ampModulator.output.context.currentTime,
+            rampSecs: volumeSecs,
+        };
+        amGains.forEach((gain, i) =>
+            rampGain(gain, amGainAlongRamp(depths[i], volumePercent, targetPercent), volumeSecs)
+        );
+    } else {
+        amGains.forEach((gain, i) => rampGain(gain, depths[i], volumeSecs));
+    }
+    if (applied) {
+        applied.appliedAmDepths = depths;
+        applied.amFollow = amFollow;
+    }
 
     // handle A.M.
     if (amActive) {
@@ -445,13 +473,22 @@ function noOnOffCycle(ch) {
 
 // A modulator gain alongside a resume's fade: the depth scales with the volume, and at
 // target 0 or once the target is reached it is the full depth, always finite.
+// It never goes over the depth: a fade down to a quieter step plays the depth itself.
 function amGainAlongRamp(depth, volumePercent, targetPercent) {
     if (!Number.isFinite(depth)) return 0;
     if (
         !Number.isFinite(volumePercent) || !Number.isFinite(targetPercent) ||
         targetPercent <= 0 || rampReached(volumePercent, targetPercent)
     ) return depth;
-    return depth * Math.max(0, volumePercent) / targetPercent;
+    return depth * Math.min(1, Math.max(0, volumePercent) / targetPercent);
+}
+
+// A modulator gain during a fade to stop that interrupted a fade the AM followed: the
+// gain it had then, scaled down with the volume.
+function amGainAlongFadeOut(gain, volumePercent, volumeAtStart) {
+    if (!Number.isFinite(gain)) return 0;
+    if (!(volumeAtStart > 0) || !Number.isFinite(volumePercent)) return gain;
+    return gain * Math.min(1, Math.max(0, volumePercent) / volumeAtStart);
 }
 
 // While a resume fade runs, the modulators follow its volume at every tick. Fixed's AM
@@ -462,10 +499,31 @@ function rampHeldAm(channelName, volumePercent, targetPercent, seconds) {
     if (applied?.amFollowsRamp !== true) return;
     const spec = modeSpec(DEFAULT_AM_MODE);
     if (!spec || spec.amFollowsVolume) return;
-    const [d1, d2] = applied.appliedAmDepths || [0, 0];
+    const depths = applied.appliedAmDepths || [0, 0];
+    const follow = applied.amFollow || {};
     const [mod, mod2] = channelName === 'left' ? [modL, modL2] : [modR, modR2];
-    rampGain(mod.output.gain, amGainAlongRamp(d1, volumePercent, targetPercent), seconds);
-    rampGain(mod2.output.gain, amGainAlongRamp(d2, volumePercent, targetPercent), seconds);
+    const gains = [mod.output.gain, mod2.output.gain];
+    if (follow.scaleFrom) {
+        gains.forEach((gain, i) =>
+            rampGain(gain, amGainAlongFadeOut(follow.scaleFrom[i], volumePercent, follow.volumeAtStart), seconds)
+        );
+        return;
+    }
+    // On a channel that was playing, the AM moves from where it was to where the fade
+    // has it no faster than over the volume's ramp time
+    const now = mod.output.context.currentTime;
+    const rampEnd = (follow.rampStart ?? -Infinity) + (follow.rampSecs || 0);
+    const reached = rampReached(volumePercent, targetPercent);
+    gains.forEach((gain, i) => {
+        const along = amGainAlongRamp(depths[i], volumePercent, targetPercent);
+        if (reached) {
+            rampGain(gain, along, Math.max(seconds, rampEnd - now));
+            return;
+        }
+        const from = follow.rampFrom ? follow.rampFrom[i] : along;
+        const share = rampEnd > now + seconds ? (now + seconds - follow.rampStart) / follow.rampSecs : 1;
+        rampGain(gain, from + (along - from) * share, seconds);
+    });
 }
 
 function numberOr(value, fallback) {
@@ -625,19 +683,41 @@ export function applyChanges(
         return;
     }
     if (channelName === 'left') {
-        applyToChannel('left', leftOsc, modL, fModL, modL2, fromSilence === true, amFollowsRamp === true);
+        applyToChannel(
+            'left',
+            leftOsc,
+            modL,
+            fModL,
+            modL2,
+            fromSilence === true,
+            amFollowsRamp === true,
+            stopAtTarget === true,
+        );
     } else if (channelName === 'right') {
-        applyToChannel('right', rightOsc, modR, fModR, modR2, fromSilence === true, amFollowsRamp === true);
+        applyToChannel(
+            'right',
+            rightOsc,
+            modR,
+            fModR,
+            modR2,
+            fromSilence === true,
+            amFollowsRamp === true,
+            stopAtTarget === true,
+        );
     }
 }
 
 /** Fades a channel to 0 at `rate` and stops it when the ramp reaches its target */
 export function fadeToStop(channelName, rate) {
     const $channelCol = $(`#${channelName}-channel-column`);
+    // A fade the AM follows, still running, hands its AM on to this one, which takes it
+    // down with the volume: left to its depth, it rose as the volume fell
+    const following = lastApplied[channelName]?.amFollowsRamp === true && rampInfo[channelName].rate > 0;
     $channelCol.find('input[name="ramp-target"]').val(0);
     $channelCol.find('input[name="ramp-rate"]').val(rate);
-    applyChanges(channelName, { stopAtTarget: true });
-    $(window).trigger(`applied-${channelName}`, [{ stopAtTarget: true }]);
+    const options = following ? { stopAtTarget: true, amFollowsRamp: true } : { stopAtTarget: true };
+    applyChanges(channelName, options);
+    $(window).trigger(`applied-${channelName}`, [options]);
 }
 
 // Cancels a pain sequence still running on this channel: its remaining shocks, and
@@ -676,12 +756,12 @@ export function stopChannel(channelName) {
     cancelPain(channelName);
     showPlaying(channelName, false);
     if (channelName === 'left') {
-        fadeOutAndStop(leftOsc);
+        fadeOutAndStop(leftOsc, [modL, modL2]);
         clearTimeout(onOffTimeouts['left']);
         rampInfo.left.rate = 0;
         freqRampInfo.left.rate = 0;
     } else if (channelName === 'right') {
-        fadeOutAndStop(rightOsc);
+        fadeOutAndStop(rightOsc, [modR, modR2]);
         clearTimeout(onOffTimeouts['right']);
         rampInfo.right.rate = 0;
         freqRampInfo.right.rate = 0;

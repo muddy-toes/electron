@@ -32,13 +32,25 @@ function channel(fields) {
     };
 }
 
-async function riderSession() {
+// hooks, both optional: onStart(page) once the page has loaded, and onStep(page, name)
+// at the end of each step, once its time has passed. Neither changes the recording.
+async function riderSession({ onStart, onStep } = {}) {
     const page = await loadPlayer({ mode: 'play', sessId: 'reference1' });
+    try {
+        if (onStart) onStart(page);
+        return riderSteps(page, onStep);
+    } finally {
+        page.close();
+    }
+}
+
+function riderSteps(page, onStep) {
     const { socket, clock, lines } = page;
     const step = (name, ms, fn) => {
         lines.push(`--- ${name}`);
         fn();
         clock.advance(ms);
+        if (onStep) onStep(page, name);
     };
 
     step('start riding', 0, () => page.$('#initialize-audio a').trigger('click'));
@@ -89,21 +101,30 @@ async function riderSession() {
     step('an update while stopped', 1000, () => socket.receive('right', channel({ volume: 90, freq: 900 })));
 
     assert.deepEqual(page.errors, []);
-    page.close();
     return lines;
 }
 
 // Waits for work jsdom does outside the page's clock, such as reading a file
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-async function driverSession() {
+async function driverSession({ onStart, onStep } = {}) {
     const page = await loadPlayer({ mode: 'drive', sessId: 'reference2' });
+    try {
+        if (onStart) onStart(page);
+        return await driverSteps(page, onStep);
+    } finally {
+        page.close();
+    }
+}
+
+async function driverSteps(page, onStep) {
     const { socket, clock, lines, $ } = page;
     const win = page.window;
     const step = async (name, ms, fn) => {
         lines.push(`--- ${name}`);
         await fn();
         clock.advance(ms);
+        if (onStep) onStep(page, name);
     };
     const set = (ch, values) => {
         for (const [name, value] of Object.entries(values)) {
@@ -152,7 +173,6 @@ async function driverSession() {
     await step('cancel the script', 1000, () => $('#cancel-script').trigger('click'));
 
     assert.deepEqual(page.errors, []);
-    page.close();
     return lines;
 }
 
