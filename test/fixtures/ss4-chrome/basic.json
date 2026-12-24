@@ -1,0 +1,199 @@
+{
+  "ok": true,
+  "script": {
+    "meta": {
+      "version": 3,
+      "amMode": "relative",
+      "driverName": "Craft",
+      "driverComments": "Basic One"
+    },
+    "left": [
+      {
+        "stamp": 0,
+        "message": {
+          "active": true,
+          "volume": 44.35,
+          "freq": 800,
+          "rampRate": 0.04,
+          "rampTarget": 50,
+          "freqRampRate": 0.05,
+          "amType": "sine",
+          "amDepth": -25,
+          "amFreq": 6,
+          "amType2": "sine",
+          "amDepth2": 35,
+          "amFreq2": 4,
+          "fmType": "sine",
+          "fmDepth": 380,
+          "fmFreq": 6,
+          "tOn": 2,
+          "tOff": 0.5,
+          "tAtt": 0.2
+        }
+      },
+      {
+        "stamp": 2500,
+        "message": {
+          "active": true,
+          "volume": 50,
+          "freq": 3000,
+          "rampRate": 10,
+          "rampTarget": 50,
+          "freqRampRate": 0,
+          "amType": "none",
+          "amDepth": 0,
+          "amFreq": 0,
+          "amType2": "none",
+          "amDepth2": 0,
+          "amFreq2": 0,
+          "fmType": "none",
+          "fmDepth": 0,
+          "fmFreq": 0,
+          "tOn": 0.1,
+          "tOff": 0,
+          "tAtt": 0.1
+        }
+      },
+      {
+        "stamp": 7700,
+        "message": {
+          "active": true,
+          "volume": 0,
+          "freq": 300,
+          "rampRate": 0,
+          "rampTarget": 0,
+          "freqRampRate": 0,
+          "amType": "none",
+          "amDepth": 0,
+          "amFreq": 0,
+          "amType2": "none",
+          "amDepth2": 0,
+          "amFreq2": 0,
+          "fmType": "sine",
+          "fmDepth": 300,
+          "fmFreq": 0,
+          "tOn": 0.1,
+          "tOff": 0,
+          "tAtt": 0.1
+        }
+      },
+      {
+        "stamp": 67700,
+        "message": {
+          "active": true,
+          "volume": 0,
+          "freq": 300,
+          "rampRate": 0,
+          "rampTarget": 0,
+          "freqRampRate": 0,
+          "amType": "none",
+          "amDepth": 0,
+          "amFreq": 0,
+          "amType2": "none",
+          "amDepth2": 0,
+          "amFreq2": 0,
+          "fmType": "sine",
+          "fmDepth": 300,
+          "fmFreq": 0,
+          "tOn": 0.1,
+          "tOff": 0,
+          "tAtt": 0.1
+        }
+      }
+    ],
+    "right": [
+      {
+        "stamp": 0,
+        "message": {
+          "active": true,
+          "volume": 25,
+          "freq": 600,
+          "rampRate": 0.5,
+          "rampTarget": 0,
+          "freqRampRate": 0,
+          "amType": "sawtooth",
+          "amDepth": 0,
+          "amFreq": 2,
+          "amType2": "none",
+          "amDepth2": 0,
+          "amFreq2": 0,
+          "fmType": "sine",
+          "fmDepth": 0,
+          "fmFreq": 3,
+          "tOn": 0.1,
+          "tOff": 0,
+          "tAtt": 0.1
+        }
+      },
+      {
+        "stamp": 2500,
+        "message": {
+          "active": true,
+          "volume": 25,
+          "freq": 10,
+          "rampRate": 0,
+          "rampTarget": 0,
+          "freqRampRate": -0.15,
+          "amType": "square",
+          "amDepth": 0,
+          "amFreq": 3,
+          "amType2": "none",
+          "amDepth2": 0,
+          "amFreq2": 0,
+          "fmType": "none",
+          "fmDepth": 0,
+          "fmFreq": 0,
+          "tOn": 0.1,
+          "tOff": 0,
+          "tAtt": 0.1
+        }
+      },
+      {
+        "stamp": 7700,
+        "message": {
+          "active": true,
+          "volume": 25,
+          "freq": 600,
+          "rampRate": 0,
+          "rampTarget": 0,
+          "freqRampRate": 0,
+          "amType": "sine",
+          "amDepth": -100,
+          "amFreq": 100,
+          "amType2": "none",
+          "amDepth2": 0,
+          "amFreq2": 0,
+          "fmType": "none",
+          "fmDepth": 0,
+          "fmFreq": 0,
+          "tOn": 0.1,
+          "tOff": 0,
+          "tAtt": 0.1
+        }
+      },
+      {
+        "stamp": 67700,
+        "message": {
+          "active": true,
+          "volume": 25,
+          "freq": 600,
+          "rampRate": 0,
+          "rampTarget": 0,
+          "freqRampRate": 0,
+          "amType": "sine",
+          "amDepth": -100,
+          "amFreq": 100,
+          "amType2": "none",
+          "amDepth2": 0,
+          "amFreq2": 0,
+          "fmType": "none",
+          "fmDepth": 0,
+          "fmFreq": 0,
+          "tOn": 0.1,
+          "tOff": 0,
+          "tAtt": 0.1
+        }
+      }
+    ]
+  }
+}

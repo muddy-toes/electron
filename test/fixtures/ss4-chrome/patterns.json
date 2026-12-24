@@ -1,0 +1,245 @@
+{
+  "ok": true,
+  "script": {
+    "meta": {
+      "version": 3,
+      "amMode": "relative",
+      "driverName": "Craft",
+      "driverComments": "Patterns Shapes"
+    },
+    "left": [
+      {
+        "stamp": 0,
+        "message": {
+          "active": true,
+          "volume": 25,
+          "freq": 600,
+          "rampRate": 0,
+          "rampTarget": 0,
+          "freqRampRate": 0,
+          "amType": "square",
+          "amDepth": 0,
+          "amFreq": 2,
+          "amType2": "none",
+          "amDepth2": 0,
+          "amFreq2": 0,
+          "fmType": "none",
+          "fmDepth": 0,
+          "fmFreq": 0,
+          "tOn": 0.1,
+          "tOff": 0,
+          "tAtt": 0.1
+        }
+      },
+      {
+        "stamp": 1000,
+        "message": {
+          "active": true,
+          "volume": 25,
+          "freq": 600,
+          "rampRate": 0,
+          "rampTarget": 0,
+          "freqRampRate": 0,
+          "amType": "square",
+          "amDepth": 0,
+          "amFreq": 2,
+          "amType2": "none",
+          "amDepth2": 0,
+          "amFreq2": 0,
+          "fmType": "none",
+          "fmDepth": 0,
+          "fmFreq": 0,
+          "tOn": 0.1,
+          "tOff": 0,
+          "tAtt": 0.1
+        }
+      },
+      {
+        "stamp": 2000,
+        "message": {
+          "active": true,
+          "volume": 25,
+          "freq": 600,
+          "rampRate": 0,
+          "rampTarget": 0,
+          "freqRampRate": 0,
+          "amType": "sine",
+          "amDepth": 0,
+          "amFreq": 2,
+          "amType2": "none",
+          "amDepth2": 0,
+          "amFreq2": 0,
+          "fmType": "none",
+          "fmDepth": 0,
+          "fmFreq": 0,
+          "tOn": 0.1,
+          "tOff": 0,
+          "tAtt": 0.1
+        }
+      },
+      {
+        "stamp": 3000,
+        "message": {
+          "active": true,
+          "volume": 25,
+          "freq": 600,
+          "rampRate": 0,
+          "rampTarget": 0,
+          "freqRampRate": 0,
+          "amType": "none",
+          "amDepth": 0,
+          "amFreq": 2,
+          "amType2": "none",
+          "amDepth2": 0,
+          "amFreq2": 0,
+          "fmType": "none",
+          "fmDepth": 0,
+          "fmFreq": 0,
+          "tOn": 0.1,
+          "tOff": 0,
+          "tAtt": 0.1
+        }
+      },
+      {
+        "stamp": 4000,
+        "message": {
+          "active": true,
+          "volume": 25,
+          "freq": 600,
+          "rampRate": 0,
+          "rampTarget": 0,
+          "freqRampRate": 0,
+          "amType": "none",
+          "amDepth": 0,
+          "amFreq": 2,
+          "amType2": "none",
+          "amDepth2": 0,
+          "amFreq2": 0,
+          "fmType": "none",
+          "fmDepth": 0,
+          "fmFreq": 0,
+          "tOn": 0.1,
+          "tOff": 0,
+          "tAtt": 0.1
+        }
+      }
+    ],
+    "right": [
+      {
+        "stamp": 0,
+        "message": {
+          "active": true,
+          "volume": 25,
+          "freq": 600,
+          "rampRate": 0,
+          "rampTarget": 0,
+          "freqRampRate": 0,
+          "amType": "none",
+          "amDepth": 0,
+          "amFreq": 0,
+          "amType2": "square",
+          "amDepth2": 0,
+          "amFreq2": 2,
+          "fmType": "none",
+          "fmDepth": 0,
+          "fmFreq": 0,
+          "tOn": 0.1,
+          "tOff": 0,
+          "tAtt": 0.1
+        }
+      },
+      {
+        "stamp": 1000,
+        "message": {
+          "active": true,
+          "volume": 25,
+          "freq": 600,
+          "rampRate": 0,
+          "rampTarget": 0,
+          "freqRampRate": 0,
+          "amType": "sine",
+          "amDepth": 0,
+          "amFreq": 2,
+          "amType2": "none",
+          "amDepth2": 0,
+          "amFreq2": 0,
+          "fmType": "none",
+          "fmDepth": 0,
+          "fmFreq": 0,
+          "tOn": 0.1,
+          "tOff": 0,
+          "tAtt": 0.1
+        }
+      },
+      {
+        "stamp": 2000,
+        "message": {
+          "active": true,
+          "volume": 25,
+          "freq": 600,
+          "rampRate": 0,
+          "rampTarget": 0,
+          "freqRampRate": 0,
+          "amType": "sine",
+          "amDepth": 0,
+          "amFreq": 2,
+          "amType2": "none",
+          "amDepth2": 0,
+          "amFreq2": 0,
+          "fmType": "none",
+          "fmDepth": 0,
+          "fmFreq": 0,
+          "tOn": 0.1,
+          "tOff": 0,
+          "tAtt": 0.1
+        }
+      },
+      {
+        "stamp": 3000,
+        "message": {
+          "active": true,
+          "volume": 25,
+          "freq": 600,
+          "rampRate": 0,
+          "rampTarget": 0,
+          "freqRampRate": 0,
+          "amType": "none",
+          "amDepth": 0,
+          "amFreq": 0,
+          "amType2": "none",
+          "amDepth2": 0,
+          "amFreq2": 0,
+          "fmType": "sawtooth",
+          "fmDepth": 20,
+          "fmFreq": 3,
+          "tOn": 0.1,
+          "tOff": 0,
+          "tAtt": 0.1
+        }
+      },
+      {
+        "stamp": 4000,
+        "message": {
+          "active": true,
+          "volume": 25,
+          "freq": 600,
+          "rampRate": 0,
+          "rampTarget": 0,
+          "freqRampRate": 0,
+          "amType": "none",
+          "amDepth": 0,
+          "amFreq": 0,
+          "amType2": "none",
+          "amDepth2": 0,
+          "amFreq2": 0,
+          "fmType": "sawtooth",
+          "fmDepth": 20,
+          "fmFreq": 3,
+          "tOn": 0.1,
+          "tOff": 0,
+          "tAtt": 0.1
+        }
+      }
+    ]
+  }
+}
