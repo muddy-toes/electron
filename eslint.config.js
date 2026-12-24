@@ -5,10 +5,9 @@
 // dprint's (`npm run format`).
 // Run with `npm run lint`; most findings fix themselves with `npx eslint --fix`.
 //
-// The page scripts are ES modules, all but the analyzer's, which uses Plotly from its
-// CDN. They use as globals what the vendored libraries give (jQuery, p5, socket.io) and
-// the page's settings the views write. shared/ holds what the server and the page both
-// use.
+// The page scripts are ES modules. They use as globals what the vendored libraries give
+// (jQuery, p5, socket.io) and the page's settings the views write. shared/ holds what the
+// server and the page both use.
 
 const js = require('@eslint/js');
 const globals = require('globals');
@@ -72,6 +71,7 @@ const moduleScripts = [
     'public/js/emoji-picker.js',
     'public/js/emoji-response.js',
     'public/js/devices/**/*.js',
+    'public/js/analyze.js',
     'public/js/automated.js',
     'public/js/automated-session.js',
     'public/js/copy-buttons.js',

@@ -4,6 +4,10 @@ const { JSDOM } = require('jsdom');
 const { logger } = require('./utils.js');
 const { cleanChannelMessage, cleanPainMessage, cleanBottleSeconds } = require('./message-limits.js');
 const { usesProMode } = require('../shared/pro-mode.js');
+const { readScript } = require('../shared/script-reader.js');
+
+const FILE_AM_MODES = Object.freeze(['fixed']);
+const PLAYER_MODE_REASON = 'this player does not play Relative files yet';
 
 const ss4TagMap = {
     volume: 'Vol',
@@ -41,6 +45,11 @@ const ss4DefaultStep = {
     tAtt: 0.1,
     tOff: 0,
 };
+
+function logRefusedFile(sessId, filepath, reason) {
+    const name = path.basename(String(filepath ?? '')).slice(0, 200);
+    logger('[%s] Refusing file %s: %s', sessId, JSON.stringify(name), reason);
+}
 
 function scriptUsesPromode(script) {
     const channels = ['left', 'right', 'pain-left', 'pain-right'];
@@ -237,7 +246,6 @@ class PlaylistDriver {
         const channel_pos = this.channel_pos;
         let script = this.script;
         let fileDriver = this.fileDriver;
-        let scriptVersion = this.scriptVersion;
         let firstStepStamp = this.firstStepStamp;
         let scriptDuration = this.scriptDuration;
         let scriptTimer = this.scriptTimer;
@@ -274,12 +282,30 @@ class PlaylistDriver {
 
                 try {
                     filepath = this.nextFile();
-                    const scriptRaw = fs.readFileSync(filepath);
-                    if (filepath.match(/\.(SmrtStm4|ss4)$/)) {
-                        script = this.convertSS4ToElectron(scriptRaw);
-                    } else {
-                        script = JSON.parse(scriptRaw);
+                    const scriptRaw = fs.readFileSync(filepath, 'utf8');
+                    const input = filepath.match(/\.(SmrtStm4|ss4)$/)
+                        ? this.convertSS4ToElectron(scriptRaw)
+                        : scriptRaw;
+                    const result = readScript(input);
+                    if (!result.ok) {
+                        logRefusedFile(sessId, filepath, result.reason);
+                        return;
                     }
+                    const unplayable = result.meta.version === 3 ||
+                        channels.some((ch) =>
+                            (result.script[ch] ?? []).some((step) => !FILE_AM_MODES.includes(step.amMode))
+                        );
+                    if (unplayable) {
+                        logRefusedFile(sessId, filepath, PLAYER_MODE_REASON);
+                        return;
+                    }
+                    script = result.script;
+                    firstStepStamp = result.firstStamp;
+                    scriptDuration = result.duration;
+                    scriptTimer = result.firstStamp;
+                    fileDriver = result.meta.driverName
+                        ? result.meta.driverName.replace(/[^A-Za-z0-9' !@.^&-]/g, '')
+                        : '';
                 } catch (err) {
                     logger('[%s] Error parsing file %s: %s', sessId, filepath, err);
                     return;
@@ -288,74 +314,6 @@ class PlaylistDriver {
                 if (this.lastNFiles.length > this.noRepeatNFiles) this.lastNFiles.splice(0, 1);
 
                 logger('[%s] Now playing: %s', sessId, filepath);
-                fileDriver = '';
-                scriptVersion = 0;
-                if (script['meta']) {
-                    if (script['meta']['version']) {
-                        scriptVersion = parseInt(script['meta']['version']) || 1;
-                    }
-                    if (script['meta']['driverName']) {
-                        fileDriver = script['meta']['driverName'].replace(/[^A-Za-z0-9' !@.^&-]/g, '');
-                    }
-                    /*if (script['meta']['driverComments']) {
-                    }*/
-                    delete script['meta'];
-                }
-
-                // Upgrade script version
-                if (scriptVersion > 2) {
-                    logger('[%s] Cannot load script version greater than 2 from file %s', sessId, filepath);
-                    // Not played at all: left loaded, its steps played against the previous
-                    // file's positions and times on the next tick
-                    script = false;
-                    return;
-                } else if (scriptVersion < 2) {
-                    channels.forEach((ch) => {
-                        if (
-                            script[ch] !== undefined && script[ch][0] !== undefined &&
-                            script[ch][0]['stamp'] !== undefined
-                        ) {
-                            let channelSum = 0;
-                            for (let j = 0; j < script[ch].length; j++) {
-                                channelSum += script[ch][j]['stamp'];
-                                script[ch][j]['stamp'] = channelSum;
-                            }
-                        }
-                    });
-                    scriptVersion = 2;
-                }
-
-                // Set the script time to 1000ms prior to the first action, otherwise the thing could sit there for minutes after loading before
-                // anything happens.
-                try {
-                    let firstStep = Number.MAX_SAFE_INTEGER;
-                    let lastStep = 0;
-                    channels.forEach((ch) => {
-                        if (
-                            script[ch] !== undefined && script[ch][0] !== undefined &&
-                            script[ch][0]['stamp'] !== undefined
-                        ) {
-                            script[ch].forEach((step) => {
-                                if (step['stamp'] < firstStep) {
-                                    firstStep = step['stamp'];
-                                }
-                                if (step['stamp'] > lastStep) {
-                                    lastStep = step['stamp'];
-                                }
-                            });
-                        }
-                    });
-                    if (firstStep > 1000) {
-                        scriptTimer = firstStep - 1000;
-                    } else {
-                        scriptTimer = 0;
-                    }
-                    firstStepStamp = scriptTimer;
-                    scriptDuration = lastStep;
-                    // if (electronState.getVerbose()) logger("firstStepStamp=%d, scriptDuration=%d", firstStepStamp, scriptDuration);
-                } catch (err) {
-                    logger('[%s] Failed to adjust first step start times: %o', sessId, err);
-                }
 
                 const usesPromode = scriptUsesPromode(script);
                 electronState.setSessionFlag(sessId, 'proMode', usesPromode);

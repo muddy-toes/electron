@@ -6,6 +6,7 @@
 
 import { CHANNEL_LIMITS, RAMP_STEPS_PER_SECOND, rampReached } from '/shared/limits.js';
 import { usesProMode } from '/shared/pro-mode.js';
+import { readScript } from '/shared/script-reader.js';
 import { features } from '../page-settings.js';
 import { togglePromode } from '../pro-mode.js';
 import * as channels from './channels.js';
@@ -26,6 +27,8 @@ const PAUSE_RAMP_SECS = 10;
 
 const CHANNELS = ['left', 'right', 'pain-left', 'pain-right', 'bottle'];
 const SCRIPT_INTERVAL = 250; // ms
+const FILE_AM_MODES = Object.freeze(['fixed']);
+const PLAYER_MODE_REASON = 'this player does not play Relative files yet';
 
 /**
  * A step's channel as it stands ms after the step: its volume and frequency moved along
@@ -78,6 +81,10 @@ function formatTime(seconds) {
     return `${minutes}:${secs < 10 ? '0' : ''}${secs}`;
 }
 
+function showLoadError(reason) {
+    $('#status-message').append($('<p></p>').text(reason));
+}
+
 // ---------------------------------------------------------------------------
 
 export class ScriptPlayer {
@@ -85,7 +92,6 @@ export class ScriptPlayer {
     #bottle;
     #script = {};
     #scriptDuration = 0;
-    #scriptVersion = 0;
     #firstStepStamp = 0;
     #scriptTimer = 0;
     #applysteps = true;
@@ -495,71 +501,52 @@ export class ScriptPlayer {
         });
     }
 
-    // A file's text, read: parsed, brought to version 2, and started
+    // A file's text, read: parsed by the shared reader, and started only once accepted
     #load(filename, filetype, text) {
         const { sessId } = this.#session;
         try {
-            // Each file states its own version, or has none and is a version 1
-            // file; a version left over from the previous file must not count
-            this.#scriptVersion = 0;
+            // Each file states its own version, or has none and is a version 1 file
+            let input = text;
             switch (filetype) {
                 case 'ss4':
-                    this.#script = convertSS4ToElectron(text);
-                    $('.promode').slideDown(); // Ensure SS4 controls are visible, but don't update user's promode setting
+                    input = convertSS4ToElectron(text);
                     break;
                 case 'electron':
-                    this.#script = JSON.parse(text);
                     break;
                 default:
                     throw 'Invalid file type';
             }
-            const script = this.#script;
-
-            let fileDriver = '';
-            if (script['meta']) {
-                if (script['meta']['version']) {
-                    this.#scriptVersion = parseInt(script['meta']['version']) || 1;
-                }
-                if (script['meta']['driverName']) {
-                    fileDriver = script['meta']['driverName'].replace(/[^A-Za-z0-9' !@.^&-]/g, '');
-                    transientMessage(`Loaded file is by driver "${fileDriver}"`);
-                }
-                if (script['meta']['driverComments']) {
-                    transientMessage(`File comments: ${script['meta']['driverComments'].slice(0, 100)}`);
-                }
-                delete script['meta'];
+            const result = readScript(input);
+            if (!result.ok) {
+                showLoadError(result.reason);
+                return false;
+            }
+            const unplayable = result.meta.version === 3 ||
+                CHANNELS.some((ch) => (result.script[ch] ?? []).some((step) => !FILE_AM_MODES.includes(step.amMode)));
+            if (unplayable) {
+                showLoadError(PLAYER_MODE_REASON);
+                return false;
+            }
+            if (filetype === 'ss4') {
+                $('.promode').slideDown(); // Ensure SS4 controls are visible, but don't update user's promode setting
             }
 
-            // Upgrade script version
-            if (this.#scriptVersion > 2) {
-                $('#status-message').append(`<p>Cannot load version ${this.#scriptVersion} script.</p>`);
-                return false;
-            } else if (this.#scriptVersion < 2) {
-                CHANNELS.forEach((ch) => {
-                    if (
-                        script[ch] !== undefined && script[ch][0] !== undefined &&
-                        script[ch][0]['stamp'] !== undefined
-                    ) {
-                        let channelSum = 0;
-                        for (let j = 0; j < script[ch].length; j++) {
-                            channelSum += script[ch][j]['stamp'];
-                            script[ch][j]['stamp'] = channelSum;
-                        }
-                    }
-                });
-                this.#scriptVersion = 2;
+            const { script, meta } = result;
+            let fileDriver = '';
+            if (meta.driverName) {
+                fileDriver = meta.driverName.replace(/[^A-Za-z0-9' !@.^&-]/g, '');
+                transientMessage(`Loaded file is by driver "${fileDriver}"`);
+            }
+            if (meta.driverComments) {
+                transientMessage(`File comments: ${meta.driverComments.slice(0, 100)}`);
             }
 
             let scriptUsesPromode = false;
             try {
                 CHANNELS.forEach((ch) => {
-                    if (
-                        script[ch] !== undefined && script[ch][0] !== undefined &&
-                        script[ch][0]['stamp'] !== undefined
-                    ) {
+                    if (script[ch] !== undefined) {
                         script[ch].forEach((step) => {
-                            const msg = step['message'];
-                            if (usesProMode(msg)) {
+                            if (usesProMode(step['message'])) {
                                 scriptUsesPromode = true;
                             }
                         });
@@ -573,36 +560,12 @@ export class ScriptPlayer {
 
             // Set the script time to 1000ms prior to the first action, otherwise the thing could sit there for minutes after loading before
             // anything happens.
-            try {
-                let firstStep = Number.MAX_SAFE_INTEGER;
-                let lastStep = 0;
-                CHANNELS.forEach((ch) => {
-                    if (
-                        script[ch] !== undefined && script[ch][0] !== undefined &&
-                        script[ch][0]['stamp'] !== undefined
-                    ) {
-                        script[ch].forEach((step) => {
-                            if (step['stamp'] < firstStep) {
-                                firstStep = step['stamp'];
-                            }
-                            if (step['stamp'] > lastStep) {
-                                lastStep = step['stamp'];
-                            }
-                        });
-                    }
-                });
-                if (firstStep > 1000) {
-                    this.#scriptTimer = firstStep - 1000;
-                } else {
-                    this.#scriptTimer = 0;
-                }
-                this.#firstStepStamp = this.#scriptTimer;
-                this.#scriptDuration = lastStep;
-                if (window.console) {
-                    console.log('firstStepStamp=%d, scriptDuration=%d', this.#firstStepStamp, this.#scriptDuration);
-                }
-            } catch (e) {
-                if (window.console) console.log('Failed to adjust first step start times: %o', e);
+            this.#script = script;
+            this.#scriptTimer = result.firstStamp;
+            this.#firstStepStamp = result.firstStamp;
+            this.#scriptDuration = result.duration;
+            if (window.console) {
+                console.log('firstStepStamp=%d, scriptDuration=%d', this.#firstStepStamp, this.#scriptDuration);
             }
 
             this.#session.socket.emit('setFilePlaying', {
@@ -616,9 +579,11 @@ export class ScriptPlayer {
             $('.show-playing').show();
             this.#resetChannelPositions();
             this.#start(false);
+            return true;
         } catch (e) {
             if (window.console) console.log('Parse error: %o', e);
             $('#status-message').append(`<p>Error parsing script file</p>`);
+            return false;
         }
     }
 }

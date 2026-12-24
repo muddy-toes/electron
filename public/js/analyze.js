@@ -5,6 +5,8 @@
 
 /* global Plotly, html2canvas -- the page loads them before this script */
 
+import { readScript } from '/shared/script-reader.js';
+
 // --- DOM Elements ---
 const fileInput = document.getElementById('fileInput');
 const fileInfo = document.getElementById('fileInfo');
@@ -129,7 +131,18 @@ function handleFileSelect(event) {
     const reader = new FileReader();
     reader.onload = function (loaded) {
         try {
-            const rawData = JSON.parse(loaded.target.result);
+            const read = readScript(loaded.target.result);
+            if (!read.ok) {
+                processedData = null;
+                rawMetadata = null;
+                bottleEventTimesMs = [];
+                totalDurationMs = 0;
+                fileInfo.textContent = '';
+                currentFilename = 'chart_export';
+                showError(read.reason);
+                return;
+            }
+            const rawData = read.script;
             console.log('Raw data loaded:', rawData);
 
             scriptUsesAm2 = false;
@@ -152,7 +165,7 @@ function handleFileSelect(event) {
                 showError(`Error parsing script file: ${e}`);
             }
 
-            rawMetadata = rawData.meta || {};
+            rawMetadata = read.meta || {};
             processedData = processAllChannels(rawData);
             bottleEventTimesMs = processBottleData(rawData);
             const maxTimeL = processedData?.left?.timesMs?.length > 0 ? Math.max(...processedData.left.timesMs) : 0;
@@ -270,7 +283,6 @@ function processChannelData(events, channelLabel) {
         console.warn(`Expected an array for channel ${channelLabel}, got:`, events);
         return null;
     }
-    let cumulativeTimeMs = 0;
     const timesMs = [];
     const params = {
         freq: [],
@@ -295,8 +307,7 @@ function processChannelData(events, channelLabel) {
             console.warn(`Skipping invalid event format in '${channelLabel}' at index ${idx}:`, event);
             return;
         }
-        cumulativeTimeMs += event.stamp;
-        timesMs.push(cumulativeTimeMs);
+        timesMs.push(event.stamp);
         const message = event.message;
         for (const key in params) {
             params[key].push(Object.hasOwn(message, key) ? message[key] : null);
@@ -344,15 +355,13 @@ function processBottleData(rawData) {
         console.warn("No 'bottle' data found or it's not an array.");
         return [];
     }
-    let cumulativeTimeMs = 0;
     const bottleTimesMs = [];
     bottleEvents.forEach((event, idx) => {
         if (typeof event !== 'object' || event === null || typeof event.stamp !== 'number') {
             console.warn(`Skipping invalid bottle event format at index ${idx}:`, event);
             return;
         }
-        cumulativeTimeMs += event.stamp;
-        bottleTimesMs.push(cumulativeTimeMs);
+        bottleTimesMs.push(event.stamp);
     });
     return bottleTimesMs;
 }

@@ -1,0 +1,517 @@
+'use strict';
+
+// The shared script file reader: a complete script or a refusal, never a partial one,
+// with bottles keeping the handling the browser and the playlist gave them.
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { readScript } = require('../../shared/script-reader.js');
+const { mutateLeaf, seededRandom } = require('../helpers/arbitrary.js');
+const { loadPlayer } = require('../helpers/player-harness.js');
+const PlaylistDriver = require('../../server/playlist-driver.js');
+
+function ok(input) {
+    const result = readScript(input);
+    assert.equal(result.ok, true, result.reason);
+    return result;
+}
+
+function refused(input) {
+    const result = readScript(input);
+    assert.equal(result.ok, false, 'expected a refusal');
+    assert.equal(typeof result.reason, 'string');
+    assert.ok(result.reason.length > 0, 'a refusal has a reason');
+    assert.equal('script' in result, false, 'a refusal is not partial');
+    return result;
+}
+
+// --- today's bottle handling ------------------------------------------------
+
+test('bottle: v1 stamps are deltas like other channels, unstamped steps are kept, and bottleDuration stays where it is', () => {
+    const stamped = ok({
+        bottle: [
+            { stamp: 1000, message: { bottleDuration: 10 } },
+            { stamp: -250, message: { bottleDuration: 0 } },
+            { stamp: 500, message: { bottleDuration: 'abc' } },
+        ],
+    });
+    assert.deepEqual(stamped.script.bottle.map((step) => step.stamp), [1000, 1000, 1500]);
+    assert.equal(stamped.notes.flooredDeltas, 1);
+    assert.equal(stamped.firstStamp, 0);
+    assert.equal(stamped.duration, 1500);
+    assert.equal(stamped.script.bottle[1].message.bottleDuration, 0);
+    assert.equal(stamped.script.bottle[2].message.bottleDuration, 'abc');
+
+    const unstamped = ok({
+        bottle: [
+            { message: { bottleDuration: 5 } },
+            { stamp: 2000, bottleDuration: 4, message: { bottleDuration: 0 } },
+        ],
+    });
+    assert.equal(Object.hasOwn(unstamped.script.bottle[0], 'stamp'), false);
+    assert.deepEqual(unstamped.script.bottle.map((step) => step.stamp), [undefined, 2000]);
+    // The step's own bottleDuration stays on the step; the message's stays in the message
+    assert.equal(unstamped.script.bottle[1].bottleDuration, 4);
+    assert.equal(unstamped.script.bottle[1].message.bottleDuration, 0);
+    assert.equal(Object.hasOwn(unstamped.script.bottle[1].message, 'bottleDuration'), true);
+    // A bottle channel whose first step has no stamp contributes no times, as today
+    assert.equal(unstamped.firstStamp, 0);
+    assert.equal(unstamped.duration, 0);
+
+    const v2 = ok({
+        meta: { version: 2 },
+        bottle: [
+            { stamp: 1000, message: { bottleDuration: 5 } },
+            { stamp: 1500, message: { bottleDuration: 0 } },
+        ],
+    });
+    assert.deepEqual(v2.script.bottle.map((step) => step.stamp), [1000, 1500]);
+    assert.equal(v2.duration, 1500);
+    // Absolute stamps must not decrease on a bottle channel either
+    refused({
+        meta: { version: 2 },
+        bottle: [
+            { stamp: 1000, message: {} },
+            { stamp: 500, message: {} },
+        ],
+    });
+});
+
+test('bottle: the browser plays bottleDuration from the message only, 0 ignored, non-numeric parsed to 0', async () => {
+    const page = await loadPlayer({ mode: 'drive', sessId: 'bottlebr1' });
+    try {
+        page.socket.receive('driverToken', 'token-bottle');
+        page.clock.advance(0);
+        const picker = page.window.document.getElementById('load-file-picker');
+        const script = {
+            bottle: [
+                { stamp: 0, message: { bottleDuration: 7 } },
+                { stamp: 1000, message: { bottleDuration: 0 } },
+                { stamp: 2000, message: { bottleDuration: 'abc' } },
+                { stamp: 3000, bottleDuration: 9, message: {} },
+            ],
+        };
+        const file = new page.window.File([JSON.stringify(script)], 'bottle.json', {
+            type: 'application/json',
+        });
+        Object.defineProperty(picker, 'files', { value: [file], configurable: true });
+        page.$(picker).trigger('change');
+        for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+        page.clock.advance(3500);
+        const emitted = page.socket.emitted.filter((e) => e.event === 'triggerBottle')
+            .map((e) => e.data.bottleDuration);
+        assert.deepEqual(emitted, [7, 0]);
+        assert.deepEqual(page.errors, []);
+    } finally {
+        page.close();
+    }
+});
+
+test('bottle: the playlist takes bottleDuration from message or step, ignores 0, and cleans non-numbers to the default', (t) => {
+    t.mock.method(console, 'log', () => {});
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'electron-playlist-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    fs.writeFileSync(
+        path.join(dir, 'bottle.json'),
+        JSON.stringify({
+            meta: { version: 2 },
+            bottle: [
+                { stamp: 0, message: { bottleDuration: 3 } },
+                { stamp: 1000, message: { bottleDuration: 0 } },
+                { stamp: 2000, bottleDuration: 4, message: {} },
+                { stamp: 3000, message: { bottleDuration: 'abc' } },
+            ],
+        }),
+    );
+    t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
+    const sent = [];
+    const flags = {};
+    const state = {
+        getRiderSockets: () => [{ emit: (event, data) => sent.push({ event, data }) }],
+        clearLastMessages() {},
+        setSessionFlag(sessId, key, value) {
+            flags[key] = value;
+        },
+        getSessionFlags: () => ({ ...flags }),
+        storeLastMessage() {},
+        getVerbose: () => false,
+        forRiders: (message) => ({ ...message }),
+    };
+    const driver = new PlaylistDriver('jukebox001', { directory: dir, channels: ['left', 'right', 'bottle'] });
+    t.after(() => clearInterval(driver.intervalId));
+    driver.run(state);
+    t.mock.timers.tick(250);
+    t.mock.timers.tick(3000);
+    const bottle = sent.filter((s) => s.event === 'bottle').map((s) => s.data.bottleDuration);
+    assert.deepEqual(bottle, [3, 4, 5]);
+});
+
+// --- the reader -------------------------------------------------------------
+
+test('a file starting with a byte order mark loads', () => {
+    const result = readScript('\uFEFF{"left":[{"stamp":0,"message":{"active":true}}]}');
+    assert.equal(result.ok, true);
+    assert.equal(result.script.left[0].stamp, 0);
+    assert.equal(result.script.left[0].amMode, 'fixed');
+    // One leading mark only: a second is left for JSON.parse to refuse
+    refused('\uFEFF\uFEFF{"left":[]}');
+    refused('\uFEFF{"left":[}');
+});
+
+test('a Buffer, an array, a class instance or a number is refused', () => {
+    class Script {}
+    const inputs = [
+        Buffer.from('{"left":[]}'),
+        [],
+        [{}],
+        new Script(),
+        5,
+        true,
+        null,
+        undefined,
+        () => {},
+        new Date(),
+        JSON.parse('[1]'),
+        JSON.parse('null'),
+        JSON.parse('5'),
+    ];
+    for (const input of inputs) refused(input);
+    for (const text of ['[]', 'null', '5', '"x"', 'true']) refused(text);
+
+    const nullProto = Object.create(null);
+    nullProto.left = [];
+    assert.equal(ok(nullProto).ok, true, 'a null-prototype plain object is accepted');
+});
+
+test('versions: absent, 1, 2, 3 and their digit strings load; 0, 4, 1.5, "02", " 2", "2.0", true, [], {}, null refuse', () => {
+    for (const meta of [undefined, {}, [], 'x', 5, null]) {
+        const input = { left: [] };
+        if (meta !== undefined) input.meta = meta;
+        const result = ok(input);
+        assert.equal(result.meta.version, 1, `meta ${JSON.stringify(meta)}`);
+        assert.equal(result.meta.amMode, 'fixed');
+    }
+    for (const version of [1, 2, 3, '1', '2', '3']) {
+        const meta = { version };
+        if (String(version) === '3') meta.amMode = 'fixed';
+        const result = ok({ meta, left: [] });
+        assert.equal(result.meta.version, Number(version), String(version));
+    }
+    for (
+        const version of [
+            0,
+            4,
+            1.5,
+            '02',
+            ' 2',
+            '2.0',
+            true,
+            [],
+            {},
+            null,
+            -1,
+            '3 ',
+            '',
+        ]
+    ) {
+        refused({ meta: { version, amMode: 'fixed' }, left: [] });
+    }
+});
+
+test('v1 negative deltas play at the previous time and are counted; a non-finite sum refuses', () => {
+    const result = ok({
+        meta: { version: 1 },
+        left: [
+            { stamp: 100, message: {} },
+            { stamp: -50, message: {} },
+            { stamp: 30, message: {} },
+            { stamp: 0, message: {} },
+        ],
+        right: [
+            { stamp: -20, message: {} },
+            { stamp: 10, message: {} },
+        ],
+    });
+    assert.deepEqual(result.script.left.map((step) => step.stamp), [100, 100, 130, 130]);
+    assert.deepEqual(result.script.right.map((step) => step.stamp), [0, 10]);
+    assert.equal(result.notes.flooredDeltas, 2);
+
+    refused('{"left":[{"stamp":1e308,"message":{}},{"stamp":1e308,"message":{}}]}');
+    for (
+        const bad of [
+            { stamp: NaN },
+            { stamp: Infinity },
+            { stamp: -Infinity },
+            { stamp: '100' },
+            { stamp: null },
+            { message: {} },
+        ]
+    ) {
+        refused({ left: [bad] });
+    }
+});
+
+test('v2 decreasing stamps refuse the file', () => {
+    refused({
+        meta: { version: 2 },
+        left: [
+            { stamp: 100, message: {} },
+            { stamp: 99, message: {} },
+        ],
+    });
+    ok({
+        meta: { version: 2 },
+        left: [
+            { stamp: 100, message: {} },
+            { stamp: 100, message: {} },
+            { stamp: 101, message: {} },
+        ],
+    });
+    refused({
+        meta: { version: 3, amMode: 'fixed' },
+        left: [
+            { stamp: 100, message: {} },
+            { stamp: 99, message: {} },
+        ],
+    });
+    refused({
+        meta: { version: 2 },
+        bottle: [
+            { stamp: 100, message: {} },
+            { stamp: 99, message: {} },
+        ],
+    });
+});
+
+test('v3: a step without amMode takes meta.amMode; an unknown one refuses; a missing meta.amMode refuses', () => {
+    const result = ok({
+        meta: { version: 3, amMode: 'relative' },
+        left: [
+            { stamp: 0, message: { active: true, volume: 50 } },
+            { stamp: 100, message: { active: true, volume: 60 }, amMode: 'fixed' },
+            { stamp: 200, message: { active: true, volume: 70, amMode: 'fixed' } },
+            { stamp: 300, message: { active: true, volume: 80 }, amMode: 'relative' },
+        ],
+    });
+    assert.equal(result.meta.amMode, 'relative');
+    assert.deepEqual(result.script.left.map((step) => step.amMode), [
+        'relative',
+        'fixed',
+        'fixed',
+        'relative',
+    ]);
+    for (const step of result.script.left) {
+        assert.equal(Object.hasOwn(step.message, 'amMode'), false, 'amMode is resolved onto the step');
+    }
+
+    for (
+        const bad of [
+            { left: [{ stamp: 0, message: {}, amMode: 'bogus' }] },
+            { left: [{ stamp: 0, message: { amMode: 'bogus' } }] },
+            { left: [{ stamp: 0, message: {}, amMode: null }] },
+            { left: [{ stamp: 0, message: {}, amMode: 'Fixed' }] },
+        ]
+    ) {
+        refused({ meta: { version: 3, amMode: 'relative' }, ...bad });
+    }
+    for (
+        const meta of [
+            { version: 3 },
+            { version: 3, amMode: null },
+            { version: 3, amMode: 'bogus' },
+            { version: 3, amMode: ['fixed'] },
+        ]
+    ) {
+        refused({ meta, left: [{ stamp: 0, message: {} }] });
+    }
+});
+
+test('v1 and v2 steps get amMode fixed, overwriting any value', () => {
+    for (const version of [1, 2]) {
+        const result = ok({
+            meta: { version },
+            left: [
+                { stamp: 0, message: { active: true, amMode: 'relative' }, amMode: 'relative' },
+                { stamp: 0, message: { active: true, amMode: 'bogus' }, amMode: 'bogus' },
+            ],
+        });
+        assert.deepEqual(result.script.left.map((step) => step.amMode), ['fixed', 'fixed']);
+        for (const step of result.script.left) {
+            assert.equal(Object.hasOwn(step.message, 'amMode'), false);
+        }
+    }
+});
+
+test('stopAtTarget and amFollowsRamp survive only when exactly true', () => {
+    const variants = [
+        [{ stopAtTarget: true, amFollowsRamp: true }, true, true],
+        [{ stopAtTarget: false, amFollowsRamp: false }, false, false],
+        [{ stopAtTarget: 'true', amFollowsRamp: 1 }, false, false],
+        [{ stopAtTarget: 1, amFollowsRamp: {} }, false, false],
+        [{}, false, false],
+        [null, false, false],
+    ];
+    for (const [message, stop, follows] of variants) {
+        const result = ok({ left: [{ stamp: 0, message }] });
+        const out = result.script.left[0].message;
+        assert.equal(out.stopAtTarget === true, stop, JSON.stringify(message));
+        assert.equal(out.amFollowsRamp === true, follows, JSON.stringify(message));
+        if (!stop) assert.equal(Object.hasOwn(out, 'stopAtTarget'), false);
+        if (!follows) assert.equal(Object.hasOwn(out, 'amFollowsRamp'), false);
+    }
+    const plain = ok({ left: [{ stamp: 0, message: null }] });
+    assert.deepEqual(plain.script.left[0].message, {});
+    assert.equal(plain.script.left[0].amMode, 'fixed');
+});
+
+test('firstStamp is 1000 ms before the first step, duration is the last stamp, and meta carries the file details', () => {
+    const result = ok({
+        meta: { driverName: 'DJ <Night>', driverComments: 'Slow build', version: '2' },
+        left: [
+            { stamp: 5000, message: {} },
+            { stamp: 7000, message: {} },
+        ],
+        right: [{ stamp: 6000, message: {} }],
+        bottle: [{ stamp: 8000, message: {} }],
+    });
+    assert.equal(result.firstStamp, 4000);
+    assert.equal(result.duration, 8000);
+    assert.deepEqual(result.meta, {
+        version: 2,
+        amMode: 'fixed',
+        driverName: 'DJ <Night>',
+        driverComments: 'Slow build',
+    });
+
+    const early = ok({
+        meta: { version: 2 },
+        left: [
+            { stamp: 500, message: {} },
+            { stamp: 1200, message: {} },
+        ],
+    });
+    assert.equal(early.firstStamp, 0);
+    assert.equal(early.duration, 1200);
+    refused({ meta: { driverName: 42 }, left: [{ stamp: 0, message: {} }] });
+});
+
+test('the input is not mutated, and a refusal is not partial', () => {
+    const input = Object.freeze({
+        meta: Object.freeze({ version: 2 }),
+        left: Object.freeze([
+            Object.freeze({ stamp: 0, message: Object.freeze({ active: true, amMode: 'relative' }) }),
+        ]),
+    });
+    const before = JSON.stringify(input);
+    const result = ok(input);
+    assert.equal(JSON.stringify(input), before);
+    assert.notEqual(result.script.left[0].message, input.left[0].message);
+    assert.equal(result.script.left[0].amMode, 'fixed');
+
+    const bad = readScript({
+        meta: { version: 2 },
+        left: [
+            { stamp: 0, message: {} },
+            { stamp: -1, message: {} },
+        ],
+    });
+    assert.equal(bad.ok, false);
+    assert.equal('script' in bad, false);
+});
+
+test('mutation fuzz: never throws, never partial, and most single-leaf mutations still load', () => {
+    const v1Base = {
+        meta: { version: 1, driverName: 'Fuzz' },
+        left: [
+            {
+                stamp: 100,
+                message: {
+                    active: true,
+                    volume: 40,
+                    freq: 500,
+                    amType: 'sine',
+                    amDepth: 20,
+                    amFreq: 2,
+                    stopAtTarget: true,
+                },
+            },
+            { stamp: 200, message: { active: true, volume: 60, freq: 600, amDepth: -10, amFollowsRamp: true } },
+            { stamp: 0, message: { active: false } },
+        ],
+        right: [{ stamp: 0, message: { active: true, volume: 30, freq: 400 } }],
+        'pain-left': [{
+            stamp: 0,
+            message: { volume: 0.5, frequency: 500, numberOfShocks: 3, shockDuration: 0.2, timeBetweenShocks: 0.3 },
+        }],
+    };
+    const v3Base = {
+        meta: { version: 3, amMode: 'relative' },
+        left: [
+            { stamp: 100, message: { active: true, volume: 40, amType: 'sine', amDepth: -20, amFreq: 2 } },
+            { stamp: 200, message: { active: true, volume: 60, amDepth: 10 }, amMode: 'fixed' },
+            { stamp: 300, message: { active: false } },
+        ],
+        right: [{ stamp: 0, message: { active: true, volume: 30, freq: 400 } }],
+    };
+    const random = seededRandom(20261223);
+    let loaded = 0;
+    for (let i = 0; i < 3000; i++) {
+        const fromV1 = i % 2 === 0;
+        const input = JSON.parse(JSON.stringify(fromV1 ? v1Base : v3Base));
+        const mutated = mutateLeaf(random, input);
+        const snapshot = structuredClone(mutated);
+        let result;
+        assert.doesNotThrow(() => {
+            result = readScript(mutated);
+        });
+        assert.deepEqual(mutated, snapshot, 'the input was mutated');
+        if (result.ok) {
+            loaded++;
+            for (const ch of ['left', 'right', 'pain-left', 'pain-right', 'bottle']) {
+                const steps = result.script[ch] ?? [];
+                let previous = -Infinity;
+                for (const step of steps) {
+                    if (ch !== 'bottle' || step.stamp !== undefined) {
+                        assert.equal(typeof step.stamp, 'number', `${ch} stamp type`);
+                        assert.ok(Number.isFinite(step.stamp), `${ch} stamp finite`);
+                        assert.ok(step.stamp >= previous, `${ch} stamps non-decreasing`);
+                        previous = step.stamp;
+                    }
+                    assert.ok(['fixed', 'relative'].includes(step.amMode), `${ch} mode ${step.amMode}`);
+                    if (fromV1) assert.equal(step.amMode, 'fixed', 'a v1 file plays Fixed');
+                    assert.ok(step.message !== null && typeof step.message === 'object');
+                }
+            }
+        } else {
+            assert.equal(typeof result.reason, 'string');
+            assert.ok(result.reason.length > 0, 'a refusal has a reason');
+            assert.equal('script' in result, false, 'a refusal is not partial');
+        }
+    }
+    assert.ok(loaded / 3000 >= 0.25, `only ${loaded} of 3000 single-leaf mutations loaded`);
+});
+
+test('the same v1 file with and without amMode fields gives the same steps', () => {
+    const base = {
+        meta: { version: 1 },
+        left: [
+            { stamp: 100, message: { active: true, volume: 40 } },
+            { stamp: 200, message: { active: true, volume: 60 } },
+        ],
+        right: [{ stamp: 0, message: { active: true, volume: 30 } }],
+        bottle: [{ stamp: 500, message: { bottleDuration: 5 } }],
+    };
+    const withModes = {
+        meta: { version: 1, amMode: 'relative' },
+        left: [
+            { stamp: 100, amMode: 'relative', message: { active: true, volume: 40, amMode: 'bogus' } },
+            { stamp: 200, amMode: 'fixed', message: { active: true, volume: 60, amMode: 'relative' } },
+        ],
+        right: [{ stamp: 0, amMode: 'relative', message: { active: true, volume: 30, amMode: 'fixed' } }],
+        bottle: [{ stamp: 500, amMode: 'relative', message: { bottleDuration: 5, amMode: 'relative' } }],
+    };
+    assert.deepEqual(ok(withModes).script, ok(base).script);
+});
