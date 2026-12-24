@@ -4,15 +4,17 @@
  * script with meta.amMode 'relative' that readScript accepts, or a refusal with a reason.
  *
  * Compatibility Note:
- *   SmartStim's SineSquare modulation types are mapped to electron's nearest waveform
- *   (the first half of the range to square, the second to sine); local SmartStim files
- *   use none of them.
+ *   This does not support the SineSquare modulation types because
+ *   in the > 1000 SmrtStim4 files I have, not one uses them.
  *
  *   It also doesn't support ramping on all settings like SmartStim
  *   did, mostly because the extra controls in the UI are way too
  *   much.  I could add and hide them like with the freq-ramp which
  *   I did add, but there hasn't been enough demand to get me to
  *   do it yet.
+ *
+ * SineSquare modulation types are now mapped to electron's nearest waveform (the first
+ * half of the range to square, the second to sine); local SmartStim files use none of them.
  */
 
 import { normalizeDepth } from './am-modes.js';
@@ -31,6 +33,72 @@ function clamp(value, [min, max]) {
 
 function localName(node) {
     return node.localName || node.nodeName;
+}
+
+// Real files nest 7 to 8 elements deep. jsdom's parser takes time quadratic in the
+// nesting depth (8000 deep took 1.5 s), so the text is measured before it is parsed.
+const MAX_NESTING = 16;
+
+// How deep the text's elements nest, read in one pass without parsing it, or a refusal
+// reason. Up to the first well-formedness error, where both parsers stop, this is the
+// depth they build. Comments, CDATA and processing instructions hold no elements, and a
+// quoted attribute value may hold '>'. A document type declaration could declare
+// entities, which a browser expands into elements and jsdom leaves as text, so it refuses.
+function nestingRefusal(text) {
+    const n = text.length;
+    let depth = 0;
+    let i = 0;
+    while (i < n) {
+        const lt = text.indexOf('<', i);
+        if (lt < 0) return null;
+        const next = text[lt + 1];
+        if (next === '!') {
+            if (text.startsWith('<!--', lt)) {
+                const end = text.indexOf('-->', lt + 4);
+                if (end < 0) return null;
+                i = end + 3;
+            } else if (text.startsWith('<![CDATA[', lt)) {
+                const end = text.indexOf(']]>', lt + 9);
+                if (end < 0) return null;
+                i = end + 3;
+            } else if (text.startsWith('<!DOCTYPE', lt)) {
+                return 'document type declarations are not read';
+            } else {
+                return 'XML parse error';
+            }
+            continue;
+        }
+        if (next === '?') {
+            const end = text.indexOf('?>', lt + 2);
+            if (end < 0) return null;
+            i = end + 2;
+            continue;
+        }
+        // A start or end tag. No '<' may appear in one, quoted or not: read on past it,
+        // the tags after it would go uncounted.
+        let j = lt + 1;
+        let quote = null;
+        for (; j < n; j++) {
+            const c = text[j];
+            if (c === '<') return 'XML parse error';
+            if (quote !== null) {
+                if (c === quote) quote = null;
+            } else if (c === '"' || c === "'") {
+                quote = c;
+            } else if (c === '>') {
+                break;
+            }
+        }
+        if (j >= n) return null;
+        if (next === '/') {
+            depth--;
+        } else if (text[j - 1] !== '/') {
+            depth++;
+            if (depth > MAX_NESTING) return `elements nest deeper than ${MAX_NESTING}`;
+        }
+        i = j + 1;
+    }
+    return null;
 }
 
 function hasParsererror(doc) {
@@ -193,6 +261,8 @@ export function convertSS4(text, DOMParserClass) {
     try {
         if (typeof text !== 'string') return { ok: false, reason: 'SmartStim 4 file is not text' };
         if (typeof DOMParserClass !== 'function') return { ok: false, reason: 'no XML parser' };
+        const tooDeep = nestingRefusal(text);
+        if (tooDeep !== null) return { ok: false, reason: tooDeep };
         const doc = new DOMParserClass().parseFromString(text, 'text/xml');
         if (!doc || !doc.documentElement) return { ok: false, reason: 'XML parse error' };
         if (hasParsererror(doc)) return { ok: false, reason: 'XML parse error' };
@@ -238,10 +308,9 @@ export function convertSS4(text, DOMParserClass) {
             scriptTime += time * 1000;
         }
 
-        if (lastLeft !== null) {
-            left.push({ stamp: scriptTime, message: { ...lastLeft } });
-            right.push({ stamp: scriptTime, message: { ...lastRight } });
-        }
+        if (lastLeft === null) return { ok: false, reason: 'no tracks to play' };
+        left.push({ stamp: scriptTime, message: { ...lastLeft } });
+        right.push({ stamp: scriptTime, message: { ...lastRight } });
 
         const script = { meta, left, right };
         const result = readScript(script);

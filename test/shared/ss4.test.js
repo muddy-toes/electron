@@ -354,6 +354,34 @@ test('one test per table row', async (t) => {
         refused(session(pair('<BF V="-1e999" />')));
     });
 
+    // Row 13 amended (2026-12-24): exponents and leading-dot decimals parse as .NET
+    // double.Parse does; real TJ-Progasm mod VolC values use them.
+    await t.test('row 13 (amended): exponents, leading-dot decimals and surrounding whitespace parse', () => {
+        const exponent = ok(session(pair('<VolC V="5E-05" />')));
+        assert.equal(msg(exponent, 'left', 0).rampRate, 0.0025, 'VolC 5E-05: 0.00005 x 100, halved');
+        assert.equal(msg(exponent, 'left', 0).rampTarget, 50, 'a rising VolC targets 100, halved');
+
+        const clamped = ok(session(pair('<Vol V="1e5" /><PAM_Act V="True" /><PAM_MF V="1e5" /><BF V="1E+5" />')));
+        assert.equal(msg(clamped, 'left', 0).volume, 50, 'Vol 1e5 clamps to 1, halved');
+        assert.equal(msg(clamped, 'left', 0).amFreq, 100);
+        assert.equal(msg(clamped, 'left', 0).freq, 3000);
+
+        for (const text of [',5', '.5', ' 0,5 ', ' .5', '0,5 ', '+,5', '5e-1', '0.05E1']) {
+            const script = ok(session(pair(`<Vol V="${text}" />`)));
+            assert.equal(msg(script, 'left', 0).volume, 25, `Vol "${text}" is 0.5`);
+        }
+        const negative = ok(session(pair('<PAM_Act V="True" /><PAM_MD V="-.25E2" /><PAM_MF V="6" />')));
+        assert.equal(msg(negative, 'left', 0).amDepth, -25);
+        const time = ok(session(pair('', '', ' 1,5E1 ')));
+        assert.deepEqual(time.left.map((step) => step.stamp), [0, 15000]);
+
+        refused(session(pair('<Vol V="1e" />')));
+        refused(session(pair('<Vol V="e5" />')));
+        refused(session(pair('<Vol V="." />')));
+        refused(session(pair('<Vol V="0x10" />')));
+        refused(session(pair('<Vol V="Infinity" />')));
+    });
+
     await t.test('row 14: metadata maps as today and every other tag is ignored', () => {
         const script = ok(session(
             pair(
@@ -917,4 +945,144 @@ test('time is linear in the file size, nested Tracks and Subtracks included', ()
     assert.equal(largeResult.ok, true, largeResult.reason);
     assert.ok(tLarge < 8 * tSmall + 50, `t(4N)=${tLarge.toFixed(1)} ms, t(N)=${tSmall.toFixed(1)} ms`);
     assert.ok(tLarge < 2000, `t(4N)=${tLarge.toFixed(1)} ms`);
+});
+
+function nestedIn(inner) {
+    return session(pair(`<Vol V="0,5">${inner}</Vol>`));
+}
+
+// Elements k deep below a Vol, which is 6 deep (Session, Tracks, Track, Subtracks,
+// Subtrack, Vol): the file nests 6 + k deep
+function chain(k) {
+    return '<a>'.repeat(k) + '</a>'.repeat(k);
+}
+
+test('nesting deeper than 16 elements refuses before the text is parsed', () => {
+    const atCap = ok(nestedIn(chain(10)));
+    assert.equal(msg(atCap, 'left', 0).volume, 25, '16 deep converts');
+    const tooDeep = refused(nestedIn(chain(11)));
+    assert.match(tooDeep.reason, /nest deeper than 16/);
+
+    // Refused without parsing: a parser that is never called
+    class NoParser {
+        parseFromString() {
+            throw new Error('parsed');
+        }
+    }
+    const result = convertSS4(nestedIn(chain(8000)), NoParser);
+    assert.equal(result.ok, false);
+    assert.match(result.reason, /nest deeper than 16/);
+
+    // Self-closing elements, end tags and what holds no elements are not counted
+    ok(nestedIn('<a/>'.repeat(50) + chain(10)));
+    ok(nestedIn(`<!-- ${'<a>'.repeat(50)} -->${chain(10)}`));
+    ok(nestedIn(`<![CDATA[${'<a>'.repeat(50)}]]>${chain(10)}`));
+    ok(`<?xml version="1.0" encoding="utf-8"?>${nestedIn(`<?pi ${'<a>'.repeat(50)} ?>${chain(10)}`)}`);
+    ok(nestedIn(`<a b="x>y" c='/>'>${chain(9)}</a>`));
+    refused(nestedIn(`<a b="x>y" c='/>'>${chain(10)}</a>`));
+
+    // What would hide elements from the count is refused: a '<' inside a tag, as an
+    // unclosed quote would read on to, and a document type declaration, whose entities
+    // a browser expands into elements and jsdom leaves as text
+    refused(nestedIn(`<a b="${chain(20)}" />`));
+    refused(`<Session Channels="2" '>${chain(20)}<Tracks></Tracks></Session>`);
+    refused(`<Session Channels="2"></Tracks ${chain(20)}></Session>`);
+    const doctype = refused(`<!DOCTYPE Session [<!ENTITY e "${chain(20)}">]>${nestedIn('&e;')}`);
+    assert.match(doctype.reason, /document type/);
+    refused(`<!DOCTYPE Session>${nestedIn('')}`);
+});
+
+test('a 1 MB file nested to the cap converts in bounded time', () => {
+    let tracks = '';
+    const inner = `<Vol V="0,5">${chain(10)}</Vol>`;
+    while (tracks.length < 1000000) tracks += pair(inner, inner, '1');
+    const xml = session(tracks);
+    assert.ok(xml.length >= 1000000 && xml.length < 1100000, `${xml.length} bytes`);
+    const start = performance.now();
+    const result = convert(xml);
+    const elapsed = performance.now() - start;
+    assert.equal(result.ok, true, result.reason);
+    assert.ok(elapsed < 3000, `1 MB at depth 16: ${elapsed.toFixed(1)} ms`);
+});
+
+test('time is linear in the nesting depth, under the cap: depth N and 4N', () => {
+    // Elements nested k deep in every subtrack, Tracks and Subtracks among them, in a
+    // file of 2000 tracks: N = 2 and 4N = 8 levels below the Subtrack, 7 and 13 deep in all
+    const names = ['Track', 'Subtracks', 'Subtrack'];
+    const nest = (k) => {
+        let open = '';
+        let close = '';
+        for (let i = 0; i < k; i++) {
+            const name = names[i % names.length];
+            open += `<${name} Time="9">`;
+            close = `</${name}>${close}`;
+        }
+        return open + close;
+    };
+    const file = (k) => {
+        let tracks = '';
+        for (let i = 0; i < 2000; i++) tracks += pair(`<Vol V="0,5" />${nest(k)}`, `<Vol V="0,5" />${nest(k)}`, '1');
+        return session(tracks);
+    };
+    const n = 2;
+    const small = file(n);
+    const large = file(4 * n);
+    convert(small);
+    let start = performance.now();
+    const smallResult = convert(small);
+    const tSmall = performance.now() - start;
+    assert.equal(smallResult.ok, true, smallResult.reason);
+    start = performance.now();
+    const largeResult = convert(large);
+    const tLarge = performance.now() - start;
+    assert.equal(largeResult.ok, true, largeResult.reason);
+    assert.equal(largeResult.script.left.length, 2001, 'nested Tracks are not played');
+    assert.ok(tLarge < 8 * tSmall + 50, `t(4N)=${tLarge.toFixed(1)} ms, t(N)=${tSmall.toFixed(1)} ms`);
+    assert.ok(tLarge < 2000, `t(4N)=${tLarge.toFixed(1)} ms`);
+});
+
+test('parse errors refuse', () => {
+    const parseError = (xml) => {
+        const result = refused(xml);
+        assert.equal(result.reason, 'XML parse error', `${JSON.stringify(xml.slice(0, 60))}: ${result.reason}`);
+    };
+    // Unclosed tags
+    parseError('<Session Channels="2"><Tracks>');
+    parseError(session(pair('<Vol V="0,5">')));
+    parseError('<Session Channels="2"><Tracks></Tracks>');
+    parseError(session(pair('<Vol V="0,5"')));
+    // Mismatched tags
+    parseError('<Session Channels="2"><Tracks></Trax></Session>');
+    parseError(session(pair('<Vol V="0,5"></VolC>')));
+    parseError('<Session Channels="2"><Tracks></Session></Tracks>');
+    // Not XML
+    parseError('not xml at all');
+    parseError('');
+    parseError('{"meta": {"version": 3}, "left": []}');
+    parseError('<Session Channels="2"><Tracks></Tracks></Session><Session Channels="2" />');
+    parseError(session(pair('<Vol V="0,5" V="0,6" />')));
+    // A parsererror element anywhere in the document, as browsers report an error
+    parseError('<parsererror />');
+    parseError(session(pair('<parsererror />')));
+    parseError(
+        session(pair('<parsererror xmlns="http://www.mozilla.org/newlayout/xml/parsererror.xml">x</parsererror>')),
+    );
+    parseError(session(pair('', '<x:parsererror xmlns:x="urn:x" />')));
+});
+
+test('a session with no track to play refuses', () => {
+    for (
+        const xml of [
+            '<Session Channels="2" />',
+            '<Session Channels="2"></Session>',
+            '<Session Channels="2"><Tracks /></Session>',
+            session(''),
+            session(pair('', '', '0')),
+            session(pair('', '', '0') + pair('', '', '-5') + pair('', '', '0,0')),
+        ]
+    ) {
+        const result = refused(xml);
+        assert.equal(result.reason, 'no tracks to play', xml);
+    }
+    assert.equal(ok(session(pair('', '', '0') + pair('', '', '2'))).left.length, 2);
 });

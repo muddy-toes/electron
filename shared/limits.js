@@ -42,6 +42,40 @@ export function rampReached(volume, target) {
     return Number.isFinite(v) && Number.isFinite(t) && Math.abs(v - t) < 0.0005;
 }
 
+// A ramp's value to a millionth. Counted from where the ramp started, not summed step by
+// step, and snapped, so a page stepping a ramp and the server catching a rider up get the
+// same number at every step, and a ramp landing on a bound (2999.9 + 0.1) lands on it,
+// not a float hair either side.
+function toMillionth(value) {
+    return Math.round(value * 1e6) / 1e6;
+}
+
+/**
+ * A volume ramp's volume after steps of its player's steps, from the volume it started
+ * at: rate / RAMP_STEPS_PER_SECOND a step towards the target, and not past it. At full
+ * precision, so a slow ramp moves; the page shows it to 0.001.
+ */
+export function volumeAfterSteps(volume, target, rate, steps) {
+    const moved = rate / RAMP_STEPS_PER_SECOND * steps;
+    return target > volume
+        ? Math.min(target, toMillionth(volume + moved))
+        : Math.max(target, toMillionth(volume - moved));
+}
+
+/**
+ * A frequency ramp's frequency after steps of its player's steps, from the frequency it
+ * started at, before it is held to the channel's range. At full precision, so a slow
+ * ramp moves; the page shows and sends it to 0.1 Hz.
+ */
+export function freqAfterSteps(freq, rate, steps) {
+    return toMillionth(freq + rate * steps);
+}
+
+/** A ramped frequency as a field shows it and a driver sends it: to 0.1 Hz */
+export function shownFreq(freq) {
+    return Math.round(freq * 10) / 10;
+}
+
 /** The pain tool's: volume as a fraction, 0-100 shocks, durations in seconds */
 export const PAIN_LIMITS = Object.freeze({
     volume: [0, 1],

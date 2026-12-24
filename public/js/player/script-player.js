@@ -4,7 +4,14 @@
  * plays one the same way, for themselves.
  */
 
-import { CHANNEL_LIMITS, RAMP_STEPS_PER_SECOND, rampReached } from '/shared/limits.js';
+import {
+    CHANNEL_LIMITS,
+    freqAfterSteps,
+    RAMP_STEPS_PER_SECOND,
+    rampReached,
+    shownFreq,
+    volumeAfterSteps,
+} from '/shared/limits.js';
 import { usesProMode } from '/shared/pro-mode.js';
 import { readScript } from '/shared/script-reader.js';
 import { features } from '../page-settings.js';
@@ -40,6 +47,7 @@ const SOLO_MODE_REASON = "this page does not play this file's AM mode";
  * its ramps as a player moves them, a tenth of the rate 10 times a second at full
  * precision, and a ramp that has ended stopped. The server catches a rider who joins
  * late up the same way.
+ * The frequency comes back to 0.1 Hz, as the field shows it.
  */
 export function stepAfter(message, ms) {
     const out = { ...message };
@@ -49,8 +57,7 @@ export function stepAfter(message, ms) {
     const target = parseFloat(out['rampTarget']);
     const rate = clamp(parseFloat(out['rampRate']) || 0, CHANNEL_LIMITS.rampRate);
     if (rate > 0 && Number.isFinite(volume) && Number.isFinite(target)) {
-        const moved = rate / RAMP_STEPS_PER_SECOND * steps;
-        out['volume'] = target > volume ? Math.min(target, volume + moved) : Math.max(target, volume - moved);
+        out['volume'] = volumeAfterSteps(volume, target, rate, steps);
         if (rampReached(out['volume'], target)) {
             out['volume'] = target;
             out['rampRate'] = 0;
@@ -59,9 +66,10 @@ export function stepAfter(message, ms) {
     const freq = parseFloat(out['freq']);
     const freqRate = clamp(parseFloat(out['freqRampRate']) || 0, CHANNEL_LIMITS.freqRampRate);
     if (freqRate !== 0 && Number.isFinite(freq)) {
-        const unbounded = freq + freqRate * steps;
-        out['freq'] = clamp(unbounded, CHANNEL_LIMITS.freq);
-        if (out['freq'] !== unbounded) out['freqRampRate'] = 0;
+        const unbounded = freqAfterSteps(freq, freqRate, steps);
+        const reached = clamp(unbounded, CHANNEL_LIMITS.freq);
+        if (reached !== unbounded) out['freqRampRate'] = 0;
+        out['freq'] = shownFreq(reached);
     }
     return out;
 }

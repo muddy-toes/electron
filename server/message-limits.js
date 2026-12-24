@@ -9,7 +9,10 @@ const {
     CHANNEL_LIMITS,
     PAIN_LIMITS,
     RAMP_STEPS_PER_SECOND,
+    freqAfterSteps,
     rampReached,
+    shownFreq,
+    volumeAfterSteps,
 } = require('../shared/limits.js');
 
 const WAVEFORMS = new Set(['none', 'sine', 'square', 'triangle', 'sawtooth']);
@@ -120,6 +123,8 @@ const { rampRate: RAMP_RATE, freqRampRate: FREQ_RAMP_RATE, freq: FREQUENCY } = C
 // keeps the ramp's fields, which are stored with the STOP.
 // A player steps once every 100 ms, keeping the true frequency and volume at full
 // precision and rounding only the displayed fields, so the ramps sum their rates.
+// The ramps are counted from the stored values as a page counts them, so both end a
+// ramp at the same step; the frequency is sent to 0.1 Hz, as a driver sends it.
 // A playlist's steps are stored as its file has them, numbers as text and out of range
 // included: they are clamped here, as a rider clamps them.
 function channelMessageAfter(msg, ms) {
@@ -132,8 +137,7 @@ function channelMessageAfter(msg, ms) {
     const target = toNumber(out.rampTarget);
     const rate = clamp(toNumber(out.rampRate) ?? 0, RAMP_RATE);
     if (rate > 0 && volume !== null && target !== null) {
-        const step = rate / RAMP_STEPS_PER_SECOND * steps;
-        out.volume = target > volume ? Math.min(target, volume + step) : Math.max(target, volume - step);
+        out.volume = volumeAfterSteps(volume, target, rate, steps);
         if (rampReached(out.volume, target)) {
             out.volume = target;
             out.rampRate = 0;
@@ -146,9 +150,10 @@ function channelMessageAfter(msg, ms) {
     const freq = toNumber(out.freq);
     const freqRate = clamp(toNumber(out.freqRampRate) ?? 0, FREQ_RAMP_RATE);
     if (freqRate !== 0 && freq !== null) {
-        const unbounded = freq + freqRate * steps;
-        out.freq = clamp(unbounded, FREQUENCY);
-        if (out.freq !== unbounded) out.freqRampRate = 0;
+        const unbounded = freqAfterSteps(freq, freqRate, steps);
+        const reached = clamp(unbounded, FREQUENCY);
+        if (reached !== unbounded) out.freqRampRate = 0;
+        out.freq = shownFreq(reached);
     }
     return out;
 }

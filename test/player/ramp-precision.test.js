@@ -127,3 +127,130 @@ test("the server's channelMessageAfter agrees with the page on when a slow ramp 
         freqPage.close();
     }
 });
+
+// The step at which a page's ramp ends, counted in the page's 100 ms ticks after Apply,
+// and the step at which channelMessageAfter ends the same message's ramp
+function pageEndStep(page, rateField, limit) {
+    for (let step = 1; step <= limit; step++) {
+        page.clock.advance(100);
+        if (Number(page.field(rateField).val()) === 0) return step;
+    }
+    return null;
+}
+
+function serverEndStep(message, rateKey, limit) {
+    for (let step = 1; step <= limit; step++) {
+        if (channelMessageAfter(message, step * 100)[rateKey] === 0) return step;
+    }
+    return null;
+}
+
+test('page and server end a frequency ramp that lands exactly on 10 or 3000 Hz at the same step', async () => {
+    // Summed tick by tick these ended a step early: 18 - 0.1 * 80 came to 9.99999999999997
+    const cases = [
+        { freq: 18, freqRampRate: -0.1, bound: '10.0' },
+        { freq: 2980.5, freqRampRate: 0.3, bound: '3000.0' },
+        { freq: 2999, freqRampRate: 0.1, bound: '3000.0' },
+        { freq: 11, freqRampRate: -0.2, bound: '10.0' },
+    ];
+    const page = await drive('rampbnd001');
+    try {
+        for (const { freq, freqRampRate, bound } of cases) {
+            const message = { active: true, freq, freqRampRate };
+            const expected = serverEndStep(message, 'freqRampRate', 1000);
+            assert.ok(expected !== null);
+            page.set({ frequency: freq, 'freq-ramp-rate': freqRampRate });
+            page.apply();
+            const step = pageEndStep(page, 'freq-ramp-rate', 1000);
+            assert.equal(step, expected, `${freq} by ${freqRampRate}: page step ${step}, server step ${expected}`);
+            assert.equal(page.field('frequency').val(), bound);
+            const before = channelMessageAfter(message, (expected - 1) * 100);
+            assert.equal(before.freq, Number(bound), 'the server is on the bound the step before it ends');
+            assert.equal(before.freqRampRate, freqRampRate);
+        }
+        assert.deepEqual(page.errors, []);
+    } finally {
+        page.close();
+    }
+});
+
+test('page and server end a volume ramp to 0 or 100 at the same step', async () => {
+    // Summed tick by tick these ended a step early, judged a float hair inside the 0.0005
+    const cases = [
+        { volume: 0.001, rampTarget: 0, rampRate: 0.001 },
+        { volume: 0.004, rampTarget: 0, rampRate: 0.007 },
+        { volume: 99.996, rampTarget: 100, rampRate: 0.001 },
+        { volume: 99.9, rampTarget: 100, rampRate: 0.001 },
+        { volume: 99.5, rampTarget: 100, rampRate: 0.3 },
+        { volume: 0.5, rampTarget: 0, rampRate: 0.3 },
+    ];
+    const page = await drive('rampbnd002');
+    try {
+        for (const { volume, rampTarget, rampRate } of cases) {
+            const message = { active: true, volume, rampTarget, rampRate };
+            const expected = serverEndStep(message, 'rampRate', 2000);
+            assert.ok(expected !== null);
+            page.set({ volume, 'ramp-target': rampTarget, 'ramp-rate': rampRate });
+            page.apply();
+            const step = pageEndStep(page, 'ramp-rate', 2000);
+            assert.equal(step, expected, `${volume} to ${rampTarget} at ${rampRate}: page ${step}, server ${expected}`);
+            assert.equal(Number(page.field('volume').val()), rampTarget);
+        }
+        assert.deepEqual(page.errors, []);
+    } finally {
+        page.close();
+    }
+});
+
+test("a slow ramp keeps the driver's fields, what it sends and a rider's fields rounded, and plays at full precision", async () => {
+    const page = await drive('rampshow01');
+    const rider = await loadPlayer({ mode: 'play', sessId: 'rampshow01' });
+    try {
+        rider.$('#initialize-audio a').trigger('click');
+        rider.clock.advance(0);
+        const riderField = (name) => rider.$(`#left-channel-column [name="${name}"]`);
+
+        page.set({ frequency: 600, 'freq-ramp-rate': 0.03, volume: 50, 'ramp-target': 60, 'ramp-rate': 0.007 });
+        page.apply();
+        // A copy: the page keeps what it sent as its lastSent, and moves it on with the ramps
+        const sent = { ...page.socket.emitted.filter((e) => e.event === 'left').at(-1).data };
+        assert.equal(sent.freq, 600);
+        rider.socket.receive('left', { ...sent });
+        page.clock.advance(700);
+        rider.clock.advance(700);
+
+        const audio = page.module('/js/player/audio.js');
+        const played = audio.leftOsc.oscillator.frequency.value;
+        assert.ok(Math.abs(played - 600.21) < 1e-9, `played at full precision: ${played}`);
+        assert.ok(Math.abs(lastVolumeTarget(page) - 0.500049) < 1e-9, 'the volume plays at full precision');
+        assert.equal(page.field('frequency').val(), '600.2');
+        assert.equal(page.field('volume').val(), '50.005');
+
+        // What a reconnecting driver resends: lastSent with the ramps' progress
+        const from = page.socket.emitted.length;
+        page.socket.receive('connect');
+        page.socket.receive('driverToken', 'token-rampshow01');
+        page.clock.advance(0);
+        const resent = page.socket.emitted.slice(from).filter((e) => e.event === 'left');
+        assert.equal(resent.length, 1);
+        assert.equal(resent[0].data.freq, 600.2);
+        assert.equal(resent[0].data.volume, 50.005);
+
+        // The rider runs the same ramp, shown the same way
+        assert.equal(riderField('frequency').val(), '600.2');
+        assert.equal(riderField('volume').val(), '50.005');
+        // A rider joining now, caught up by the server
+        const caughtUp = channelMessageAfter(sent, 700);
+        assert.equal(caughtUp.freq, 600.2);
+
+        // An emptied field is repaired from the last applied value, as shown
+        page.field('frequency').val('');
+        page.apply();
+        assert.equal(page.field('frequency').val(), '600.2');
+        assert.deepEqual(page.errors, []);
+        assert.deepEqual(rider.errors, []);
+    } finally {
+        page.close();
+        rider.close();
+    }
+});

@@ -13,7 +13,14 @@ import {
     modeSpec,
     normalizeDepth,
 } from '/shared/am-modes.js';
-import { CHANNEL_LIMITS, CONTROLS, PAIN_LIMITS, rampReached } from '/shared/limits.js';
+import {
+    CHANNEL_LIMITS,
+    CONTROLS,
+    freqAfterSteps,
+    PAIN_LIMITS,
+    rampReached,
+    volumeAfterSteps,
+} from '/shared/limits.js';
 import { onOffCycleRuns } from '/shared/pro-mode.js';
 import { loadPromode, proModeField } from '../pro-mode.js';
 import { makeSelectMenus } from '../select-menus.js';
@@ -87,10 +94,16 @@ const freqRampInfo = {
 
 // Each channel's true volume and frequency while a ramp runs, before the fields'
 // rounding: a slow ramp would freeze if every tick read back the rounded display.
+// Each ramp counts its steps from the value it started at, as the server and the script
+// player count them, so all three end it at the same step.
 const rampValues = {
-    left: { volume: 0, frequency: 0, shownVolume: '', shownFrequency: '' },
-    right: { volume: 0, frequency: 0, shownVolume: '', shownFrequency: '' },
+    left: { volume: newRamp(0, ''), frequency: newRamp(0, '') },
+    right: { volume: newRamp(0, ''), frequency: newRamp(0, '') },
 };
+
+function newRamp(from, shown) {
+    return { from, steps: 0, value: from, shown };
+}
 
 // ---------------------------------------------------------------------------
 
@@ -154,44 +167,36 @@ export function initChannels() {
 // The true value of a ramp field, before its display rounding. A form edit the page did
 // not make (a field typed in while the ramp runs) resets it, as it always restarted it.
 function rampValue(channelName, key, $field) {
-    const state = rampValues[channelName];
     const shown = $field.val();
-    const shownKey = key === 'volume' ? 'shownVolume' : 'shownFrequency';
-    if (state[shownKey] !== shown) {
-        state[shownKey] = shown;
-        state[key] = parseFloat(shown);
+    if (rampValues[channelName][key].shown !== shown) {
+        rampValues[channelName][key] = newRamp(parseFloat(shown), shown);
     }
-    return state[key];
+    return rampValues[channelName][key];
 }
 
 // A channel's volume and frequency ramps, a 100 ms step on
 function stepRamps(channelName) {
     const osc = channelName === 'left' ? leftOsc : rightOsc;
     const $channelCol = $(`#${channelName}-channel-column`);
-    const ramp = rampValues[channelName];
 
     const rampRate = rampInfo[channelName].rate;
     const rampTarget = rampInfo[channelName].target;
     const $volume = $channelCol.find('input[name="volume"]');
-    let volume = rampValue(channelName, 'volume', $volume);
+    const volumeRamp = rampValue(channelName, 'volume', $volume);
     // A field emptied while the ramp runs waits for a number, rather than play NaN
-    if (rampRate > 0 && Number.isFinite(volume) && Number.isFinite(rampTarget)) {
-        if (rampTarget > volume) {
-            volume = volume + rampRate / 10; // 10 times every second
-            volume = Math.min(rampTarget, volume);
-        } else {
-            volume = volume - rampRate / 10; // 10 times every second
-            volume = Math.max(rampTarget, volume);
-        }
-        ramp.volume = volume;
+    if (rampRate > 0 && Number.isFinite(volumeRamp.from) && Number.isFinite(rampTarget)) {
+        // A tenth of the rate, 10 times every second
+        volumeRamp.steps += 1;
+        const volume = volumeAfterSteps(volumeRamp.from, rampTarget, rampRate, volumeRamp.steps);
+        volumeRamp.value = volume;
 
         const shownVolume = volume.toFixed(3);
-        ramp.shownVolume = shownVolume;
+        volumeRamp.shown = shownVolume;
         $volume.val(shownVolume);
         $volume.trigger('change');
-        noteRamped(channelName, 'volume', volume);
+        noteRamped(channelName, 'volume', shownVolume);
         // Where the ramp has got to, for what a reconnecting driver resends
-        const ramped = { volume };
+        const ramped = { volume: parseFloat(shownVolume) };
 
         let stopAtTarget = false;
         // At the target to the field's 0.001: a target such as 7.000000000000001,
@@ -224,13 +229,15 @@ function stepRamps(channelName) {
     const freqRampRate = freqRampInfo[channelName].rate;
     if (!isNaN(freqRampRate) && freqRampRate !== 0 && !painInProgress[channelName]) {
         const $frequency = $channelCol.find('input[name="frequency"]');
-        let freq = rampValue(channelName, 'frequency', $frequency);
+        const freqRamp = rampValue(channelName, 'frequency', $frequency);
         // Held to the range a channel takes, 10-3000 Hz, and the ramp ends there:
         // with no lower bound a falling ramp went below 0 Hz
-        const unbounded = freq + freqRampRate;
-        freq = Math.min(CHANNEL_LIMITS.freq[1], Math.max(CHANNEL_LIMITS.freq[0], unbounded));
-        ramp.frequency = freq;
-        const ramped = { freq };
+        freqRamp.steps += 1;
+        const unbounded = freqAfterSteps(freqRamp.from, freqRampRate, freqRamp.steps);
+        const freq = Math.min(CHANNEL_LIMITS.freq[1], Math.max(CHANNEL_LIMITS.freq[0], unbounded));
+        freqRamp.value = freq;
+        const shownFrequency = freq.toFixed(1);
+        const ramped = { freq: parseFloat(shownFrequency) };
         if (freq !== unbounded) {
             $channelCol.find('input[name="freq-ramp-rate"]').val(0);
             noteRamped(channelName, 'freq-ramp-rate', 0);
@@ -239,10 +246,9 @@ function stepRamps(channelName) {
             refreshControls(channelName);
         }
 
-        const shownFrequency = freq.toFixed(1);
-        ramp.shownFrequency = shownFrequency;
+        freqRamp.shown = shownFrequency;
         $frequency.val(shownFrequency);
-        noteRamped(channelName, 'frequency', freq);
+        noteRamped(channelName, 'frequency', shownFrequency);
         $frequency.trigger('change');
         $(window).trigger(`ramped-${channelName}`, [ramped]);
 
@@ -510,10 +516,8 @@ function applyToChannel(
     rampInfo[channelName].target = parseFloat($channelCol.find('input[name="ramp-target"]').val());
 
     freqRampInfo[channelName].rate = parseFloat($channelCol.find('input[name="freq-ramp-rate"]').val());
-    rampValues[channelName].volume = volumePercent;
-    rampValues[channelName].shownVolume = $channelCol.find('input[name="volume"]').val();
-    rampValues[channelName].frequency = frequency;
-    rampValues[channelName].shownFrequency = $channelCol.find('input[name="frequency"]').val();
+    rampValues[channelName].volume = newRamp(volumePercent, $channelCol.find('input[name="volume"]').val());
+    rampValues[channelName].frequency = newRamp(frequency, $channelCol.find('input[name="frequency"]').val());
 
     const amActive = amOn(mode, am1);
     const amActive2 = amOn(mode, am2);
