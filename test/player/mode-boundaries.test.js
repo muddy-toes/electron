@@ -559,3 +559,67 @@ test('a stop and a same-mode restart inside a mode fade never shorten it', SLOW,
         }
     }
 });
+
+test('a pain sequence that starts inside a mode fade leaves the rest of the fade to run after it', SLOW, async (t) => {
+    for (const mode of ['relative', 'fixed']) {
+        const other = mode === 'fixed' ? 'relative' : 'fixed';
+        for (const tAtt of [0, 0.1]) {
+            for (const end of ['restore', 'stop then restart']) {
+                const label = `${mode} tAtt ${tAtt}, pain 100 ms into the mode fade, ${end}`;
+                await t.test(label, async (t2) => {
+                    const page = await openPage('play', label);
+                    t2.after(() => page.close());
+                    const { socket, clock } = page;
+                    const channels = page.module('/js/player/channels.js');
+                    const audio = page.module('/js/player/audio.js');
+                    socket.receive(
+                        'left',
+                        channel({ ...stepFields({ tAtt, cycle: false, amDepth: 30 }), amMode: other }),
+                    );
+                    clock.advance(1000);
+                    const step = channel({ ...stepFields({ tAtt, cycle: false, amDepth: 50 }), amMode: mode });
+                    socket.receive('left', step);
+                    clock.advance(100);
+                    const held = audio.leftOsc.modeFade.gain.value;
+                    assert.ok(held > 0.1 && held < 0.3, `${label}: the mode fade is part way: ${held}`);
+                    channels.executePain('left', {
+                        volume: 0.5,
+                        frequency: 600,
+                        numberOfShocks: 1,
+                        shockDuration: 0.1,
+                        timeBetweenShocks: 0,
+                    });
+                    if (end === 'stop then restart') {
+                        clock.advance(50);
+                        socket.receive('left', { active: false, amMode: mode });
+                        clock.advance(200);
+                        socket.receive('left', step);
+                    } else {
+                        clock.advance(100);
+                    }
+                    assert.equal(channels.painRunning('left'), false, `${label}: the pain sequence ended`);
+                    // The mode fade carries on from where the pain sequence found it, at its own
+                    // rate: under the 0.5 s line that reaches the held value now
+                    const resumedFrom = clock.now - held * 500;
+                    const steady = formulaPeak(mode, step);
+                    let reached = false;
+                    for (let ms = 0; ms <= 1000; ms += 10) {
+                        checkBoundAt(page, resumedFrom, steady, `${label} ${ms} ms after the pain`);
+                        if (ms >= 600) {
+                            const peak = graphPeak(page);
+                            assert.ok(
+                                Math.abs(peak - steady) <= 1e-3,
+                                `${label} at ${ms} ms: ${peak} against ${steady}`,
+                            );
+                            reached = true;
+                        }
+                        clock.advance(10);
+                    }
+                    assert.ok(reached);
+                    assert.equal(audio.leftOsc.modeFade.gain.value, 1, `${label}: the mode fade is full`);
+                    assert.deepEqual(page.errors, []);
+                });
+            }
+        }
+    }
+});

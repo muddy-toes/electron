@@ -70,6 +70,10 @@ const lastApplied = { left: null, right: null };
 // A fade to stop applied with its volume already at its target, and no ramp to run: it
 // stops at the next ramp step, as the server's catch-up has it stopped
 const stopAtNextStep = { left: false, right: false };
+// Where each channel's mode fade was when a pain sequence took it over, until the
+// channel next starts: the sequence holds it full, and the start resumes the fade from
+// here rather than skip what was left of it
+const modeFadeBeforePain = { left: null, right: null };
 // Each channel's mode as it last sounded, and the wiring currently in place
 const soundingModes = { left: null, right: null };
 const wiredModes = { left: DEFAULT_AM_MODE, right: DEFAULT_AM_MODE };
@@ -541,7 +545,16 @@ function applyToChannel(
     // A channel starting from stopped is silent until its envelope's attack, which
     // fades it in: its volume and AM are set at once. A playing one ramps to them.
     const starting = !osc.started || fromSilence;
-    if (starting && !modeFading) resumeModeFade(osc);
+    if (modeFading) modeFadeBeforePain[channelName] = null;
+    if (starting && !modeFading) {
+        const beforePain = modeFadeBeforePain[channelName];
+        if (beforePain !== null) {
+            modeFadeBeforePain[channelName] = null;
+            const value = osc.modeFade.gain.value;
+            setGainNow(osc.modeFade.gain, Number.isFinite(value) ? Math.min(value, beforePain) : beforePain);
+        }
+        resumeModeFade(osc);
+    }
     const volumeSecs = starting ? 0 : START_FADE_SECS;
     // A fade to stop that interrupts a fade the AM follows starts from where the volume
     // is: the field runs a ramp step ahead of it, and ramping up to it rose at the click
@@ -943,11 +956,27 @@ export function fadeToStop(channelName, rate) {
     // A fade the AM follows, still running, hands its AM on to this one, which takes it
     // down with the volume: left to its depth, it rose as the volume fell
     const following = lastApplied[channelName]?.amFollowsRamp === true && rampInfo[channelName].rate > 0;
+    // The fade starts from what the channel plays, as last applied: edits not applied
+    // yet, such as a louder volume or a deeper AM, made Pause start by rising. They
+    // stay in the form, apart from the fields the fade's ramps drive.
+    const applied = lastApplied[channelName];
+    const edited = applied ? formValues(channelName) : null;
+    if (applied) setFormValues(channelName, applied);
     $channelCol.find('input[name="ramp-target"]').val(0);
     $channelCol.find('input[name="ramp-rate"]').val(rate);
     const options = following ? { stopAtTarget: true, amFollowsRamp: true } : { stopAtTarget: true };
     applyChanges(channelName, options);
     $(window).trigger(`applied-${channelName}`, [options]);
+    if (edited) {
+        // The fields the fade's ramps read as they run: an edit put back in one restarted
+        // the ramp from it
+        const driven = ['volume', 'ramp-target', 'ramp-rate'];
+        const freqRate = freqRampInfo[channelName].rate;
+        if (!isNaN(freqRate) && freqRate !== 0) driven.push('frequency');
+        for (const name of driven) delete edited[name];
+        setFormValues(channelName, edited);
+        refreshControls(channelName);
+    }
 }
 
 // Cancels a pain sequence still running on this channel: its remaining shocks, and
@@ -1040,6 +1069,10 @@ export function executePain(channelName, requested) {
     // or fade still to come in place, which filled the gaps between shocks. The
     // envelope is held open, so an off phase does not swallow them, and the AM,
     // added to the volume, is taken out.
+    const modeFadeValue = osc.modeFade.gain.value;
+    const modeFadeNow = Number.isFinite(modeFadeValue) ? Math.min(1, Math.max(0, modeFadeValue)) : 0;
+    const beforePain = modeFadeBeforePain[channelName];
+    modeFadeBeforePain[channelName] = beforePain === null ? modeFadeNow : Math.min(beforePain, modeFadeNow);
     setGainNow(osc.output.gain, 0);
     setGainNow(osc.envelope.gain, 1);
     setGainNow(osc.modeFade.gain, 1);

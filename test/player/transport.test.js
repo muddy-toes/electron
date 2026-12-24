@@ -1214,3 +1214,56 @@ test("a Fixed resume's ticks follow the sounding mode, not the form's: setFormMo
         });
     }
 });
+
+test('Pause, Cancel and the end fade from what was applied, never from edits not applied yet', SLOW, async (t) => {
+    const step = channel({ volume: 50, amType: 'sine', amDepth: 10, amFreq: 2, rampTarget: 50 });
+    for (const action of ['pause', 'cancel', 'end']) {
+        await t.test(action, async (t2) => {
+            const { advance, driver, rider, loadScript } = await startSession(t2, `pe${action.padEnd(8, '0')}`);
+            // The file ends on its right channel's last step, so the left channel's
+            // edits are still in its form when the end fades it
+            await loadScript({
+                left: [{ stamp: 0, message: step }],
+                right: [
+                    { stamp: 0, message: step },
+                    { stamp: action === 'end' ? 3500 : 300000, message: step },
+                ],
+            });
+            advance(3000);
+            const pages = [['driver', driver], ['rider', rider]];
+            const atClick = new Map(pages.map(([who, page]) => [who, levelsAt(page)]));
+            const peak = Math.max(...atClick.get('driver').map(Math.abs));
+            assert.ok(Math.abs(peak - 0.57) < 0.01, `the channel plays at peak 0.57, not ${peak}`);
+            const $col = driver.$('#left-channel-column');
+            $col.find('input[name="volume"]').val(90);
+            $col.find('input[name="am-depth"]').val(100);
+            if (action === 'pause') driver.$('#playPauseButton').trigger('click');
+            if (action === 'cancel') driver.$('#cancel-script').trigger('click');
+            const t0 = driver.clock.now;
+            while (driver.clock.now < t0 + 12000) {
+                for (const [who, page] of pages) {
+                    bounds.assertWithinClick(
+                        page,
+                        atClick.get(who),
+                        `${who} ${driver.clock.now - t0} ms after the ${action}`,
+                        'left',
+                        W_COMBOS,
+                    );
+                }
+                advance(10);
+            }
+            for (const [who, page] of pages) {
+                assert.equal(pageStopped(page, 'left'), true, `${who} stopped at the fade's end`);
+                assert.deepEqual(page.errors, []);
+            }
+            const sent = driver.socket.emitted.filter((e) => e.event === 'left').map((e) => e.data);
+            const fade = sent.filter((m) => m.stopAtTarget === true).at(-1);
+            assert.ok(fade, 'the driver sent the fade to stop');
+            assert.equal(Number(fade.amDepth), 10, 'the fade carries the applied AM depth');
+            assert.ok(Number(fade.volume) <= 50, `the fade starts at or below the applied volume, not ${fade.volume}`);
+            if (action === 'pause') {
+                assert.equal(Number($col.find('input[name="am-depth"]').val()), 100, 'the AM edit stays in the form');
+            }
+        });
+    }
+});
