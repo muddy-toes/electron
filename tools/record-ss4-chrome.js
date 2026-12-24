@@ -6,6 +6,17 @@
 //   node tools/record-ss4-chrome.js http://localhost:3000
 // Crafted results go in test/fixtures/ss4-chrome/<input base>.json, and the real files'
 // results in session_files/.ss4-chrome/<file base>.json (gitignored with session_files).
+//
+// How to run it. Playwright is not one of this project's dependencies, so bring it for
+// the run without saving it to package.json, with Chrome for it to drive:
+//   npm install --no-save playwright
+//   npx playwright install chrome
+// Then start a local dev server (npm run dev; config.js's listen_port, 5000 by default,
+// plus its suburi if it has one) and pass its URL:
+//   node tools/record-ss4-chrome.js http://localhost:5000/
+// Never point it at a live instance. Without Playwright installed, the Playwright MCP can
+// do the same by hand: open the dev server's page, import <url>/shared/ss4.js in it, and
+// write each file's convertSS4(text, DOMParser) result to the paths above.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,8 +38,8 @@ async function main() {
         ({ chromium } = require('playwright'));
     } catch (error) {
         console.error(
-            'This script needs Playwright in Chrome: install it or use the snippet in '
-                + 'test/shared/ss4.test.js from a Playwright session.',
+            'This script needs Playwright in Chrome: see the comment at the top of '
+                + 'tools/record-ss4-chrome.js for how to run it.',
         );
         throw error;
     }

@@ -87,6 +87,28 @@ test('merge-sessions refuses a v3 input with the version message and exit code 1
     }
 });
 
+test('merge-sessions quotes the version it refuses, so text and a number read differently', (t) => {
+    const dir = tempDir(t);
+    const v1File = writeJson(dir, 'one.json', { meta: { version: 1 }, left: [] });
+    for (
+        const [version, shown] of [
+            ['1', '"1"'],
+            ['3', '"3"'],
+            [2, '2'],
+            [null, 'null'],
+        ]
+    ) {
+        const file = writeJson(dir, `odd-${shown.replace(/\W/g, '')}.json`, { meta: { version }, left: [] });
+        const result = runTool('merge-sessions.js', [v1File, file, path.join(dir, 'out.json')]);
+        assert.equal(result.status, 1, shown);
+        assert.ok(
+            result.stderr.includes(`merge-sessions handles version 1 files only: ${file} is version ${shown}`),
+            result.stderr,
+        );
+        assert.equal(fs.existsSync(path.join(dir, 'out.json')), false);
+    }
+});
+
 test('merge-sessions merges two v1 inputs as today', (t) => {
     const dir = tempDir(t);
     const first = {

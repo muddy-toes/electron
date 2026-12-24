@@ -1155,3 +1155,43 @@ test('a session with no track to play refuses', () => {
     }
     assert.equal(ok(session(pair('', '', '0') + pair('', '', '2'))).left.length, 2);
 });
+
+test('a programming error inside the converter is logged with its stack and still refuses; a Refusal is not logged', (t) => {
+    const logged = [];
+    t.mock.method(console, 'error', (...args) => logged.push(args));
+    // A parser whose document throws a TypeError part way, as a bug in the converter would
+    class BrokenParser {
+        parseFromString() {
+            return {
+                documentElement: {
+                    localName: 'Session',
+                    nodeName: 'Session',
+                    getAttribute: () => {
+                        throw new TypeError('a bug, not a bad file');
+                    },
+                    getElementsByTagName: () => [],
+                    getElementsByTagNameNS: () => [],
+                    childNodes: [],
+                    children: [],
+                },
+                getElementsByTagName: () => [],
+                getElementsByTagNameNS: () => [],
+            };
+        }
+    }
+    let result;
+    assert.doesNotThrow(() => {
+        result = convertSS4('<Session Channels="2" />', BrokenParser);
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, 'SmartStim 4 file could not be read');
+    assert.equal(logged.length, 1, 'the programming error was logged once');
+    const text = logged[0].map((part) => (part instanceof Error ? part.stack : String(part))).join(' ');
+    assert.match(text, /TypeError: a bug, not a bad file/);
+    assert.match(text, /\n\s+at /, 'the log carries the stack');
+
+    logged.length = 0;
+    assert.equal(refused('<Session Channels="2"><Tracks><Track /></Tracks></Session>').reason, 'Track has no Time');
+    assert.equal(refused('<Session Channels="3" />').ok, false);
+    assert.deepEqual(logged, [], 'a refusal of a bad file is not logged');
+});

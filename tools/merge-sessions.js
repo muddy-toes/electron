@@ -28,7 +28,9 @@ async function mergeJsonFiles() {
                 ? data.meta.version
                 : undefined;
             if (version !== undefined && version !== 1) {
-                console.error(`merge-sessions handles version 1 files only: ${filePath} is version ${version}`);
+                console.error(
+                    `merge-sessions handles version 1 files only: ${filePath} is version ${JSON.stringify(version)}`,
+                );
                 process.exit(1);
             }
 

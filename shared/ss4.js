@@ -318,6 +318,12 @@ export function convertSS4(text, DOMParserClass) {
         return { ok: true, script };
     } catch (error) {
         if (error instanceof Refusal) return { ok: false, reason: error.message };
+        // Not a bad file but a bug in the converter or the parser: logged with its stack,
+        // so it is not mistaken for a refusal, and still refused, so a file never throws
+        const log = globalThis.console;
+        if (log && typeof log.error === 'function') {
+            log.error('convertSS4: an unexpected error, refusing the file:', error);
+        }
         return { ok: false, reason: 'SmartStim 4 file could not be read' };
     }
 }
