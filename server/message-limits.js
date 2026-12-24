@@ -10,6 +10,7 @@ const {
     PAIN_LIMITS,
     RAMP_STEPS_PER_SECOND,
     freqAfterSteps,
+    honoursStopAtTarget,
     rampReached,
     shownFreq,
     volumeAfterSteps,
@@ -143,7 +144,7 @@ function channelMessageAfter(msg, ms) {
             out.rampRate = 0;
         }
     }
-    if (out.stopAtTarget === true && volume !== null && target !== null && rampReached(out.volume, target)) {
+    if (honoursStopAtTarget(out) && rampReached(out.volume, out.rampTarget)) {
         out.active = false;
     }
 

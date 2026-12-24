@@ -8,6 +8,7 @@ import { MODE_DEPENDENT_FIELDS, modeDefaults } from '/shared/am-modes.js';
 import {
     CHANNEL_LIMITS,
     freqAfterSteps,
+    honoursStopAtTarget,
     RAMP_STEPS_PER_SECOND,
     rampReached,
     shownFreq,
@@ -81,7 +82,7 @@ function clamp(value, [min, max]) {
 
 function transportOptions(message) {
     return {
-        stopAtTarget: message?.['stopAtTarget'] === true,
+        stopAtTarget: honoursStopAtTarget(message),
         amFollowsRamp: message?.['amFollowsRamp'] === true,
     };
 }

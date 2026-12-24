@@ -8,7 +8,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadPlayer } = require('../helpers/player-harness.js');
-const { channelMessageAfter } = require('../../server/message-limits.js');
+const { channelMessageAfter, cleanChannelMessage } = require('../../server/message-limits.js');
+const { channelLevelFromGraph } = require('../helpers/graph-level.js');
 
 async function drive(sessId) {
     const page = await loadPlayer({ mode: 'drive', sessId });
@@ -358,4 +359,159 @@ test('a channel the server keeps playing is not stopped by stopAtTarget', async 
             rider.close();
         }
     });
+});
+
+// A rider page given an earlier message, if any, then the message the server relays, and
+// whether it plays after ms: what live riders do, against what a late joiner is caught up to
+async function pageAgainstServer(sessId, before, message, ms) {
+    const stored = cleanChannelMessage({ sessId, ...message });
+    const server = channelMessageAfter(stored, ms).active;
+    const rider = await riderPage(sessId);
+    try {
+        if (before) {
+            rider.socket.receive('left', { sessId, ...cleanChannelMessage({ sessId, ...before }) });
+            rider.clock.advance(200);
+        }
+        rider.socket.receive('left', { ...stored });
+        rider.clock.advance(ms);
+        assert.deepEqual(rider.errors, []);
+        return { server, page: pagePlays(rider) };
+    } finally {
+        rider.close();
+    }
+}
+
+test('a page honours stopAtTarget only when the message names its own volume and target, as the server does', async (t) => {
+    const cases = [
+        ['a missing rampTarget, volume 50', null, { active: true, volume: 50, rampRate: 0, stopAtTarget: true }, true],
+        ['a null rampTarget, volume 0', null, {
+            active: true,
+            volume: 0,
+            rampTarget: null,
+            rampRate: 0,
+            stopAtTarget: true,
+        }, true],
+        ['a null volume, rampTarget 0', null, {
+            active: true,
+            volume: null,
+            rampTarget: 0,
+            rampRate: 0,
+            stopAtTarget: true,
+        }, true],
+        [
+            'a missing rampTarget after an earlier target of 30',
+            { active: true, volume: 40, rampTarget: 30, rampRate: 0 },
+            { active: true, volume: 30, rampRate: 0, stopAtTarget: true },
+            true,
+        ],
+        [
+            'a missing volume after an earlier volume of 30',
+            { active: true, volume: 30, rampTarget: 50, rampRate: 0 },
+            { active: true, rampTarget: 30, rampRate: 0, stopAtTarget: true },
+            true,
+        ],
+        ['a negative rampRate at the target', null, {
+            active: true,
+            volume: 30,
+            rampTarget: 30,
+            rampRate: -2,
+            stopAtTarget: true,
+        }, false],
+        ['numbers as text at the target', null, {
+            active: true,
+            volume: '30',
+            rampTarget: '30',
+            rampRate: '0',
+            stopAtTarget: true,
+        }, false],
+        ['volume 30.0004, target 30', null, {
+            active: true,
+            volume: 30.0004,
+            rampTarget: 30,
+            rampRate: 0,
+            stopAtTarget: true,
+        }, false],
+        ['volume 30.0006, target 30', null, {
+            active: true,
+            volume: 30.0006,
+            rampTarget: 30,
+            rampRate: 0,
+            stopAtTarget: true,
+        }, true],
+        ['volume 150, target 100', null, {
+            active: true,
+            volume: 150,
+            rampTarget: 100,
+            rampRate: 0,
+            stopAtTarget: true,
+        }, false],
+        ['Relative at the target', null, {
+            active: true,
+            amMode: 'relative',
+            volume: 30,
+            rampTarget: 30,
+            rampRate: 0,
+            stopAtTarget: true,
+            amType: 'sine',
+            amDepth: -40,
+            amFreq: 2,
+        }, false],
+    ];
+    let n = 0;
+    for (const [label, before, message, plays] of cases) {
+        await t.test(label, async () => {
+            const result = await pageAgainstServer(`edgestop${String(n++).padStart(2, '0')}`, before, message, 1000);
+            assert.equal(result.server, plays, 'the server catch-up');
+            assert.equal(result.page, plays, 'the page agrees with the server');
+        });
+    }
+
+    await t.test('a running ramp with no rampTarget plays on past where the default target was', async () => {
+        const message = { active: true, volume: 48, rampRate: 10, stopAtTarget: true };
+        const result = await pageAgainstServer('edgestop99', null, message, 3000);
+        assert.equal(result.server, true, 'the server catch-up');
+        assert.equal(result.page, true, 'the page agrees with the server');
+    });
+});
+
+test('a stopped channel given a fade to stop already at its target stays stopped, silent throughout', async () => {
+    const rider = await riderPage('rampstay01');
+    try {
+        const audio = rider.module('/js/player/audio.js');
+        const osc = audio.leftOsc;
+        let starts = 0;
+        const start = osc.start;
+        osc.start = function (...args) {
+            starts++;
+            return start.apply(this, args);
+        };
+        const silent = (label) => {
+            assert.equal(Boolean(osc.started), false, `${label}: the oscillator is not started`);
+            for (const w1 of [-1, 1]) {
+                const level = channelLevelFromGraph(rider, 'left', { w1, w2: w1 });
+                assert.ok(Math.abs(level) < 1e-12, `${label}: level ${level}`);
+            }
+        };
+        silent('before');
+        rider.socket.receive('left', {
+            sessId: 'rampstay01',
+            active: true,
+            volume: 30,
+            rampTarget: 30,
+            rampRate: 0,
+            stopAtTarget: true,
+            amType: 'sine',
+            amDepth: 20,
+            amFreq: 2,
+        });
+        for (let ms = 0; ms <= 1000; ms += 10) {
+            silent(`at ${ms} ms`);
+            rider.clock.advance(10);
+        }
+        assert.equal(starts, 0, 'the oscillator was never started');
+        assert.equal(rider.$('#controls').attr('data-left-playing'), 'false', 'shown stopped');
+        assert.deepEqual(rider.errors, []);
+    } finally {
+        rider.close();
+    }
 });

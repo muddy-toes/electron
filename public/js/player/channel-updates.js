@@ -5,7 +5,7 @@
  */
 
 import { MODE_DEPENDENT_FIELDS, modeDefaults, modeOf, normalizeDepth } from '/shared/am-modes.js';
-import { CHANNEL_LIMITS } from '/shared/limits.js';
+import { CHANNEL_LIMITS, honoursStopAtTarget } from '/shared/limits.js';
 import * as sampler from '../devices/oscillator-sample.js';
 import * as channels from './channels.js';
 import { liveMode } from './live-mode.js';
@@ -140,7 +140,7 @@ export function followChannelUpdates(session, mayPlay) {
             session.playing[channel] = !!message.active;
             if (message.active) {
                 channels.applyChanges(channel, {
-                    stopAtTarget: message.stopAtTarget === true,
+                    stopAtTarget: honoursStopAtTarget(message),
                     amFollowsRamp: message.amFollowsRamp === true,
                 });
             } else {

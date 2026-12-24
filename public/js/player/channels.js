@@ -873,6 +873,9 @@ export function applyChanges(
 ) {
     repairFields(channelName);
     refreshControls(channelName);
+    const osc = channelName === 'left' ? leftOsc : rightOsc;
+    const wasPlaying = osc.started === true &&
+        $('#controls').attr(`data-${channelName}-playing`) === 'true';
     showPlaying(channelName, true);
     lastApplied[channelName] = {
         ...formValues(channelName),
@@ -885,6 +888,15 @@ export function applyChanges(
     // applied once it ends.
     if (painInProgress[channelName]) {
         appliedDuringPain[channelName] = true;
+        return;
+    }
+    // A running ramp stops the channel itself when it reaches its target
+    const stopsAtNextStep = stopAtTarget === true && atTargetWithNoRamp(channelName);
+    // A stopped channel with nothing left to fade is not started to be stopped: its
+    // attack sounded before the stop
+    if (stopsAtNextStep && !wasPlaying) {
+        showPlaying(channelName, false);
+        stopAtNextStep[channelName] = true;
         return;
     }
     if (channelName === 'left') {
@@ -910,10 +922,19 @@ export function applyChanges(
             stopAtTarget === true,
         );
     }
-    // A running ramp stops the channel itself when it reaches its target
-    const $volume = $(`#${channelName}-channel-column input[name="volume"]`);
-    stopAtNextStep[channelName] = stopAtTarget === true && !(rampInfo[channelName].rate > 0) &&
-        rampReached($volume.val(), rampInfo[channelName].target);
+    stopAtNextStep[channelName] = stopsAtNextStep;
+}
+
+// Whether a channel's form has its volume at its ramp target with no ramp to run, each
+// held to its range as the channel plays it and as the server's catch-up has it
+function atTargetWithNoRamp(channelName) {
+    const $channelCol = $(`#${channelName}-channel-column`);
+    const field = (name, range) => {
+        const value = parseFloat($channelCol.find(`input[name="${name}"]`).val());
+        return Math.min(range[1], Math.max(range[0], value));
+    };
+    if (field('ramp-rate', CHANNEL_LIMITS.rampRate) > 0) return false;
+    return rampReached(field('volume', CHANNEL_LIMITS.volume), field('ramp-target', CHANNEL_LIMITS.rampTarget));
 }
 
 /** Fades a channel to 0 at `rate` and stops it when the ramp reaches its target */

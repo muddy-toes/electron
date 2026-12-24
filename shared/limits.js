@@ -42,6 +42,23 @@ export function rampReached(volume, target) {
     return Number.isFinite(v) && Number.isFinite(t) && Math.abs(v - t) < 0.0005;
 }
 
+// A message's field as the server reads it: a finite number, or text that is one
+function namedNumber(value) {
+    const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+    return typeof n === 'number' && Number.isFinite(n);
+}
+
+/**
+ * Whether a channel message's stopAtTarget is honoured: only when the message itself
+ * names its volume and ramp target. A page fills a missing or null field from what it
+ * last applied, or the control's default, where the server's catch-up has nothing to
+ * judge by: honoured there too, live riders stopped while late joiners played on.
+ */
+export function honoursStopAtTarget(message) {
+    return message !== null && typeof message === 'object' && message.stopAtTarget === true &&
+        namedNumber(message.volume) && namedNumber(message.rampTarget);
+}
+
 // A ramp's value to a millionth. Counted from where the ramp started, not summed step by
 // step, and snapped, so a page stepping a ramp and the server catching a rider up get the
 // same number at every step, and a ramp landing on a bound (2999.9 + 0.1) lands on it,
