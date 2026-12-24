@@ -262,7 +262,7 @@ test('on a page, an unknown or unplayable amMode stops the channel rather than p
     const { socket, clock, $ } = page;
     const audio = page.module('/js/player/audio.js');
     const updates = page.module('/js/player/channel-updates.js');
-    assert.deepEqual([...updates.PLAYS_AM_MODES], ['fixed']);
+    assert.deepEqual([...updates.PLAYS_AM_MODES], ['fixed', 'relative']);
     assert.ok(Object.isFrozen(updates.PLAYS_AM_MODES));
     $('#initialize-audio a').trigger('click');
     clock.advance(0);
@@ -280,10 +280,10 @@ test('on a page, an unknown or unplayable amMode stops the channel rather than p
     socket.receive('left', channel({ volume: 45 }));
     clock.advance(100);
     assert.equal(Boolean(audio.leftOsc.started), true);
-    socket.receive('left', { ...channel({}), volume: 75, amMode: 'relative' });
+    socket.receive('left', { ...channel({}), volume: 75, amMode: 'Fixed' });
     clock.advance(100);
     assert.equal(Boolean(audio.leftOsc.started), false);
-    assert.equal(volume(), 45, 'the unplayable mode is not applied');
+    assert.equal(volume(), 45, 'the unknown mode is not applied');
 
     socket.receive('left', channel({ volume: 50, amMode: 'fixed' }));
     clock.advance(100);

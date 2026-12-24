@@ -11,17 +11,17 @@ function channelLevelFromGraph(page, ch, { carrier = 1, w1 = 0, w2 = 0, t } = {}
     if (side !== 'left' && side !== 'right') throw new Error(`Unknown channel ${ch}`);
     const osc = audio[side === 'left' ? 'leftOsc' : 'rightOsc'];
     const mods = side === 'left' ? [audio.modL, audio.modL2] : [audio.modR, audio.modR2];
-    const envelope = osc.envelope;
-    const context = envelope.context;
+    const output = osc.modeFade;
+    const context = output.context;
     const at = t ?? context.currentTime;
     const values = new Map([[osc.oscillator, carrier], [mods[0].oscillator, w1], [mods[1].oscillator, w2]]);
     for (const [oscillator, value] of values) context.sourceValues.set(oscillator, value);
-    for (const source of oscillatorsInto(context, envelope, at)) {
+    for (const source of oscillatorsInto(context, output, at)) {
         if (source._soundingAt(at) && !values.has(source)) {
             throw new Error(`An oscillator sounding into the ${side} channel at ${at} has no value in this call`);
         }
     }
-    return context.signalAt(envelope, at);
+    return context.signalAt(output, at);
 }
 
 // The oscillators upstream of `node` at `t`, through node inputs and the inputs to their

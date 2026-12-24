@@ -50,14 +50,33 @@ function addEnvelope(osc) {
     const envelope = audioContext.createGain();
     // Closed while the channel is stopped, as after fadeOutAndStop
     envelope.gain.value = 0;
+    const modeFade = audioContext.createGain();
+    modeFade.gain.value = 1;
     osc.output.disconnect();
     osc.output.connect(envelope);
-    envelope.connect(osc.panner.input);
+    envelope.connect(modeFade);
+    modeFade.connect(osc.panner.input);
     osc.envelope = envelope;
+    osc.modeFade = modeFade;
 }
 
 // How long a channel takes to fall silent when stopped: long enough not to click.
 const STOP_FADE_SECS = 0.05;
+
+// How long a channel takes to fade its level in after a mode change
+export const MODE_FADE_SECS = 0.5;
+
+// Ramps a channel's mode fade from silence to full over MODE_FADE_SECS
+export function startModeFade(osc) {
+    rampGain(osc.modeFade.gain, 1, MODE_FADE_SECS, 0);
+}
+
+// Stops a channel at once: its gains zeroed and its oscillator stopped now, without the stop fade
+export function stopNow(osc) {
+    setGainNow(osc.output.gain, 0);
+    setGainNow(osc.envelope.gain, 0);
+    osc.stop(0);
+}
 
 // Stops a channel's oscillator after fading it out. The oscillator counts as stopped at
 // once, so a device reading it goes to zero without waiting for the fade.

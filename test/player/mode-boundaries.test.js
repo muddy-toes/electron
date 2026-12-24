@@ -1,0 +1,399 @@
+'use strict';
+
+// A channel never changes mode while sounding: every cross-mode start rises through
+// the 0.5 s mode fade, and an active: false message only ever stops.
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { appliedDepths, channelLevel } = require('../../shared/am-modes.js');
+const { loadPlayer } = require('../helpers/player-harness.js');
+const { channelLevelFromGraph } = require('../helpers/graph-level.js');
+
+let sequence = 0;
+function freshId() {
+    return `mb${++sequence}`;
+}
+
+function channel(fields) {
+    return {
+        active: true,
+        volume: 50,
+        freq: 500,
+        amType: 'none',
+        amDepth: 10,
+        amFreq: 0,
+        amType2: 'none',
+        amDepth2: 10,
+        amFreq2: 0,
+        fmType: 'none',
+        fmDepth: 10,
+        fmFreq: 0,
+        rampRate: 0,
+        rampTarget: 50,
+        freqRampRate: 0,
+        tOn: 0.1,
+        tOff: 0,
+        tAtt: 0.1,
+        ...fields,
+    };
+}
+
+function amPair(message) {
+    return [
+        { type: message.amType, depth: message.amDepth, freq: message.amFreq },
+        { type: message.amType2, depth: message.amDepth2, freq: message.amFreq2 },
+    ];
+}
+
+const W_COMBOS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+
+function formulaPeak(mode, message) {
+    const [d1, d2] = appliedDepths(mode, ...amPair(message));
+    let peak = 0;
+    for (const [w1, w2] of W_COMBOS) {
+        const level = channelLevel(mode, {
+            volume: message.volume / 100,
+            envelope: 1,
+            am: [d1 * w1, d2 * w2],
+        });
+        peak = Math.max(peak, Math.abs(level));
+    }
+    return peak;
+}
+
+function graphPeak(page, ch = 'left') {
+    let peak = 0;
+    for (const [w1, w2] of W_COMBOS) {
+        peak = Math.max(peak, Math.abs(channelLevelFromGraph(page, ch, { w1, w2 })));
+    }
+    return peak;
+}
+
+async function openPage(mode, label) {
+    const page = await loadPlayer({ mode, sessId: freshId() });
+    if (mode === 'play') {
+        page.$('#initialize-audio a').trigger('click');
+        page.clock.advance(0);
+    }
+    page.label = label;
+    return page;
+}
+
+function stepFields({ tAtt, cycle, volume = 60, amDepth = 60 }) {
+    return {
+        volume,
+        amType: 'sine',
+        amDepth,
+        amFreq: 2,
+        tOn: cycle ? 1 : 0.1,
+        tOff: cycle ? 0.5 : 0,
+        tAtt,
+    };
+}
+
+function checkBoundAt(page, t0, steadyPeakAfter, label) {
+    const elapsed = page.clock.now - t0;
+    const peak = graphPeak(page);
+    const bound = steadyPeakAfter * Math.max(0, elapsed / 500) + 1e-6;
+    assert.ok(peak <= bound, `${label} at ${elapsed} ms: peak ${peak} exceeds ${bound}`);
+    return peak;
+}
+
+function assertModeFadeBound(page, t0, steadyPeakAfter, { label = '', reach = true, duration = 1000, onTick } = {}) {
+    assert.ok(steadyPeakAfter > 0, 'the steady formula peak is above 0');
+    checkBoundAt(page, t0, steadyPeakAfter, label);
+    let reached = false;
+    for (let ms = 10; ms <= duration; ms += 10) {
+        page.clock.advance(10);
+        const elapsed = page.clock.now - t0;
+        if (onTick) onTick(elapsed);
+        const peak = checkBoundAt(page, t0, steadyPeakAfter, label);
+        if (reach && !reached && elapsed >= 600) {
+            assert.ok(
+                Math.abs(peak - steadyPeakAfter) <= 1e-3,
+                `${label} at ${elapsed} ms: ${peak} against steady peak ${steadyPeakAfter}`,
+            );
+            reached = true;
+        }
+    }
+    if (reach && duration >= 600) assert.ok(reached, 'the steady peak check ran');
+}
+
+function combos() {
+    const out = [];
+    for (const tAtt of [0, 0.1]) {
+        for (const cycle of [false, true]) {
+            for (const pageMode of ['play', 'drive']) {
+                out.push({ tAtt, cycle, pageMode });
+            }
+        }
+    }
+    return out;
+}
+
+function comboLabel({ tAtt, cycle, pageMode }) {
+    return `tAtt ${tAtt} ${cycle ? 'cycle' : 'no cycle'} ${pageMode}`;
+}
+
+test('a cross-mode message while playing rises through the 0.5 s mode fade', async (t) => {
+    for (const combo of combos()) {
+        await t.test(comboLabel(combo), async (t2) => {
+            const { tAtt, cycle, pageMode } = combo;
+            const page = await openPage(pageMode, comboLabel(combo));
+            t2.after(() => page.close());
+            const { socket, clock } = page;
+            const fields = stepFields({ tAtt, cycle });
+            socket.receive('left', channel({ ...fields, amMode: 'fixed', volume: 30, amDepth: 40 }));
+            clock.advance(200);
+            const after = channel({ ...fields, amMode: 'relative', volume: 60, amDepth: 60 });
+            const t0 = clock.now;
+            socket.receive('left', after);
+            assertModeFadeBound(page, t0, formulaPeak('relative', after), { label: comboLabel(combo) });
+            assert.deepEqual(page.errors, []);
+        });
+    }
+});
+
+test('a cross-mode start after a stop rises through the 0.5 s mode fade', async (t) => {
+    for (const combo of combos()) {
+        await t.test(comboLabel(combo), async (t2) => {
+            const { tAtt, cycle, pageMode } = combo;
+            const page = await openPage(pageMode, comboLabel(combo));
+            t2.after(() => page.close());
+            const { socket, clock } = page;
+            const fields = stepFields({ tAtt, cycle });
+            socket.receive('left', channel({ ...fields, amMode: 'fixed', volume: 30, amDepth: 40 }));
+            clock.advance(100);
+            socket.receive('left', { active: false, amMode: 'fixed' });
+            clock.advance(200);
+            const audio = page.module('/js/player/audio.js');
+            assert.equal(Boolean(audio.leftOsc.started), false, 'the channel stopped');
+            const after = channel({ ...fields, amMode: 'relative', volume: 60, amDepth: 60 });
+            const t0 = clock.now;
+            socket.receive('left', after);
+            assertModeFadeBound(page, t0, formulaPeak('relative', after), { label: comboLabel(combo) });
+            assert.deepEqual(page.errors, []);
+        });
+    }
+});
+
+test('a cross-mode start followed by a same-mode step 100 ms later does not shorten the fade', async (t) => {
+    for (const combo of combos()) {
+        await t.test(comboLabel(combo), async (t2) => {
+            const { tAtt, cycle, pageMode } = combo;
+            const page = await openPage(pageMode, comboLabel(combo));
+            t2.after(() => page.close());
+            const { socket, clock } = page;
+            const fields = stepFields({ tAtt, cycle });
+            socket.receive('left', channel({ ...fields, amMode: 'fixed', volume: 30, amDepth: 40 }));
+            clock.advance(100);
+            socket.receive('left', { active: false, amMode: 'fixed' });
+            clock.advance(200);
+            const after = channel({ ...fields, amMode: 'relative', volume: 60, amDepth: 60 });
+            const t0 = clock.now;
+            socket.receive('left', after);
+            let sentStep = false;
+            assertModeFadeBound(page, t0, formulaPeak('relative', after), {
+                label: comboLabel(combo),
+                onTick(elapsed) {
+                    if (!sentStep && elapsed === 100) {
+                        sentStep = true;
+                        socket.receive('left', after);
+                    }
+                },
+            });
+            assert.equal(sentStep, true, 'the same-mode step was applied at 100 ms');
+            assert.deepEqual(page.errors, []);
+        });
+    }
+});
+
+test('a stream of 50 messages alternating modes every 100 ms never exceeds the line from the first boundary', async (t) => {
+    for (const combo of combos()) {
+        await t.test(comboLabel(combo), async (t2) => {
+            const { tAtt, cycle, pageMode } = combo;
+            const page = await openPage(pageMode, comboLabel(combo));
+            t2.after(() => page.close());
+            const { socket, clock } = page;
+            const fields = stepFields({ tAtt, cycle, volume: 40, amDepth: 50 });
+            socket.receive('left', channel({ ...fields, amMode: 'fixed', volume: 30, amDepth: 40 }));
+            clock.advance(100);
+            const step = channel({ ...fields });
+            const steady = Math.max(formulaPeak('fixed', step), formulaPeak('relative', step));
+            let index = 0;
+            const sendNext = () => {
+                const mode = index % 2 === 0 ? 'relative' : 'fixed';
+                index++;
+                socket.receive('left', { ...step, amMode: mode });
+            };
+            const t0 = clock.now;
+            sendNext();
+            checkBoundAt(page, t0, steady, comboLabel(combo));
+            for (let ms = 10; ms <= 6000; ms += 10) {
+                clock.advance(10);
+                if (ms % 100 === 0 && index < 50) sendNext();
+                checkBoundAt(page, t0, steady, comboLabel(combo));
+            }
+            assert.equal(index, 50, 'all 50 messages were sent');
+            assert.deepEqual(page.errors, []);
+        });
+    }
+});
+
+test('a message with active: false only ever stops, even in another mode', async (t) => {
+    for (const pageMode of ['play', 'drive']) {
+        await t.test(pageMode, async (t2) => {
+            const page = await openPage(pageMode, pageMode);
+            t2.after(() => page.close());
+            const { socket, clock } = page;
+            const audio = page.module('/js/player/audio.js');
+            const channels = page.module('/js/player/channels.js');
+            const m = channel({ volume: 60, amType: 'sine', amDepth: 50, amFreq: 2, amMode: 'relative' });
+
+            socket.receive('left', { ...m, active: false });
+            clock.advance(1000);
+            assert.equal(Boolean(audio.leftOsc.started), false, `${pageMode}: a never-started channel stays stopped`);
+            assert.equal(channels.soundingMode('left'), null, `${pageMode}: still never sounded`);
+            assert.equal(graphPeak(page), 0, `${pageMode}: never-started channel is silent`);
+
+            socket.receive('left', channel({ volume: 50, amType: 'sine', amDepth: 40, amFreq: 2, amMode: 'fixed' }));
+            clock.advance(200);
+            assert.equal(Boolean(audio.leftOsc.started), true, `${pageMode}: Fixed channel plays`);
+            socket.receive('left', { ...m, active: false });
+            clock.advance(100);
+            assert.equal(Boolean(audio.leftOsc.started), false, `${pageMode}: a stop stops the channel`);
+            assert.equal(channels.soundingMode('left'), 'fixed', `${pageMode}: the stop did not change mode`);
+            assert.equal(graphPeak(page), 0, `${pageMode}: silent after the stop`);
+            clock.advance(1000);
+            assert.equal(Boolean(audio.leftOsc.started), false, `${pageMode}: still stopped 1 s later`);
+            assert.equal(graphPeak(page), 0, `${pageMode}: still silent 1 s later`);
+            assert.deepEqual(page.errors, []);
+        });
+    }
+});
+
+test('a pain-end restore across a mode change fades in', async (t) => {
+    for (const combo of combos()) {
+        await t.test(comboLabel(combo), async (t2) => {
+            const { tAtt, cycle, pageMode } = combo;
+            const page = await openPage(pageMode, comboLabel(combo));
+            t2.after(() => page.close());
+            const { socket, clock } = page;
+            const fields = stepFields({ tAtt, cycle });
+            const channels = page.module('/js/player/channels.js');
+            socket.receive('left', channel({ ...fields, amMode: 'fixed', volume: 30, amDepth: 40 }));
+            clock.advance(200);
+            const startedAt = clock.now;
+            channels.executePain('left', {
+                volume: 0.5,
+                frequency: 600,
+                numberOfShocks: 1,
+                shockDuration: 0.1,
+                timeBetweenShocks: 0,
+            });
+            const after = channel({ ...fields, amMode: 'relative', volume: 60, amDepth: 60 });
+            socket.receive('left', after);
+            assert.equal(channels.painRunning('left'), true, 'the pain sequence holds the relative apply');
+            clock.advance(100);
+            assert.equal(clock.now, startedAt + 100, 'the pain restore ran at 100 ms');
+            assert.equal(channels.painRunning('left'), false, 'the pain sequence ended');
+            assertModeFadeBound(page, clock.now, formulaPeak('relative', after), { label: comboLabel(combo) });
+            assert.deepEqual(page.errors, []);
+        });
+    }
+});
+
+test('a Relative message omitting amDepth on a Fixed form takes the Relative default, before repairFields', async (t) => {
+    const cases = [
+        {
+            name: 'amDepth omitted',
+            mutate: (message) => {
+                delete message.amDepth;
+            },
+            expected: [0, 35],
+        },
+        {
+            name: 'amDepth null',
+            mutate: (message) => {
+                message.amDepth = null;
+            },
+            expected: [0, 35],
+        },
+        {
+            name: 'amDepth2 omitted',
+            mutate: (message) => {
+                delete message.amDepth2;
+            },
+            expected: [25, 0],
+        },
+        {
+            name: 'amDepth2 null',
+            mutate: (message) => {
+                message.amDepth2 = null;
+            },
+            expected: [25, 0],
+        },
+    ];
+    for (const c of cases) {
+        await t.test(c.name, async (t2) => {
+            const page = await openPage('play', c.name);
+            t2.after(() => page.close());
+            const { socket, clock } = page;
+            socket.receive(
+                'left',
+                channel({
+                    amMode: 'fixed',
+                    volume: 50,
+                    amType: 'sine',
+                    amDepth: 30,
+                    amFreq: 2,
+                    amType2: 'square',
+                    amDepth2: 40,
+                    amFreq2: 1,
+                }),
+            );
+            clock.advance(1000);
+            const relative = channel({
+                amMode: 'relative',
+                volume: 50,
+                amType: 'sine',
+                amDepth: 25,
+                amFreq: 2,
+                amType2: 'square',
+                amDepth2: 35,
+                amFreq2: 1,
+            });
+            c.mutate(relative);
+            socket.receive('left', relative);
+            clock.advance(1000);
+
+            assert.equal(page.$('#left-channel-column input[name="am-mode"]').val(), 'relative');
+            assert.equal(Number(page.$('#left-channel-column input[name="am-depth"]').val()), c.expected[0]);
+            assert.equal(Number(page.$('#left-channel-column input[name="am2-depth"]').val()), c.expected[1]);
+
+            const audio = page.module('/js/player/audio.js');
+            const [d1, d2] = appliedDepths('relative', {
+                type: 'sine',
+                depth: c.expected[0],
+                freq: 2,
+            }, {
+                type: 'square',
+                depth: c.expected[1],
+                freq: 1,
+            });
+            for (const [w1, w2] of W_COMBOS) {
+                const actual = channelLevelFromGraph(page, 'left', { w1, w2 });
+                const expected = channelLevel('relative', {
+                    volume: audio.leftOsc.output.gain.value,
+                    envelope: audio.leftOsc.envelope.gain.value,
+                    am: [d1 * w1, d2 * w2],
+                });
+                assert.ok(
+                    Math.abs(actual - expected) < 1e-6,
+                    `${c.name} w=(${w1},${w2}): graph ${actual} against formula ${expected}`,
+                );
+            }
+            assert.deepEqual(page.errors, []);
+        });
+    }
+});

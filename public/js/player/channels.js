@@ -4,7 +4,15 @@
  * oscillators are audio.js's.
  */
 
-import { DEFAULT_AM_MODE, amOn, appliedDepths, modeSpec, normalizeDepth } from '/shared/am-modes.js';
+import {
+    DEFAULT_AM_MODE,
+    amOn,
+    appliedDepths,
+    convertDepths,
+    modeOf,
+    modeSpec,
+    normalizeDepth,
+} from '/shared/am-modes.js';
 import { CHANNEL_LIMITS, CONTROLS, PAIN_LIMITS, rampReached } from '/shared/limits.js';
 import { onOffCycleRuns } from '/shared/pro-mode.js';
 import { loadPromode, proModeField } from '../pro-mode.js';
@@ -25,6 +33,8 @@ import {
     rampVolume,
     rightOsc,
     setGainNow,
+    startModeFade,
+    stopNow,
 } from './audio.js';
 
 export { PLAYABLE_AM_MODES };
@@ -49,6 +59,9 @@ const appliedDuringPain = { left: false, right: false };
 // Each channel's form as last applied, kept up to date by the ramps, which write
 // their progress to it: what the channel plays, and what riders were sent
 const lastApplied = { left: null, right: null };
+// Each channel's mode as it last sounded, and the wiring currently in place
+const soundingModes = { left: null, right: null };
+const wiredModes = { left: DEFAULT_AM_MODE, right: DEFAULT_AM_MODE };
 
 // object to store the latest ramp information that was applied
 const rampInfo = {
@@ -233,6 +246,77 @@ function noteRamped(channelName, name, value) {
     if (lastApplied[channelName]) lastApplied[channelName][name] = value;
 }
 
+/** A channel's form mode, from its am-mode field */
+export function formMode(channelName) {
+    const value = $(`#${channelName}-channel-column`).find('input[name="am-mode"]').val();
+    return modeOf(value) ?? DEFAULT_AM_MODE;
+}
+
+/** The mode a channel last sounded in, or null before its first start */
+export function soundingMode(channelName) {
+    return soundingModes[channelName] ?? null;
+}
+
+function formModeFields(channelName) {
+    const $col = $(`#${channelName}-channel-column`);
+    return {
+        'am-type': $col.find('select[name="am-type"]').val(),
+        'am-depth': $col.find('input[name="am-depth"]').val(),
+        'am-frequency': $col.find('input[name="am-frequency"]').val(),
+        'am2-type': $col.find('select[name="am2-type"]').val(),
+        'am2-depth': $col.find('input[name="am2-depth"]').val(),
+        'am2-frequency': $col.find('input[name="am2-frequency"]').val(),
+        volume: $col.find('input[name="volume"]').val(),
+    };
+}
+
+function writeAmFields(channelName, am) {
+    const $col = $(`#${channelName}-channel-column`);
+    if (am.am1.type !== undefined) {
+        $col.find('select[name="am-type"]').val(am.am1.type).selectmenu('refresh');
+    }
+    if (am.am1.depth !== undefined) $col.find('input[name="am-depth"]').val(am.am1.depth);
+    if (am.am1.freq !== undefined) $col.find('input[name="am-frequency"]').val(am.am1.freq);
+    if (am.am2.type !== undefined) {
+        $col.find('select[name="am2-type"]').val(am.am2.type).selectmenu('refresh');
+    }
+    if (am.am2.depth !== undefined) $col.find('input[name="am2-depth"]').val(am.am2.depth);
+    if (am.am2.freq !== undefined) $col.find('input[name="am2-frequency"]').val(am.am2.freq);
+}
+
+function convertModeValues(from, to, values) {
+    return convertDepths(from, to, {
+        am1: { type: values['am-type'], depth: values['am-depth'], freq: values['am-frequency'] },
+        am2: { type: values['am2-type'], depth: values['am2-depth'], freq: values['am2-frequency'] },
+    }, values.volume);
+}
+
+/** Sets a channel's form mode, converting its depths and last applied values when converting */
+export function setFormMode(channelName, id, { convert = true } = {}) {
+    const from = formMode(channelName);
+    const to = modeOf(id) ?? DEFAULT_AM_MODE;
+    if (convert && from !== to) {
+        const converted = convertModeValues(from, to, formModeFields(channelName));
+        writeAmFields(channelName, converted);
+        const applied = lastApplied[channelName];
+        if (applied) {
+            const convertedApplied = convertModeValues(from, to, applied);
+            applied['am-type'] = convertedApplied.am1.type;
+            applied['am-depth'] = convertedApplied.am1.depth;
+            applied['am-frequency'] = convertedApplied.am1.freq;
+            applied['am2-type'] = convertedApplied.am2.type;
+            applied['am2-depth'] = convertedApplied.am2.depth;
+            applied['am2-frequency'] = convertedApplied.am2.freq;
+            applied['am-mode'] = to;
+        }
+    }
+    $(`#${channelName}-channel-column`).find('input[name="am-mode"]').val(to);
+    applyDepthControls(channelName, to);
+}
+
+// Sets the depth controls' range for the mode; the controls stay as they were until Task 12
+function applyDepthControls() {}
+
 // A field left empty, or holding what is not a number, takes its last applied value,
 // or its first. As NaN it reached Web Audio, which throws: Apply stopped part way,
 // nothing was sent, and with Enter the other channel was not applied either; riders
@@ -240,6 +324,7 @@ function noteRamped(channelName, name, value) {
 function repairFields(channelName) {
     const applied = lastApplied[channelName];
     $(`#${channelName}-channel-column`).find('input[name]').each(function () {
+        if (this.name === 'am-mode') return;
         if (Number.isFinite(parseFloat(this.value))) return;
         const before = applied ? applied[this.name] : undefined;
         this.value = Number.isFinite(parseFloat(before)) ? before : this.defaultValue;
@@ -283,6 +368,25 @@ function enterApplies(target) {
     return !$target.is('input') || $target.closest('.channel-column').length > 0;
 }
 
+// The one place a channel's mode changes: its wiring, and a stop and 0.5 s fade in
+// when the channel has sounded before in another mode.
+function enterMode(channelName, id) {
+    const osc = channelName === 'left' ? leftOsc : rightOsc;
+    if (wiredModes[channelName] !== id) {
+        const fromWiring = AM_WIRING.get(wiredModes[channelName]);
+        if (fromWiring) fromWiring.leave(channelName);
+        const toWiring = AM_WIRING.get(id);
+        if (toWiring) toWiring.enter(channelName);
+        wiredModes[channelName] = id;
+    }
+    const previous = soundingModes[channelName];
+    if (previous !== null && previous !== id) {
+        if (osc.started) stopNow(osc);
+        startModeFade(osc);
+    }
+    soundingModes[channelName] = id;
+}
+
 function applyToChannel(
     channelName,
     osc,
@@ -294,13 +398,14 @@ function applyToChannel(
     stopAtTarget = false,
 ) {
     const $channelCol = $(`#${channelName}-channel-column`);
+    const mode = formMode(channelName);
 
     // Each field held to its range in shared/limits.js
     validateRange($channelCol.find('input[name="frequency"]'), CHANNEL_LIMITS.freq);
     validateRange($channelCol.find('input[name="volume"]'), CHANNEL_LIMITS.volume);
-    validateDepth($channelCol.find('input[name="am-depth"]'));
+    validateDepth($channelCol.find('input[name="am-depth"]'), mode);
     validateRange($channelCol.find('input[name="am-frequency"]'), CHANNEL_LIMITS.amFreq);
-    validateDepth($channelCol.find('input[name="am2-depth"]'));
+    validateDepth($channelCol.find('input[name="am2-depth"]'), mode);
     validateRange($channelCol.find('input[name="am2-frequency"]'), CHANNEL_LIMITS.amFreq2);
     validateRange($channelCol.find('input[name="fm-depth"]'), CHANNEL_LIMITS.fmDepth);
     validateRange($channelCol.find('input[name="fm-frequency"]'), CHANNEL_LIMITS.fmFreq);
@@ -347,9 +452,10 @@ function applyToChannel(
 
     freqRampInfo[channelName].rate = parseFloat($channelCol.find('input[name="freq-ramp-rate"]').val());
 
-    const amActive = amOn(DEFAULT_AM_MODE, am1);
-    const amActive2 = amOn(DEFAULT_AM_MODE, am2);
-    const [d1, d2] = appliedDepths(DEFAULT_AM_MODE, am1, am2);
+    const amActive = amOn(mode, am1);
+    const amActive2 = amOn(mode, am2);
+    const [d1, d2] = appliedDepths(mode, am1, am2);
+    enterMode(channelName, mode);
 
     // A channel starting from stopped is silent until its envelope's attack, which
     // fades it in: its volume and AM are set at once. A playing one ramps to them.
@@ -367,7 +473,11 @@ function applyToChannel(
     const amGains = [ampModulator.output.gain, ampModulator2.output.gain];
     const targetPercent = rampInfo[channelName].target;
     let amFollow = null;
-    if (fadeOutFollowing) {
+    const spec = modeSpec(mode);
+    if (spec && spec.amFollowsVolume) {
+        // Relative's AM follows the volume in the graph; its gain is simply the depth
+        amGains.forEach((gain, i) => rampGain(gain, depths[i], volumeSecs));
+    } else if (fadeOutFollowing) {
         // A fade to stop that interrupts one the AM follows: the AM is held where it is,
         // and the ramp's ticks take it down with the volume. It never rises.
         const held = amGains.map((gain, i) => (starting ? Math.min(gain.value, depths[i]) : gain.value));
@@ -415,7 +525,7 @@ function applyToChannel(
         // If Apply button is eventually removed, it would still be nice to have phase reset button(s) for amplitude and frequency modulators.
         ampModulator2.start();
     }
-    const wiring = AM_WIRING.get(DEFAULT_AM_MODE);
+    const wiring = AM_WIRING.get(mode);
     if (wiring) wiring.connectModulators(channelName, [amActive, amActive2]);
 
     // handle F.M.
@@ -497,7 +607,7 @@ function amGainAlongFadeOut(gain, volumePercent, volumeAtStart) {
 function rampHeldAm(channelName, volumePercent, targetPercent, seconds) {
     const applied = lastApplied[channelName];
     if (applied?.amFollowsRamp !== true) return;
-    const spec = modeSpec(DEFAULT_AM_MODE);
+    const spec = modeSpec(formMode(channelName));
     if (!spec || spec.amFollowsVolume) return;
     const depths = applied.appliedAmDepths || [0, 0];
     const follow = applied.amFollow || {};
@@ -540,8 +650,8 @@ function validateRange(field, [min, max]) {
     }
 }
 
-function validateDepth(field) {
-    const value = normalizeDepth(DEFAULT_AM_MODE, field.val());
+function validateDepth(field, mode) {
+    const value = normalizeDepth(mode, field.val());
     if (value !== null) field.val(value);
 }
 
@@ -808,6 +918,7 @@ export function executePain(channelName, requested) {
     // added to the volume, is taken out.
     setGainNow(osc.output.gain, 0);
     setGainNow(osc.envelope.gain, 1);
+    setGainNow(osc.modeFade.gain, 1);
     const [mod, mod2] = channelName === 'left' ? [modL, modL2] : [modR, modR2];
     setGainNow(mod.output.gain, 0);
     setGainNow(mod2.output.gain, 0);

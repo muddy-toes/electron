@@ -1006,3 +1006,116 @@ test('only exactly true counts', async (t) => {
     assert.equal(cleanChannelMessage({ sessId: 's', ...fade, stopAtTarget: true }).stopAtTarget, true);
     assert.deepEqual(page.errors, []);
 });
+
+async function openRelativeScript(t, { tAtt = 0.1 } = {}) {
+    const page = await loadPlayer({ mode: 'play', sessId: 'solo' });
+    t.after(() => page.close());
+    page.module('/js/player/channels.js').setFormMode('left', 'relative', { convert: false });
+    const step = channel({ volume: 60, amType: 'sine', amDepth: 50, amFreq: 2, tAtt });
+    const script = {
+        left: [
+            { stamp: 0, message: step },
+            { stamp: 300000, message: step },
+        ],
+    };
+    const picker = page.window.document.getElementById('load-file-picker');
+    const file = new page.window.File([JSON.stringify(script)], 'relative.json', { type: 'application/json' });
+    Object.defineProperty(picker, 'files', { value: [file], configurable: true });
+    page.$(picker).trigger('change');
+    for (let i = 0; i < 20; i++) await settle();
+    page.clock.advance(1000);
+    return { page, step };
+}
+
+function relativeTargetLevels(step) {
+    const [d1, d2] = appliedDepths(
+        'relative',
+        { type: step.amType, depth: step.amDepth, freq: step.amFreq },
+        { type: step.amType2, depth: step.amDepth2, freq: step.amFreq2 },
+    );
+    return W_COMBOS.map(([w1, w2]) =>
+        channelLevel('relative', {
+            volume: step.volume / 100,
+            envelope: 1,
+            am: [d1 * w1, d2 * w2],
+        })
+    );
+}
+
+function pauseRelativeToStop(page) {
+    page.$('#playPauseButton').trigger('click');
+    page.clock.advance(6200);
+    assert.equal(Boolean(oscillator(page, 'left').started), false, 'the channel paused to a stop');
+}
+
+test('Relative resume: the level never exceeds the resume fade line', async (t) => {
+    for (const tAtt of [0, 0.1]) {
+        await t.test(`tAtt ${tAtt}`, async (t2) => {
+            const { page, step } = await openRelativeScript(t2, { tAtt });
+            const channels = page.module('/js/player/channels.js');
+            assert.equal(channels.soundingMode('left'), 'relative', 'the channel sounds in Relative');
+            pauseRelativeToStop(page);
+            const targetLevels = relativeTargetLevels(step);
+            const steadyPeak = Math.max(...targetLevels.map(Math.abs));
+            assert.ok(steadyPeak > 0, 'the steady peak comes from the formula and is above 0');
+            const t0 = page.clock.now;
+            page.$('#playPauseButton').trigger('click');
+            const checkLine = (elapsedMs) => {
+                const volumePercent = Math.min(60, 10 * elapsedMs / 1000);
+                W_COMBOS.forEach(([w1, w2], index) => {
+                    const level = channelLevelFromGraph(page, 'left', { w1, w2 });
+                    const line = Math.abs(targetLevels[index]) * volumePercent / 60 + 1e-6;
+                    assert.ok(
+                        Math.abs(level) <= line,
+                        `at ${elapsedMs} ms w=(${w1},${w2}): ${level} exceeds ${line}`,
+                    );
+                });
+            };
+            checkLine(0);
+            while (page.clock.now < t0 + 6200) {
+                page.clock.advance(10);
+                checkLine(page.clock.now - t0);
+            }
+            const peak = Math.max(
+                ...W_COMBOS.map(([w1, w2]) => Math.abs(channelLevelFromGraph(page, 'left', { w1, w2 }))),
+            );
+            assert.ok(
+                Math.abs(peak - steadyPeak) < 1e-3,
+                `at the fade's end: ${peak} against the steady peak ${steadyPeak}`,
+            );
+            assert.deepEqual(page.errors, []);
+        });
+    }
+});
+
+test('Relative pause during a resume never takes the level above its value at the click', async (t) => {
+    for (const offset of [150, 1000, 3000]) {
+        await t.test(`${offset} ms into the resume`, async (t2) => {
+            const { page } = await openRelativeScript(t2);
+            pauseRelativeToStop(page);
+            page.$('#playPauseButton').trigger('click');
+            page.clock.advance(offset);
+            const atClick = W_COMBOS.map(([w1, w2]) => channelLevelFromGraph(page, 'left', { w1, w2 }));
+            assert.ok(Math.max(...atClick.map(Math.abs)) > 0, 'the channel is sounding at the click');
+            page.$('#playPauseButton').trigger('click');
+            const t0 = page.clock.now;
+            while (page.clock.now <= t0 + 8000) {
+                W_COMBOS.forEach(([w1, w2], index) => {
+                    const level = channelLevelFromGraph(page, 'left', { w1, w2 });
+                    const bound = Math.abs(atClick[index]) + 1e-6;
+                    assert.ok(
+                        Math.abs(level) <= bound,
+                        `${page.clock.now - t0} ms after the pause w=(${w1},${w2}): ${level} exceeds ${bound}`,
+                    );
+                });
+                page.clock.advance(10);
+            }
+            assert.equal(Boolean(oscillator(page, 'left').started), false, 'the channel stopped at the fade end');
+            for (const [w1, w2] of W_COMBOS) {
+                const level = channelLevelFromGraph(page, 'left', { w1, w2 });
+                assert.ok(Math.abs(level) < 1e-12, `after the pause fade w=(${w1},${w2}): ${level}`);
+            }
+            assert.deepEqual(page.errors, []);
+        });
+    }
+});
