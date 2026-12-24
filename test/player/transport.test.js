@@ -1012,10 +1012,12 @@ test('only exactly true counts', async (t) => {
 });
 
 async function openRelativeScript(t, { tAtt = 0.1 } = {}) {
+    // A Fixed instance's solo page: the file's own mode is what puts the channel in Relative
     const page = await loadPlayer({ mode: 'play', sessId: 'solo' });
     t.after(() => page.close());
     const step = channel({ volume: 60, amType: 'sine', amDepth: 50, amFreq: 2, tAtt });
     const script = {
+        meta: { version: 3, amMode: 'relative' },
         left: [
             { stamp: 0, message: step },
             { stamp: 300000, message: step },
@@ -1026,12 +1028,18 @@ async function openRelativeScript(t, { tAtt = 0.1 } = {}) {
     Object.defineProperty(picker, 'files', { value: [file], configurable: true });
     page.$(picker).trigger('change');
     for (let i = 0; i < 20; i++) await settle();
-    page.clock.advance(1000);
-    // Until file-owned modes (Task 15), a v1 step owns Fixed; put this played step in
-    // Relative so the resume tests exercise Relative's audio.
-    page.module('/js/player/channels.js').setFormMode('left', 'relative', { convert: false });
-    page.$('#left-channel-column .apply-btn').trigger('click');
-    page.clock.advance(1000);
+    page.clock.advance(2000);
+    const channels = page.module('/js/player/channels.js');
+    assert.equal(channels.formMode('left'), 'relative', "the form is in the file's mode");
+    assert.equal(channels.soundingMode('left'), 'relative', "the channel sounds in the file's mode");
+    relativeTargetLevels(step).forEach((expected, i) => {
+        const [w1, w2] = W_COMBOS[i];
+        const level = channelLevelFromGraph(page, 'left', { w1, w2 });
+        assert.ok(
+            Math.abs(level - expected) < 1e-6,
+            `the loaded step w=(${w1},${w2}): graph ${level} against Relative formula ${expected}`,
+        );
+    });
     return { page, step };
 }
 
@@ -1080,6 +1088,7 @@ test('Relative resume: the level never exceeds the resume fade line', async (t) 
                 });
             };
             checkLine(0);
+            assert.equal(channels.soundingMode('left'), 'relative', 'the resume sounds in Relative');
             while (page.clock.now < t0 + 6200) {
                 page.clock.advance(10);
                 checkLine(page.clock.now - t0);
@@ -1103,6 +1112,8 @@ test('Relative pause during a resume never takes the level above its value at th
             pauseRelativeToStop(page);
             page.$('#playPauseButton').trigger('click');
             page.clock.advance(offset);
+            const channels = page.module('/js/player/channels.js');
+            assert.equal(channels.soundingMode('left'), 'relative', 'the resume sounds in Relative');
             const atClick = W_COMBOS.map(([w1, w2]) => channelLevelFromGraph(page, 'left', { w1, w2 }));
             assert.ok(Math.max(...atClick.map(Math.abs)) > 0, 'the channel is sounding at the click');
             page.$('#playPauseButton').trigger('click');

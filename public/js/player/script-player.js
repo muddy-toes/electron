@@ -9,6 +9,7 @@ import { usesProMode } from '/shared/pro-mode.js';
 import { readScript } from '/shared/script-reader.js';
 import { features } from '../page-settings.js';
 import { togglePromode } from '../pro-mode.js';
+import * as channelUpdates from './channel-updates.js';
 import * as channels from './channels.js';
 import { transientMessage } from './session.js';
 import { convertSS4ToElectron } from './ss4.js';
@@ -29,6 +30,10 @@ const CHANNELS = ['left', 'right', 'pain-left', 'pain-right', 'bottle'];
 const SCRIPT_INTERVAL = 250; // ms
 const FILE_AM_MODES = Object.freeze(['fixed']);
 const PLAYER_MODE_REASON = 'this player does not play Relative files yet';
+// A solo page plays only for itself, so it plays a file in every mode the page plays. A
+// cached channel-updates.js from before modes has no list, and plays Fixed alone.
+const SOLO_AM_MODES = Object.freeze([...(channelUpdates.PLAYS_AM_MODES ?? ['fixed'])]);
+const SOLO_MODE_REASON = "this page does not play this file's AM mode";
 
 /**
  * A step's channel as it stands ms after the step: its volume and frequency moved along
@@ -192,8 +197,17 @@ export class ScriptPlayer {
             ) return;
             if (at['rampRate'] > 0) this.#resumedRamps[ch] = step;
             if (playing && Number(at['volume']) === current_vol) {
-                if (this.#resumedRamps[ch]) {
-                    this.#applyStep(ch, { ...at, volume: current_vol }, transportOptions(step['message']));
+                // A seek into a step of another mode plays it in its mode now, not at the
+                // next tick
+                const otherMode = step['amMode'] !== undefined && typeof channels.soundingMode === 'function' &&
+                    channels.soundingMode(ch) !== step['amMode'];
+                if (this.#resumedRamps[ch] || otherMode) {
+                    this.#applyStep(
+                        ch,
+                        { ...at, volume: current_vol },
+                        transportOptions(step['message']),
+                        step['amMode'],
+                    );
                 }
                 delete this.#resumedRamps[ch];
                 return;
@@ -203,6 +217,7 @@ export class ScriptPlayer {
                 ch,
                 { ...at, rampTarget: at['volume'], rampRate: rate, volume: current_vol },
                 { amFollowsRamp: true },
+                step['amMode'],
             );
         });
         return secs;
@@ -219,6 +234,7 @@ export class ScriptPlayer {
                 ch,
                 { ...at, volume: $(`#${ch}-channel-column input[name=volume]`).val() },
                 transportOptions(step['message']),
+                step['amMode'],
             );
         });
         this.#resumedRamps = {};
@@ -527,10 +543,12 @@ export class ScriptPlayer {
                 showLoadError(result.reason);
                 return false;
             }
-            const unplayable = result.meta.version === 3 ||
-                CHANNELS.some((ch) => (result.script[ch] ?? []).some((step) => !FILE_AM_MODES.includes(step.amMode)));
+            const solo = this.#session.mode === 'play' && this.#session.sessId === 'solo';
+            const playable = solo ? SOLO_AM_MODES : FILE_AM_MODES;
+            const unplayable = (!solo && result.meta.version === 3) ||
+                CHANNELS.some((ch) => (result.script[ch] ?? []).some((step) => !playable.includes(step.amMode)));
             if (unplayable) {
-                showLoadError(PLAYER_MODE_REASON);
+                showLoadError(solo ? SOLO_MODE_REASON : PLAYER_MODE_REASON);
                 return false;
             }
             if (filetype === 'ss4') {
@@ -584,6 +602,15 @@ export class ScriptPlayer {
             $('.show-not-playing').hide();
             $('.show-playing').show();
             this.#resetChannelPositions();
+            // Each channel's form starts in its first step's mode, so the fade up to that
+            // step plays in it: in the page's mode, it played there until the first tick,
+            // then stopped and faded into the step's
+            if (typeof channels.setFormMode === 'function') {
+                ['left', 'right'].forEach((ch) => {
+                    const mode = script[ch]?.[0]?.['amMode'];
+                    if (mode !== undefined) channels.setFormMode(ch, mode, { convert: false });
+                });
+            }
             this.#start(false);
             return true;
         } catch (e) {

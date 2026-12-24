@@ -102,11 +102,12 @@ test("load file A, then a refused file B: none of B's steps apply and A plays on
     }
 });
 
-test('until file-owned mode, a v3 file or a Relative step is refused by the script player', async () => {
+test('until file-owned mode, a driver page refuses a v3 file or a Relative step, and a solo page plays each in its mode', async () => {
     const reason = 'this player does not play Relative files yet';
     const cases = [
         {
             name: 'v3 relative',
+            modes: { left: 'relative' },
             script: {
                 meta: { version: 3, amMode: 'relative' },
                 left: [{ stamp: 0, message: channel({ volume: 90 }) }],
@@ -114,6 +115,7 @@ test('until file-owned mode, a v3 file or a Relative step is refused by the scri
         },
         {
             name: 'v3 fixed',
+            modes: { left: 'fixed' },
             script: {
                 meta: { version: 3, amMode: 'fixed' },
                 left: [{ stamp: 0, message: channel({ volume: 90 }) }],
@@ -121,6 +123,7 @@ test('until file-owned mode, a v3 file or a Relative step is refused by the scri
         },
         {
             name: 'v3 relative step',
+            modes: { left: 'relative' },
             script: {
                 meta: { version: 3, amMode: 'fixed' },
                 left: [{ stamp: 0, message: channel({ volume: 90 }), amMode: 'relative' }],
@@ -128,7 +131,7 @@ test('until file-owned mode, a v3 file or a Relative step is refused by the scri
         },
     ];
     for (const { mode, sessId } of [{ mode: 'drive', sessId: 'modefix001' }, { mode: 'play', sessId: 'solo' }]) {
-        for (const { name, script } of cases) {
+        for (const { name, script, modes } of cases) {
             const page = await loadPlayer({ mode, sessId });
             try {
                 if (mode === 'drive') {
@@ -136,13 +139,29 @@ test('until file-owned mode, a v3 file or a Relative step is refused by the scri
                     page.clock.advance(0);
                 }
                 await loadInto(page, script, `${name}.json`);
-                assert.ok(
-                    page.$('#status-message').text().includes(reason),
-                    `${mode} ${name}: the reason is shown`,
-                );
-                page.clock.advance(1000);
-                const left = page.socket.emitted.filter((e) => e.event === 'left');
-                assert.deepEqual(left, [], `${mode} ${name}: no step applied`);
+                if (mode === 'drive') {
+                    assert.ok(
+                        page.$('#status-message').text().includes(reason),
+                        `${mode} ${name}: the reason is shown`,
+                    );
+                    page.clock.advance(1000);
+                    const left = page.socket.emitted.filter((e) => e.event === 'left');
+                    assert.deepEqual(left, [], `${mode} ${name}: no step applied`);
+                } else {
+                    assert.ok(
+                        !page.$('#status-message').text().includes('does not play'),
+                        `${mode} ${name}: the solo page accepts the file`,
+                    );
+                    page.clock.advance(1000);
+                    const channels = page.module('/js/player/channels.js');
+                    assert.equal(channels.formMode('left'), modes.left, `${mode} ${name}: the form mode`);
+                    assert.equal(channels.soundingMode('left'), modes.left, `${mode} ${name}: the sounding mode`);
+                    assert.equal(
+                        page.$('#controls').attr('data-left-playing'),
+                        'true',
+                        `${mode} ${name}: the step started the channel`,
+                    );
+                }
                 assert.deepEqual(page.errors, []);
             } finally {
                 page.close();
