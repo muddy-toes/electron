@@ -1,7 +1,9 @@
 'use strict';
 
 // The Sunday Drive corpus, driven by ear on Fixed before PR #11's AM hold: every left and
-// right step through the real driver page applies the pre-PR #11 AM depths.
+// right step through the real driver page applies the pre-PR #11 AM depths, apart from a
+// recorded STOP (active: false), which now stops its channel rather than starting it at
+// its values as the pre-PR #11 replay did.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -41,22 +43,30 @@ function lastLinearTarget(param) {
 }
 
 // Today's script player ends when its rounded percent first displays 100, which drops
-// the left/right steps stamped after that tick. Count them from the file's own stamps.
+// the left/right steps stamped after that tick. Count them, and the STOP steps that do
+// play, from the file's own stamps.
 function stepsSkippedByEndRule(read) {
     const { firstStamp, duration } = read;
-    if (!(duration > 0)) return 0;
+    if (!(duration > 0)) return { skipped: 0, stops: 0 };
     const percentAt = (tick) => Math.min(100, (250 * tick / duration * 100).toFixed(0));
     let tick = Math.max(1, Math.floor(0.995 * duration / 250) - 1);
     while (percentAt(tick) < 100) tick++;
     while (tick > 1 && percentAt(tick - 1) >= 100) tick--;
     const endTimer = firstStamp + 250 * tick;
     let skipped = 0;
+    let stops = 0;
     for (const ch of ['left', 'right']) {
         for (const step of read.script[ch] ?? []) {
             if (step.stamp > endTimer) skipped++;
+            else if (step.message.active === false) stops++;
         }
     }
-    return skipped;
+    return { skipped, stops };
+}
+
+// The gain a modulator is heading to: its last linear ramp's target, or its value
+function modulatorTarget(param) {
+    return lastLinearTarget(param) ?? param.value;
 }
 
 test(
@@ -81,17 +91,20 @@ test(
 
         const started = Date.now();
         let stepsChecked = 0;
+        let stopsChecked = 0;
         let expectedTotal = 0;
         let skippedTotal = 0;
+        let stopsTotal = 0;
         for (const [index, name] of runFiles.entries()) {
             const text = fs.readFileSync(path.join(dir, name), 'utf8');
             const read = readScript(text);
             assert.equal(read.ok, true, `${name}: ${read.reason}`);
             const expectedSteps = (read.script.left?.length ?? 0) + (read.script.right?.length ?? 0);
-            const skipped = stepsSkippedByEndRule(read);
+            const { skipped, stops } = stepsSkippedByEndRule(read);
             const expectedApplied = expectedSteps - skipped;
             expectedTotal += expectedSteps;
             skippedTotal += skipped;
+            stopsTotal += stops;
 
             const page = await loadPlayer({ mode: 'drive', sessId: `sunday${String(index).padStart(3, '0')}` });
             try {
@@ -99,12 +112,29 @@ test(
                 page.clock.advance(0);
                 const audio = page.module('/js/player/audio.js');
                 let pageSteps = 0;
+                let pageStops = 0;
                 const failures = [];
                 const emit = page.socket.emit.bind(page.socket);
                 page.socket.emit = (event, data) => {
                     const isStep = (event === 'left' || event === 'right') && data &&
                         data.stopAtTarget !== true && data.amFollowsRamp !== true;
-                    if (isStep) {
+                    if (isStep && data.active === false) {
+                        // A STOP step: the channel is stopped, its modulators taken to 0
+                        const mods = event === 'left' ? [audio.modL, audio.modL2] : [audio.modR, audio.modR2];
+                        if (page.$('#controls').attr(`data-${event}-playing`) !== 'false') {
+                            failures.push(`${name} ${event}: a STOP step left the channel playing`);
+                        }
+                        for (const [which, mod] of mods.entries()) {
+                            const actual = modulatorTarget(mod.output.gain);
+                            if (actual !== 0) {
+                                failures.push(`${name} ${event} mod ${which}: ${actual} at a STOP, not 0`);
+                            }
+                        }
+                        pageSteps++;
+                        pageStops++;
+                        stepsChecked++;
+                        stopsChecked++;
+                    } else if (isStep) {
                         const expected = prePr11Depths(data);
                         const mods = event === 'left' ? [audio.modL, audio.modL2] : [audio.modR, audio.modR2];
                         for (const [which, mod] of mods.entries()) {
@@ -140,6 +170,7 @@ test(
                 page.clock.advance(span + expectedSteps * 250 + 1000);
                 assert.deepEqual(failures, [], `${name}: pre-PR #11 AM depths`);
                 assert.equal(pageSteps, expectedApplied, `${name}: applied left/right steps`);
+                assert.equal(pageStops, stops, `${name}: STOP steps that stopped their channel`);
                 assert.deepEqual(page.errors, [], `${name}: page errors`);
             } finally {
                 page.close();
@@ -150,8 +181,10 @@ test(
             assert.equal(stepsChecked, 36224 - skippedTotal);
         }
         assert.equal(stepsChecked, expectedTotal - skippedTotal);
+        assert.equal(stopsChecked, stopsTotal);
         console.log(
-            `Sunday Drive corpus: ${runFiles.length} files, ${stepsChecked} steps applied, `
+            `Sunday Drive corpus: ${runFiles.length} files, ${stepsChecked} steps applied `
+                + `(${stepsChecked - stopsChecked} at their pre-PR #11 depths, ${stopsChecked} STOPs), `
                 + `${skippedTotal} skipped by today's end rule (of ${expectedTotal}) in `
                 + `${((Date.now() - started) / 1000).toFixed(1)} s`,
         );
