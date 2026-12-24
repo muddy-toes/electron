@@ -420,6 +420,75 @@ test('halving after clamping to SmartStim ranges', () => {
     assert.equal(msg(script, 'left', 3).rampTarget, 0);
 });
 
+test(
+    'an SmartStim 4 file converts to a script: volumes halved, ramps to the table targets, tracks back to back',
+    () => {
+        const ss4 = `<?xml version="1.0"?>
+        <Session Creator="Someone" Name="Slow" Description="build" Channels="2">
+          <Tracks>
+          <Track Time="2,5">
+            <Subtracks Length="2">
+            <Subtrack Index="0"><Vol V="0,4"/><BF V="800"/><VolC V="0,1"/><TOn V="1"/><TOff V="0,5"/><TAtt V="0,2"/><PAM_MD V="0"/><PAM_MF V="0"/></Subtrack>
+            <Subtrack Index="1"><Vol V="0,2"/><BF V="1200"/><VolC V="-0,1"/><PAM_MD V="-30"/><PAM_MF V="2"/></Subtrack>
+            </Subtracks>
+          </Track>
+          <Track Time="1">
+            <Subtracks Length="2">
+            <Subtrack Index="0"><Vol V="0,6"/></Subtrack>
+            <Subtrack Index="1"><BF V="1000"/></Subtrack>
+            </Subtracks>
+          </Track>
+          </Tracks>
+        </Session>`;
+        const dom = new JSDOM('');
+        try {
+            const result = convertSS4(ss4, dom.window.DOMParser);
+            assert.equal(result.ok, true, result.reason);
+            const script = result.script;
+            // Table row 14 (output): metadata maps as before, version 3 and amMode relative.
+            assert.deepEqual(script.meta, {
+                version: 3,
+                amMode: 'relative',
+                driverName: 'Someone',
+                driverComments: 'Slow build',
+            });
+            // Table row 11: tracks play back to back, plus the final end step, with no 1 s gap.
+            assert.equal(script.left.length, 3);
+            assert.deepEqual(script.left.map((s) => s.stamp), [0, 2500, 3500]);
+
+            const [left, right] = [script.left[0].message, script.right[0].message];
+            // Table row 4: Vol 0,4 is clamped, x100 and halved to 20.
+            assert.equal(left.volume, 20);
+            assert.equal(left.freq, 800);
+            // Table row 5: VolC 0,1 is x100, halved and targets 50, not 0.1 and 100.
+            assert.equal(left.rampRate, 5);
+            assert.equal(left.rampTarget, 50);
+            assert.deepEqual([left.tOn, left.tOff, left.tAtt], [1, 0.5, 0.2]);
+            // Table row 8: no PAM_Act leaves the AM off rather than inferred.
+            assert.equal(left.amType, 'none');
+
+            // Table row 5: negative VolC ramps down to 0 at the halved rate.
+            assert.equal(right.rampRate, 5);
+            assert.equal(right.rampTarget, 0);
+            // Table row 9: PAM_MD -30 keeps its sign in Relative, now -30 not 30.
+            assert.equal(right.amDepth, -30);
+            // Table row 8: PAM_MD and PAM_MF without PAM_Act leave AM off, not sine.
+            assert.equal(right.amType, 'none');
+
+            // Table row 4: Vol 0,6 on the second track is halved to 30, not 60; row 1: BF absent -> 600.
+            assert.equal(script.left[1].message.volume, 30);
+            assert.equal(script.left[1].message.freq, 600);
+            assert.equal(script.right[1].message.freq, 1000);
+            // Table row 2: an omitted Vol on the second track takes the default 25, not undefined.
+            assert.equal(script.right[1].message.volume, 25);
+            // Table row 11: the final end step repeats the last track's state at the total time.
+            assert.deepEqual(script.left[2].message, script.left[1].message);
+        } finally {
+            dom.window.close();
+        }
+    },
+);
+
 test('negative AM depths are kept (bead electrondev-8ss); every step is active', () => {
     const script = ok(session(
         pair(

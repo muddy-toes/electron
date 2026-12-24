@@ -5,46 +5,8 @@ const { logger } = require('./utils.js');
 const { cleanChannelMessage, cleanPainMessage, cleanBottleSeconds } = require('./message-limits.js');
 const { usesProMode } = require('../shared/pro-mode.js');
 const { readScript } = require('../shared/script-reader.js');
-
-const FILE_AM_MODES = Object.freeze(['fixed']);
-const PLAYER_MODE_REASON = 'this player does not play Relative files yet';
-
-const ss4TagMap = {
-    volume: 'Vol',
-    rampRate: 'VolC',
-    freq: 'BF',
-    freqRampRate: 'BFC',
-    amType: 'PAM_Pattern',
-    amDepth: 'PAM_MD',
-    amFreq: 'PAM_MF',
-    amType2: 'SAM_Pattern',
-    amDepth2: 'SAM_MD',
-    amFreq2: 'SAM_MF',
-    fmType: 'BFM_Pattern',
-    fmDepth: 'BFM_MD',
-    fmFreq: 'BFM_MF',
-    tOn: 'TOn',
-    tOff: 'TOff',
-    tAtt: 'TAtt',
-};
-
-const ss4DefaultStep = {
-    active: true,
-    rampRate: 0,
-    freqRampRate: 0,
-    amType: 'none',
-    amFreq: 0,
-    amDepth: 10,
-    amType2: 'none',
-    amFreq2: 0,
-    amDepth2: 10,
-    fmType: 'none',
-    fmFreq: 0,
-    fmDepth: 10,
-    tOn: 0.1,
-    tAtt: 0.1,
-    tOff: 0,
-};
+const { convertSS4 } = require('../shared/ss4.js');
+const { MODE_DEPENDENT_FIELDS, modeDefaults, modeOf } = require('../shared/am-modes.js');
 
 // Text from a file (its name, a parse error quoting its content) is logged JSON-escaped
 // and capped, so it cannot break a log line or send codes to a terminal
@@ -110,6 +72,7 @@ class PlaylistDriver {
         this.scriptTimer = 0;
         this.scriptDuration = 0;
         this.channel_pos = {};
+        this.lastModes = { left: null, right: null };
         this.filenames_joined = '';
         this.playlist = [];
         this.playlist_index = 0;
@@ -147,109 +110,6 @@ class PlaylistDriver {
         this.playlist_index++;
         if (this.playlist_index >= this.playlist.length) this.playlist_index = 0;
         return path.join(this.directory, this.playlist[this.playlist_index]);
-    }
-
-    getSubtrackValue(xml, tagName) {
-        const tag = xml.getElementsByTagName(tagName)[0];
-        if (tag === undefined || tag.length === 0) return;
-        const val = tag.getAttribute('V');
-        if (tagName.match(/_Pattern$/)) return tag.getAttribute('Type');
-        if (val.match(/[0-9]/)) return parseFloat(val.replace(/,/, '.'));
-        if (val.match(/True/)) return true;
-        if (val.match(/False/)) return false;
-    }
-
-    convertSS4Step(step) {
-        const out = {};
-        Object.keys(ss4TagMap).forEach((key) => {
-            let val = this.getSubtrackValue(step, ss4TagMap[key]);
-            if (val === undefined) {
-                return;
-            }
-
-            /* ss4 expresses volume as 0-1 */
-            if (key === 'volume') {
-                val *= 100;
-            }
-            else if (key.match(/Depth$/) && typeof val === 'number' && val < 0) {
-                val = val * -1;
-            }
-
-            out[key] = val;
-        });
-
-        if (Number.isFinite(out['rampRate'])) {
-            if (out['rampRate'] > 0) {
-                out['rampTarget'] = 100;
-            }
-            else {
-                out['rampTarget'] = 0;
-            }
-        }
-
-        if (out['amType'] === undefined && out['amFreq'] !== 0 && out['amDepth'] !== 0) {
-            out['amType'] = 'sine';
-        }
-
-        if (out['amType2'] === undefined && out['amFreq2'] !== 0 && out['amDepth2'] !== 0) {
-            out['amType2'] = 'sine';
-        }
-
-        if (out['fmType'] === undefined && out['fmFreq'] !== 0 && out['fmDepth'] !== 0) {
-            out['fmType'] = 'sine';
-        }
-
-        return out;
-    }
-
-    /* Compatibility Note:
-     *   This does not support the SineSquare modulation types because
-     *   in the > 1000 SmrtStim4 files I have, not one uses them.
-     */
-    convertSS4ToElectron(xmlstring) {
-        const dom = new JSDOM();
-        try {
-            const parser = new dom.window.DOMParser();
-            const xml = parser.parseFromString(xmlstring, 'text/xml');
-            const out = { meta: { version: 2 }, left: [], right: [] };
-            let scriptTime = 0;
-
-            const session = xml.getElementsByTagName('Session')[0];
-            if (session !== undefined) {
-                out['meta']['driverName'] = session.getAttribute('Creator');
-                out['meta']['driverComments'] = `${session.getAttribute('Name')} ${
-                    session.getAttribute('Description')
-                }`;
-            }
-
-            const tracks = xml.getElementsByTagName('Track');
-            let firstStep = true;
-            Array.from(tracks).forEach((track) => {
-                const trackTime = parseFloat(track.getAttribute('Time').replace(/,/g, '.')) * 1000;
-                if (isNaN(trackTime)) return;
-                const subtracks = track.getElementsByTagName('Subtrack');
-                const left = subtracks[0];
-                const leftstep = { ...ss4DefaultStep, ...this.convertSS4Step(left) };
-                if (firstStep && leftstep['volume'] === undefined) leftstep['volume'] = 50;
-                if (Object.keys(leftstep).length > 0) {
-                    out['left'].push({ stamp: scriptTime, message: leftstep });
-                }
-
-                const right = subtracks[1];
-                const rightstep = { ...ss4DefaultStep, ...this.convertSS4Step(right) };
-                if (firstStep && rightstep['volume'] === undefined) rightstep['volume'] = 50;
-                if (Object.keys(rightstep).length > 0) {
-                    out['right'].push({ stamp: scriptTime, message: rightstep });
-                }
-
-                scriptTime += trackTime + 1000;
-                firstStep = false;
-            });
-
-            return out;
-        } finally {
-            dom.window.close();
-        }
     }
 
     run(electronState) {
@@ -297,20 +157,24 @@ class PlaylistDriver {
                 try {
                     filepath = this.nextFile();
                     const scriptRaw = fs.readFileSync(filepath, 'utf8');
-                    const input = filepath.match(/\.(SmrtStm4|ss4)$/)
-                        ? this.convertSS4ToElectron(scriptRaw)
-                        : scriptRaw;
+                    let input = scriptRaw;
+                    if (filepath.match(/\.(SmrtStm4|ss4)$/)) {
+                        const dom = new JSDOM();
+                        let converted;
+                        try {
+                            converted = convertSS4(scriptRaw, dom.window.DOMParser);
+                        } finally {
+                            dom.window.close();
+                        }
+                        if (!converted.ok) {
+                            logRefusedFile(sessId, filepath, converted.reason);
+                            return;
+                        }
+                        input = converted.script;
+                    }
                     const result = readScript(input);
                     if (!result.ok) {
                         logRefusedFile(sessId, filepath, result.reason);
-                        return;
-                    }
-                    // A version 3 file plays only if every step is in a mode this player plays
-                    const unplayable = channels.some((ch) =>
-                        (result.script[ch] ?? []).some((step) => !FILE_AM_MODES.includes(step.amMode))
-                    );
-                    if (unplayable) {
-                        logRefusedFile(sessId, filepath, PLAYER_MODE_REASON);
                         return;
                     }
                     script = result.script;
@@ -339,6 +203,29 @@ class PlaylistDriver {
                 // if (electronState.getVerbose()) logger("[%s] updateRidersFlags, flags=%o", sessId, flags);
                 electronState.getRiderSockets(sessId).forEach((s) => {
                     s.emit('updateFlags', flags);
+                });
+
+                ['left', 'right'].forEach((ch) => {
+                    if (!channels.includes(ch)) return;
+                    const first = script[ch]?.[0];
+                    if (!first) return;
+                    const stepMode = modeOf(first.amMode) ?? 'fixed';
+                    if (first.message && typeof first.message === 'object') {
+                        const defaults = modeDefaults(stepMode);
+                        for (const field of MODE_DEPENDENT_FIELDS) {
+                            if (first.message[field] === undefined || first.message[field] === null) {
+                                first.message[field] = defaults[field];
+                            }
+                        }
+                    }
+                    const lastMode = this.lastModes[ch];
+                    if (lastMode !== null && lastMode !== stepMode) {
+                        const stop = { active: false, amMode: lastMode };
+                        electronState.storeLastMessage(sessId, ch, stop);
+                        const update = electronState.forRiders(stop);
+                        this.lastModes[ch] = modeOf(update.amMode) ?? lastMode;
+                        electronState.emitChannel(sessId, ch, update);
+                    }
                 });
 
                 channels.forEach((ch) => channel_pos[ch] = 0);
@@ -371,7 +258,11 @@ class PlaylistDriver {
                             s.emit('bottle', { bottleDuration: secs });
                         });
                     } else if (ch === 'left' || ch === 'right' || ch === 'pain-left' || ch === 'pain-right') {
-                        const message = step['message'] && typeof step['message'] === 'object' ? step['message'] : {};
+                        const message = step['message'] && typeof step['message'] === 'object'
+                            ? { ...step['message'] }
+                            : {};
+                        const stepMode = modeOf(step.amMode) ?? 'fixed';
+                        if (stepMode !== 'fixed') message.amMode = stepMode;
                         const cleaned = ch.startsWith('pain-')
                             ? cleanPainMessage(message)
                             : cleanChannelMessage(message);
@@ -381,6 +272,7 @@ class PlaylistDriver {
                         electronState.storeLastMessage(sessId, ch, cleaned);
                         const update = electronState.forRiders(cleaned);
                         if (ch === 'left' || ch === 'right') {
+                            this.lastModes[ch] = modeOf(update.amMode) ?? 'fixed';
                             electronState.emitChannel(sessId, ch, update);
                         } else {
                             electronState.getRiderSockets(sessId).forEach((s) => {

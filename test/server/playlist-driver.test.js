@@ -122,7 +122,7 @@ function fakeSession(riderCount = 1) {
     const sent = [];
     const flags = {};
     const state = {
-        riders: Array.from({ length: riderCount }, () => ({ emit: (event, data) => sent.push({ event, data }) })),
+        riders: [],
         cleared: 0,
         getRiderSockets() {
             return this.riders;
@@ -131,6 +131,7 @@ function fakeSession(riderCount = 1) {
         getDriverSocket: () => undefined,
         declaredModesBySocket: new WeakMap(),
         declaredModes: ElectronState.prototype.declaredModes,
+        declareModes: ElectronState.prototype.declareModes,
         emitChannel: ElectronState.prototype.emitChannel,
         clearLastMessages() {
             this.cleared++;
@@ -145,6 +146,15 @@ function fakeSession(riderCount = 1) {
         forRiders: (message) => ({ ...message }),
         getVerbose: () => false,
     };
+    state.riders = Array.from({ length: riderCount }, (_, index) => {
+        const rider = new FakeSocket(`rider-${index}`);
+        const emit = rider.emit.bind(rider);
+        rider.emit = (event, data) => {
+            sent.push({ event, data });
+            emit(event, data);
+        };
+        return rider;
+    });
     // What the first rider was sent, without the flags
     const steps = () => sent.filter((s) => s.event !== 'updateFlags' && state.riders.length > 0);
     return { state, sent, flags, steps };
@@ -188,11 +198,13 @@ test("a script's steps reach the riders at their times, with the file and its dr
     assert.equal(session.state.cleared, 1);
 
     t.mock.timers.tick(250);
-    assert.deepEqual(session.steps().map((s) => [s.event, s.data]), [['left', { active: true, volume: 40 }]]);
+    assert.deepEqual(session.steps().map((s) => [s.event, s.data]), [
+        ['left', { active: true, volume: 40, amDepth: 10, amDepth2: 10 }],
+    ]);
     t.mock.timers.tick(1000);
     assert.deepEqual(session.steps().map((s) => [s.event, s.data]), [
-        ['left', { active: true, volume: 40 }],
-        ['right', { active: true, volume: 30 }],
+        ['left', { active: true, volume: 40, amDepth: 10, amDepth2: 10 }],
+        ['right', { active: true, volume: 30, amDepth: 10, amDepth2: 10 }],
         ['bottle', { bottleDuration: 20 }],
         ['left', { active: true, volume: 60 }],
     ]);
@@ -200,7 +212,10 @@ test("a script's steps reach the riders at their times, with the file and its dr
     // The tick after its last step loads the next file, here the same one, which starts over
     assert.equal(session.state.cleared, 2);
     t.mock.timers.tick(250);
-    assert.deepEqual(session.steps().at(-1), { event: 'left', data: { active: true, volume: 40 } });
+    assert.deepEqual(session.steps().at(-1), {
+        event: 'left',
+        data: { active: true, volume: 40, amDepth: 10, amDepth2: 10 },
+    });
 });
 
 test('a playlist file that pulses with a zero attack turns Pro Mode on', (t) => {
@@ -291,7 +306,11 @@ test('a file whose driver name or comments are not text plays, with no driver sh
         const label = JSON.stringify(value);
         assert.equal(session.flags.filePlaying, 'named.json', label);
         assert.equal(session.flags.fileDriver, '', label);
-        assert.deepEqual(session.steps().map((s) => [s.event, s.data]), [['left', { active: true, volume: 5 }]], label);
+        assert.deepEqual(
+            session.steps().map((s) => [s.event, s.data]),
+            [['left', { active: true, volume: 5, amDepth: 10, amDepth2: 10 }]],
+            label,
+        );
         clearInterval(driver.intervalId);
     }
 });
@@ -301,32 +320,41 @@ function logged() {
     return console.log.mock.calls.map((call) => util.format(...call.arguments));
 }
 
-test('until file-owned mode, a Relative file or a file with a Relative step is refused by the playlist', (t) => {
-    const steps = [
-        { stamp: 0, message: { active: true, volume: 40 } },
+test('a Relative file or a file with a Relative step plays in its own mode', (t) => {
+    const relativeSteps = [
+        { stamp: 0, message: { active: true, volume: 40, amType: 'sine', amDepth: -30, amFreq: 2 } },
         { stamp: 500, message: { active: true, volume: 50 } },
     ];
-    for (
-        const [name, content] of [
-            ['relative.json', { meta: { version: 3, amMode: 'relative' }, left: steps }],
-            ['one-relative.json', {
+    const cases = [
+        {
+            name: 'relative.json',
+            content: { meta: { version: 3, amMode: 'relative' }, left: relativeSteps },
+            modes: ['relative', 'relative'],
+        },
+        {
+            name: 'one-relative.json',
+            content: {
                 meta: { version: 3, amMode: 'fixed' },
-                left: [steps[0], { ...steps[1], amMode: 'relative' }],
-            }],
-        ]
-    ) {
+                left: [
+                    { stamp: 0, message: { active: true, volume: 20 } },
+                    { stamp: 500, message: { active: true, volume: 50 }, amMode: 'relative' },
+                ],
+            },
+            modes: [undefined, 'relative'],
+        },
+    ];
+    for (const { name, content, modes } of cases) {
         t.mock.timers.reset();
         const driver = playlistWith(t, name, content);
         const session = fakeSession();
+        session.state.riders.forEach((rider) => session.state.declareModes(rider, ['fixed', 'relative']));
         driver.run(session.state);
-        t.mock.timers.tick(2000);
-        assert.deepEqual(session.sent, [], `${name}: nothing reaches the riders`);
-        assert.equal(session.flags.filePlaying, undefined, `${name}: not shown as playing`);
-        const refusals = logged().filter((line) => line.includes(`Refusing file "${name}"`));
-        assert.ok(refusals.length > 0, `${name}: the refusal is logged`);
-        for (const line of refusals) {
-            assert.ok(line.includes('"this player does not play Relative files yet"'), line);
-        }
+        t.mock.timers.tick(750);
+        assert.equal(session.flags.filePlaying, name);
+        const lefts = session.steps().filter((s) => s.event === 'left').map((s) => s.data);
+        assert.equal(lefts.length, 2, name);
+        assert.deepEqual(lefts.map((m) => m.amMode), modes, name);
+        assert.ok(!logged().some((line) => line.includes(`Refusing file "${name}"`)), name);
         clearInterval(driver.intervalId);
     }
 });
@@ -345,7 +373,7 @@ test('a version 3 file whose steps are all Fixed plays as a version 2 file does'
     assert.equal(session.flags.filePlaying, 'fixed-v3.json');
     t.mock.timers.tick(500);
     assert.deepEqual(session.steps().map((s) => [s.event, s.data]), [
-        ['left', { active: true, volume: 40 }],
+        ['left', { active: true, volume: 40, amDepth: 10, amDepth2: 10 }],
         ['left', { active: true, volume: 50 }],
     ]);
     assert.ok(!logged().some((line) => line.includes('Refusing file')));
@@ -416,47 +444,13 @@ test('a step with no message plays as a stopped channel, as any step whose messa
     t.mock.timers.tick(250); // loads the file
     assert.equal(session.flags.filePlaying, 'gap.json');
     t.mock.timers.tick(250);
-    assert.deepEqual(session.steps().map((s) => [s.event, s.data]), [['left', { active: false }]]);
+    assert.deepEqual(session.steps().map((s) => [s.event, s.data]), [
+        ['left', { active: false, amDepth: 10, amDepth2: 10 }],
+    ]);
     t.mock.timers.tick(1000);
     assert.deepEqual(session.steps().map((s) => [s.event, s.data]), [
-        ['left', { active: false }],
+        ['left', { active: false, amDepth: 10, amDepth2: 10 }],
         ['left', { active: true, volume: 40 }],
     ]);
     clearInterval(driver.intervalId);
-});
-
-test('an SmartStim 4 file converts to a script: volumes as percentages, ramps toward their end, tracks a second apart', (t) => {
-    const driver = playlistWith(t, 'unused.json', {});
-    const ss4 = `<?xml version="1.0"?>
-        <Session Creator="Someone" Name="Slow" Description="build">
-          <Track Time="2,5">
-            <Subtrack><Vol V="0,4"/><BF V="800"/><VolC V="0,1"/><TOn V="1"/><TOff V="0,5"/><TAtt V="0,2"/><PAM_MD V="0"/><PAM_MF V="0"/></Subtrack>
-            <Subtrack><Vol V="0,2"/><BF V="1200"/><VolC V="-0,1"/><PAM_MD V="-30"/><PAM_MF V="2"/></Subtrack>
-          </Track>
-          <Track Time="1">
-            <Subtrack><Vol V="0,6"/></Subtrack>
-            <Subtrack><BF V="1000"/></Subtrack>
-          </Track>
-        </Session>`;
-    const script = driver.convertSS4ToElectron(ss4);
-    assert.deepEqual(script.meta, { version: 2, driverName: 'Someone', driverComments: 'Slow build' });
-    assert.equal(script.left.length, 2);
-    assert.deepEqual(script.left.map((s) => s.stamp), [0, 3500]);
-
-    const [left, right] = [script.left[0].message, script.right[0].message];
-    assert.equal(Math.round(left.volume), 40);
-    assert.equal(left.freq, 800);
-    assert.equal(left.rampRate, 0.1);
-    assert.equal(left.rampTarget, 100);
-    assert.deepEqual([left.tOn, left.tOff, left.tAtt], [1, 0.5, 0.2]);
-    assert.equal(left.amType, 'none', 'a modulation with no depth or frequency is off');
-
-    assert.equal(right.rampTarget, 0);
-    assert.equal(right.amDepth, 30, 'a negative depth counts as positive');
-    assert.equal(right.amType, 'sine', 'a modulation with a depth and a frequency is a sine');
-
-    // The second track sets what it names; the rest are the defaults
-    assert.equal(Math.round(script.left[1].message.volume), 60);
-    assert.equal(script.right[1].message.freq, 1000);
-    assert.equal(script.right[1].message.volume, undefined);
 });
