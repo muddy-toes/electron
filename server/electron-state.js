@@ -428,6 +428,7 @@ class ElectronState {
             socket.emit(channel, message);
         }
         for (const socket of outdated) socket.disconnect(true);
+        return outdated;
     }
 
     // One transaction: one commit, rather than one for each of its writes

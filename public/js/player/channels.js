@@ -292,6 +292,11 @@ export function soundingMode(channelName) {
     return soundingModes[channelName] ?? null;
 }
 
+/** Whether a channel has ever been applied */
+export function hasApplied(channelName) {
+    return lastApplied[channelName] !== null;
+}
+
 function formModeFields(channelName) {
     const $col = $(`#${channelName}-channel-column`);
     return {

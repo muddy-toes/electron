@@ -5,12 +5,14 @@
  * the driver's too.
  */
 
+import { modeDefaults } from '/shared/am-modes.js';
 import { proModeField } from '../pro-mode.js';
 import { highlightDriveInfo } from './bottle.js';
 import { transientMessage } from './session.js';
 import { camUrlList, features } from '../page-settings.js';
-import { advertise, noteRegistration } from './live-mode.js';
+import { advertise, advertised, liveMode, noteRegistration } from './live-mode.js';
 import * as updates from './channel-updates.js';
+import * as channels from './channels.js';
 import { showPromode } from '../pro-mode.js';
 
 // ---------------------------------------------------------------------------
@@ -27,6 +29,9 @@ export class Driver {
     // Each channel's settings as this page last sent them, or meant to while offline,
     // its volume and frequency moved along by its ramps
     #lastSent = {};
+    // The page's live mode and whether the server had advertised, at the last driverToken
+    #liveMode = null;
+    #advertised = false;
 
     constructor(session, { scriptPlayer, bottle, autoBottle }) {
         this.#session = session;
@@ -39,6 +44,9 @@ export class Driver {
         const session = this.#session;
         const socket = session.socket;
         const { sessId } = session;
+        this.#liveMode = liveMode();
+        this.#advertised = advertised();
+        updates.setFileLoadedCheck(() => this.#scriptPlayer.hasLoaded());
 
         // The Pro Mode fields play as they say only with Pro Mode on (pro-mode.js)
         window.drivesProFields = true;
@@ -70,6 +78,7 @@ export class Driver {
         socket.on('driverToken', (token) => {
             session.driverToken = token;
             localStorage.setItem(tokenKey, token);
+            this.#syncLiveMode();
             // The session's ID and the riders' link, each to copy, atop the driver's box;
             // the status line empties, and shows again for the next message
             const link = (`${window.location}`).replace('/drive/', '/play/');
@@ -91,6 +100,7 @@ export class Driver {
                 $(window).trigger('resend-right');
                 return;
             }
+            updates.expectDriverCatchUp();
             socket.emit('requestLast', { sessId });
             this.#setUp = true;
             this.#setUpControls();
@@ -120,6 +130,52 @@ export class Driver {
         });
 
         ['left', 'right'].forEach((channel) => this.#sendChannel(channel));
+    }
+
+    // Reads the advertisement since the latest registration: a rollback stops both
+    // channels and unloads the file; a changed live mode settles every channel no file owns
+    #syncLiveMode() {
+        const session = this.#session;
+        const now = liveMode();
+        const nowAdvertised = advertised();
+        const rollback = this.#advertised && !nowAdvertised;
+        const changed = this.#liveMode !== null && this.#liveMode !== now;
+        if (rollback) {
+            ['left', 'right'].forEach((ch) => {
+                if (typeof channels.stopChannel === 'function') channels.stopChannel(ch);
+                $(window).trigger(`stopped-${ch}`);
+            });
+            if (typeof channels.setFormMode === 'function' && typeof channels.formMode === 'function') {
+                ['left', 'right'].forEach((ch) => {
+                    channels.setFormMode(ch, now, { convert: true });
+                    if (typeof channels.refreshControls === 'function') channels.refreshControls(ch);
+                });
+            }
+            if (typeof this.#scriptPlayer.unload === 'function') this.#scriptPlayer.unload();
+        } else if (changed) {
+            ['left', 'right'].forEach((ch) => {
+                if (this.#scriptPlayer.owns(ch)) return;
+                if (typeof channels.formMode === 'function' && channels.formMode(ch) === now) return;
+                if (session.playing[ch]) {
+                    if (typeof channels.stopChannel === 'function') channels.stopChannel(ch);
+                    $(window).trigger(`stopped-${ch}`);
+                }
+                if (typeof channels.setFormMode !== 'function') return;
+                const applied = typeof channels.hasApplied === 'function' ? channels.hasApplied(ch) : true;
+                if (!applied) {
+                    channels.setFormMode(ch, now, { convert: false });
+                    const defaults = modeDefaults(now);
+                    const $col = $(`#${ch}-channel-column`);
+                    $col.find('input[name="am-depth"]').val(defaults.amDepth);
+                    $col.find('input[name="am2-depth"]').val(defaults.amDepth2);
+                } else {
+                    channels.setFormMode(ch, now, { convert: true });
+                }
+                if (typeof channels.refreshControls === 'function') channels.refreshControls(ch);
+            });
+        }
+        this.#liveMode = now;
+        this.#advertised = nowAdvertised;
     }
 
     // The session's settings, the bottle prompt, the rider count and the script bar,
@@ -311,6 +367,7 @@ export class Driver {
                 tOff: parseFloat(proModeField('toff', $channelCol.find('input[name="toff"]').val())),
                 tAtt: parseFloat(proModeField('tatt', $channelCol.find('input[name="tatt"]').val())),
             };
+            if (advertised() && typeof channels.formMode === 'function') data.amMode = channels.formMode(channel);
             if (options?.stopAtTarget === true) data.stopAtTarget = true;
             if (options?.amFollowsRamp === true) data.amFollowsRamp = true;
             return data;
@@ -367,6 +424,11 @@ export class Driver {
         $(window).on(`resend-${channel}`, () => {
             if (!lastSent[channel]) return false;
             const data = { ...lastSent[channel], active: session.playing[channel] };
+            if (advertised() && typeof channels.formMode === 'function') {
+                data.amMode = channels.formMode(channel);
+            } else {
+                delete data.amMode;
+            }
             session.emitNow(channel, data, channelNotSent);
             return false;
         });

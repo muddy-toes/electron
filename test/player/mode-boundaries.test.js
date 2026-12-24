@@ -8,6 +8,14 @@ const assert = require('node:assert/strict');
 const { appliedDepths, channelLevel } = require('../../shared/am-modes.js');
 const { loadPlayer } = require('../helpers/player-harness.js');
 const { channelLevelFromGraph } = require('../helpers/graph-level.js');
+const {
+    W_COMBOS,
+    amPair,
+    assertModeFadeBound,
+    checkBoundAt,
+    formulaPeak,
+    graphPeak,
+} = require('../helpers/mode-bounds.js');
 
 let sequence = 0;
 function freshId() {
@@ -38,53 +46,6 @@ function channel(fields) {
     };
 }
 
-function amPair(message) {
-    return [
-        { type: message.amType, depth: message.amDepth, freq: message.amFreq },
-        { type: message.amType2, depth: message.amDepth2, freq: message.amFreq2 },
-    ];
-}
-
-const W_COMBOS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
-
-function formulaPeak(mode, message) {
-    const [d1, d2] = appliedDepths(mode, ...amPair(message));
-    let peak = 0;
-    for (const [w1, w2] of W_COMBOS) {
-        const level = channelLevel(mode, {
-            volume: message.volume / 100,
-            envelope: 1,
-            am: [d1 * w1, d2 * w2],
-        });
-        peak = Math.max(peak, Math.abs(level));
-    }
-    return peak;
-}
-
-function graphPeak(page, ch = 'left') {
-    let peak = 0;
-    for (const [w1, w2] of W_COMBOS) {
-        peak = Math.max(peak, Math.abs(channelLevelFromGraph(page, ch, { w1, w2 })));
-    }
-    return peak;
-}
-
-function devicePeak(page, ch = 'left') {
-    const audio = page.module('/js/player/audio.js');
-    const sample = page.module('/js/devices/oscillator-sample.js');
-    const osc = ch === 'left' ? audio.leftOsc : audio.rightOsc;
-    const mods = ch === 'left' ? [audio.modL, audio.modL2] : [audio.modR, audio.modR2];
-    const context = page.audio();
-    let peak = 0;
-    for (const [w1, w2] of W_COMBOS) {
-        context.sourceValues.set(osc.oscillator, 1);
-        context.sourceValues.set(mods[0].oscillator, w1);
-        context.sourceValues.set(mods[1].oscillator, w2);
-        peak = Math.max(peak, sample.sampleOscillators()[ch === 'left' ? 'leftAmp' : 'rightAmp']);
-    }
-    return peak;
-}
-
 async function openPage(mode, label) {
     const page = await loadPlayer({ mode, sessId: freshId() });
     // jsdom's HTMLElement source has p5 think it is Safari, which takes its byte
@@ -108,41 +69,6 @@ function stepFields({ tAtt, cycle, volume = 60, amDepth = 60 }) {
         tOff: cycle ? 0.5 : 0,
         tAtt,
     };
-}
-
-function checkBoundAt(page, t0, steadyPeakAfter, label) {
-    const elapsed = page.clock.now - t0;
-    const peak = graphPeak(page);
-    const bound = steadyPeakAfter * Math.max(0, elapsed / 500) + 1e-6;
-    assert.ok(peak <= bound, `${label} at ${elapsed} ms: peak ${peak} exceeds ${bound}`);
-    const device = devicePeak(page);
-    assert.ok(device <= bound, `${label} at ${elapsed} ms: device peak ${device} exceeds ${bound}`);
-    return peak;
-}
-
-function assertModeFadeBound(page, t0, steadyPeakAfter, { label = '', reach = true, duration = 1000, onTick } = {}) {
-    assert.ok(steadyPeakAfter > 0, 'the steady formula peak is above 0');
-    checkBoundAt(page, t0, steadyPeakAfter, label);
-    let reached = false;
-    for (let ms = 10; ms <= duration; ms += 10) {
-        page.clock.advance(10);
-        const elapsed = page.clock.now - t0;
-        if (onTick) onTick(elapsed);
-        const peak = checkBoundAt(page, t0, steadyPeakAfter, label);
-        if (reach && !reached && elapsed >= 600) {
-            assert.ok(
-                Math.abs(peak - steadyPeakAfter) <= 1e-3,
-                `${label} at ${elapsed} ms: ${peak} against steady peak ${steadyPeakAfter}`,
-            );
-            const device = devicePeak(page);
-            assert.ok(
-                Math.abs(device - steadyPeakAfter) <= 1e-3,
-                `${label} at ${elapsed} ms: device peak ${device} against steady peak ${steadyPeakAfter}`,
-            );
-            reached = true;
-        }
-    }
-    if (reach && duration >= 600) assert.ok(reached, 'the steady peak check ran');
 }
 
 function combos() {

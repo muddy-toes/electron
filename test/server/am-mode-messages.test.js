@@ -55,10 +55,11 @@ test('cleanChannelMessage: each (mode, depth) pair maps to what every page plays
     }
 });
 
-test('a known mode the server does not play yet is refused like an unknown one', () => {
-    assert.deepEqual(SERVER_PLAYS_AM_MODES, ['fixed']);
+test('relative is accepted by default, and both modes are frozen', () => {
+    assert.deepEqual(SERVER_PLAYS_AM_MODES, ['fixed', 'relative']);
     assert.ok(Object.isFrozen(SERVER_PLAYS_AM_MODES));
-    assert.equal(cleanChannelMessage({ sessId: 's', active: true, amMode: 'relative' }), null); // until Task 15
+    const out = cleanChannelMessage({ sessId: 's', active: true, amMode: 'relative', amDepth: -60, amDepth2: -150 });
+    assert.deepEqual([out.amMode, out.amDepth, out.amDepth2], ['relative', -60, -100]);
 });
 
 test('an unknown amMode is refused', () => {

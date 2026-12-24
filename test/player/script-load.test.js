@@ -102,65 +102,102 @@ test("load file A, then a refused file B: none of B's steps apply and A plays on
     }
 });
 
-test('until file-owned mode, a driver page refuses a v3 file or a Relative step, and a solo page plays each in its mode', async () => {
-    const reason = 'this player does not play Relative files yet';
+test('a driver page refuses a Relative file only when the advertisement since its latest registration lacks it, and a solo page accepts each in its mode', async () => {
+    const reason = 'the server does not play Relative yet';
     const cases = [
         {
             name: 'v3 relative',
-            modes: { left: 'relative' },
+            mode: 'relative',
             script: {
                 meta: { version: 3, amMode: 'relative' },
-                left: [{ stamp: 0, message: channel({ volume: 90 }) }],
+                left: [
+                    { stamp: 0, message: channel({ volume: 90 }) },
+                    { stamp: 300000, message: channel({ volume: 90 }) },
+                ],
             },
         },
         {
             name: 'v3 fixed',
-            modes: { left: 'fixed' },
+            mode: 'fixed',
             script: {
                 meta: { version: 3, amMode: 'fixed' },
-                left: [{ stamp: 0, message: channel({ volume: 90 }) }],
+                left: [
+                    { stamp: 0, message: channel({ volume: 90 }) },
+                    { stamp: 300000, message: channel({ volume: 90 }) },
+                ],
             },
         },
         {
             name: 'v3 relative step',
-            modes: { left: 'relative' },
+            mode: 'relative',
             script: {
                 meta: { version: 3, amMode: 'fixed' },
-                left: [{ stamp: 0, message: channel({ volume: 90 }), amMode: 'relative' }],
+                left: [
+                    { stamp: 0, message: channel({ volume: 90 }), amMode: 'relative' },
+                    { stamp: 300000, message: channel({ volume: 90 }), amMode: 'relative' },
+                ],
             },
         },
     ];
-    for (const { mode, sessId } of [{ mode: 'drive', sessId: 'modefix001' }, { mode: 'play', sessId: 'solo' }]) {
-        for (const { name, script, modes } of cases) {
+    const pages = [
+        { label: 'driver no advertisement', mode: 'drive', sessId: 'modefix001', supported: null, allowed: ['fixed'] },
+        {
+            label: 'driver supported fixed',
+            mode: 'drive',
+            sessId: 'modefix002',
+            supported: ['fixed'],
+            allowed: ['fixed'],
+        },
+        {
+            label: 'driver supported both',
+            mode: 'drive',
+            sessId: 'modefix003',
+            supported: ['fixed', 'relative'],
+            allowed: ['fixed', 'relative'],
+        },
+        { label: 'solo', mode: 'play', sessId: 'solo', supported: null, allowed: ['fixed', 'relative'] },
+    ];
+    for (const { label, mode, sessId, supported, allowed } of pages) {
+        for (const c of cases) {
             const page = await loadPlayer({ mode, sessId });
             try {
                 if (mode === 'drive') {
+                    if (supported !== null) {
+                        page.socket.receive('amModes', { instance: 'fixed', supported });
+                    }
                     page.socket.receive('driverToken', `token-${sessId}`);
                     page.clock.advance(0);
                 }
-                await loadInto(page, script, `${name}.json`);
-                if (mode === 'drive') {
+                const from = page.socket.emitted.length;
+                await loadInto(page, c.script, `${c.name}.json`);
+                const shouldRefuse = !allowed.includes(c.mode);
+                if (shouldRefuse) {
                     assert.ok(
                         page.$('#status-message').text().includes(reason),
-                        `${mode} ${name}: the reason is shown`,
+                        `${label} ${c.name}: the reason is shown`,
                     );
                     page.clock.advance(1000);
-                    const left = page.socket.emitted.filter((e) => e.event === 'left');
-                    assert.deepEqual(left, [], `${mode} ${name}: no step applied`);
+                    const left = page.socket.emitted.slice(from).filter((e) => e.event === 'left');
+                    assert.deepEqual(left, [], `${label} ${c.name}: no step applied`);
                 } else {
                     assert.ok(
                         !page.$('#status-message').text().includes('does not play'),
-                        `${mode} ${name}: the solo page accepts the file`,
+                        `${label} ${c.name}: the file is accepted`,
                     );
                     page.clock.advance(1000);
                     const channels = page.module('/js/player/channels.js');
-                    assert.equal(channels.formMode('left'), modes.left, `${mode} ${name}: the form mode`);
-                    assert.equal(channels.soundingMode('left'), modes.left, `${mode} ${name}: the sounding mode`);
+                    assert.equal(channels.formMode('left'), c.mode, `${label} ${c.name}: the form mode`);
+                    assert.equal(channels.soundingMode('left'), c.mode, `${label} ${c.name}: the sounding mode`);
                     assert.equal(
                         page.$('#controls').attr('data-left-playing'),
                         'true',
-                        `${mode} ${name}: the step started the channel`,
+                        `${label} ${c.name}: the step started the channel`,
                     );
+                    if (mode === 'drive') {
+                        const left = page.socket.emitted.slice(from).filter((e) => e.event === 'left')
+                            .map((e) => e.data);
+                        assert.ok(left.some((m) => m.active === true), `${label} ${c.name}: a start was sent`);
+                    }
                 }
                 assert.deepEqual(page.errors, []);
             } finally {

@@ -76,7 +76,7 @@ test('every accepted registerDriver is answered with amModes, then driverToken',
         const tokenAt = names.indexOf('driverToken');
         assert.ok(tokenAt > 0, 'a driverToken was sent');
         assert.equal(names[tokenAt - 1], 'amModes');
-        assert.deepEqual(socket.sent[tokenAt - 1][1], { instance: 'fixed', supported: ['fixed'] });
+        assert.deepEqual(socket.sent[tokenAt - 1][1], { instance: 'fixed', supported: ['fixed', 'relative'] });
     };
 
     const driver = server.connect();
@@ -99,7 +99,7 @@ test('the advertisement carries the instance mode from config', (t) => {
     const server = startServer(t, { amMode: 'relative' });
     const driver = server.connect();
     driver.receive('registerDriver', { sessId: 'advertise2' });
-    assert.deepEqual(driver.sentNamed('amModes'), [{ instance: 'relative', supported: ['fixed'] }]);
+    assert.deepEqual(driver.sentNamed('amModes'), [{ instance: 'relative', supported: ['fixed', 'relative'] }]);
 });
 
 test('a driver is told why it was refused: a taken session, or one only the server drives', (t) => {
@@ -629,6 +629,45 @@ test('the untrusted proxy warning is logged once, and not for a trusted proxy', 
     const untrusting = startServer(t, { security: { trustProxy: false } });
     proxied(untrusting, '127.0.0.1');
     assert.equal(warnings().length, 2);
+});
+
+test('a driver cut off by a Relative catch-up row gets no flags, and riders get no driver returned or gained', (t) => {
+    t.mock.method(console, 'log', () => {});
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const server = startServer(t);
+    const sessId = 'carrycut01';
+    const owner = server.connect();
+    owner.receive('registerDriver', { sessId, amModes: ['fixed', 'relative'] });
+    const [token] = owner.sentNamed('driverToken');
+    assert.ok(token);
+    const rider = server.connect();
+    rider.receive('registerRider', { sessId, amModes: ['fixed', 'relative'] });
+    owner.receive('left', { sessId, driverToken: token, active: true, volume: 40, amMode: 'relative' });
+
+    const stale = server.connect();
+    stale.receive('registerDriver', { sessId, driverToken: token });
+    assert.deepEqual(stale.sentNamed('left'), []);
+    assert.deepEqual(stale.sentNamed('driverRejected'), [{ reason: 'outdated' }]);
+    assert.deepEqual(stale.sentNamed('updateFlags'), []);
+    assert.deepEqual(rider.sentNamed('driverReturned'), []);
+    assert.deepEqual(rider.sentNamed('driverGained'), []);
+
+    const gainedSess = 'carrygain1';
+    server.state.initSessionData(gainedSess);
+    server.state.storeLastMessage(gainedSess, 'left', { active: true, volume: 60, amMode: 'relative' });
+    const gainedRider = server.connect();
+    gainedRider.receive('registerRider', { sessId: gainedSess, amModes: ['fixed', 'relative'] });
+    const fresh = server.connect();
+    fresh.receive('registerDriver', { sessId: gainedSess });
+    assert.deepEqual(fresh.sentNamed('left'), []);
+    assert.deepEqual(fresh.sentNamed('driverRejected'), [{ reason: 'outdated' }]);
+    const rejectedAt = fresh.sent.findIndex(([event]) => event === 'driverRejected');
+    assert.deepEqual(
+        fresh.sent.slice(rejectedAt + 1).filter(([event]) => event === 'updateFlags'),
+        [],
+        'nothing follows the cutoff for the socket',
+    );
+    assert.deepEqual(gainedRider.sentNamed('driverGained'), []);
 });
 
 test('with Pro Mode off, riders get no Pro Mode fields, live or on joining', (t) => {

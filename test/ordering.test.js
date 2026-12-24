@@ -79,7 +79,7 @@ test('a driver page refuses a v3 file with Relative steps', async () => {
         page.clock.advance(0);
         await loadScriptFile(page, relativeScript(), 'relative.json');
         page.clock.advance(1000);
-        assert.match(page.$('#status-message').text(), /does not play Relative files yet/);
+        assert.match(page.$('#status-message').text(), /the server does not play Relative yet/);
         assert.deepEqual(emittedChannelMessages(page), [], 'a refused file applies no steps');
         assert.deepEqual(page.errors, []);
     } finally {

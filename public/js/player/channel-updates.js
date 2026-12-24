@@ -8,6 +8,7 @@ import { MODE_DEPENDENT_FIELDS, modeDefaults, modeOf, normalizeDepth } from '/sh
 import { CHANNEL_LIMITS } from '/shared/limits.js';
 import * as sampler from '../devices/oscillator-sample.js';
 import * as channels from './channels.js';
+import { liveMode } from './live-mode.js';
 
 // The modes this page plays: those both its channels and its device sampler play. Either
 // cached from before modes has no list and plays Fixed alone.
@@ -31,6 +32,19 @@ function clamp(value, [min, max]) {
         n = Number(value);
     }
     return Math.max(min, Math.min(max, n));
+}
+
+let fileLoaded = () => false;
+let driverCatchUp = false;
+
+/** Whether the page has a script file loaded, for the driver's catch-up rule */
+export function setFileLoadedCheck(check) {
+    fileLoaded = typeof check === 'function' ? check : () => false;
+}
+
+/** The driver's page is asking for the session's last settings */
+export function expectDriverCatchUp() {
+    driverCatchUp = true;
 }
 
 /** Follows the server's channel updates while `mayPlay()` */
@@ -59,6 +73,7 @@ export function followChannelUpdates(session, mayPlay) {
             }
 
             const $channelCol = $(`#${channel}-channel-column`);
+            const catchUpMismatch = session.mode === 'drive' && driverCatchUp && mode !== liveMode() && !fileLoaded();
             const previousMode = typeof channels.formMode === 'function'
                 ? channels.formMode(channel)
                 : modeOf($channelCol.find('input[name="am-mode"]').val() ?? undefined) ?? 'fixed';
@@ -104,6 +119,24 @@ export function followChannelUpdates(session, mayPlay) {
             $channelCol.find('input[name="toff"]').val(clamp(message.tOff, CHANNEL_LIMITS.tOff));
             $channelCol.find('input[name="tatt"]').val(clamp(message.tAtt, [0, ton_current]));
             channels.refreshControls(channel);
+            if (catchUpMismatch) {
+                const live = liveMode();
+                session.playing[channel] = false;
+                channels.stopChannel(channel);
+                if (typeof channels.setFormMode === 'function') {
+                    channels.setFormMode(channel, live, { convert: true });
+                } else {
+                    $channelCol.find('input[name="am-mode"]').val(live);
+                }
+                channels.refreshControls(channel);
+                const { sessId, driverToken } = session;
+                session.emitNow(
+                    channel,
+                    { ...message, sessId, driverToken, active: false, amMode: mode },
+                    'riders get this stop once it is back',
+                );
+                return;
+            }
             session.playing[channel] = !!message.active;
             if (message.active) {
                 channels.applyChanges(channel, {

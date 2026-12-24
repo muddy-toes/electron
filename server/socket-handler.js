@@ -198,7 +198,8 @@ module.exports = function (electronState) {
         }
 
         // A session's state, sent to `to`: the last left and right settings, unless
-        // withChannels is false, then its flags and whether it has a driver.
+        // withChannels is false, then its flags and whether it has a driver. False when
+        // the socket was cut off for a stored row's mode, so nothing follows for it.
         function sendLast(sessId, to, withChannels = true) {
             const lastLeft = withChannels ? electronState.getLastMessage(sessId, 'left') : null;
             const lastRight = withChannels ? electronState.getLastMessage(sessId, 'right') : null;
@@ -206,18 +207,23 @@ module.exports = function (electronState) {
             // As they stand now: a ramp the driver started has moved on since
             const now = Date.now();
             if (lastLeft !== undefined && lastLeft !== null) {
-                electronState.emitChannel(sessId, 'left', channelMessageAfter(lastLeft.message, now - lastLeft.at), [
-                    to,
-                ]);
+                const rejected = electronState.emitChannel(
+                    sessId,
+                    'left',
+                    channelMessageAfter(lastLeft.message, now - lastLeft.at),
+                    [to],
+                );
+                if (rejected.includes(to)) return false;
             }
 
             if (lastRight !== undefined && lastRight !== null) {
-                electronState.emitChannel(
+                const rejected = electronState.emitChannel(
                     sessId,
                     'right',
                     channelMessageAfter(lastRight.message, now - lastRight.at),
                     [to],
                 );
+                if (rejected.includes(to)) return false;
             }
 
             if (electronState.getVerbose()) {
@@ -228,6 +234,7 @@ module.exports = function (electronState) {
             if (!electronState.driverTokenExists(sessId)) {
                 to.emit('driverLost');
             }
+            return true;
         }
 
         // Every client event takes an object payload with a valid sessId.  Drop
@@ -333,7 +340,7 @@ module.exports = function (electronState) {
                     electronState.getRiderSockets(msg.sessId).length,
                 );
                 // A page resuming after a dropped connection keeps its own settings
-                sendLast(msg.sessId, socket, msg.resume !== true);
+                if (!sendLast(msg.sessId, socket, msg.resume !== true)) return;
                 electronState.getRiderSockets(msg.sessId).forEach((s) => {
                     s.emit('driverReturned');
                 });
@@ -353,7 +360,7 @@ module.exports = function (electronState) {
                 electronState.addDriverToken(sessId, token, socket);
                 socket.emit('amModes', { instance, supported: [...SERVER_PLAYS_AM_MODES] });
                 socket.emit('driverToken', token);
-                sendLast(msg.sessId, socket, msg.resume !== true);
+                if (!sendLast(msg.sessId, socket, msg.resume !== true)) return;
                 logger(
                     '[%s] User APPROVED as driver from %s (session riders: %d)',
                     sessId,

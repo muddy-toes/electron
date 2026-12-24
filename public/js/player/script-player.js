@@ -4,6 +4,7 @@
  * plays one the same way, for themselves.
  */
 
+import { MODE_DEPENDENT_FIELDS, modeDefaults } from '/shared/am-modes.js';
 import {
     CHANNEL_LIMITS,
     freqAfterSteps,
@@ -14,12 +15,13 @@ import {
 } from '/shared/limits.js';
 import { usesProMode } from '/shared/pro-mode.js';
 import { readScript } from '/shared/script-reader.js';
+import { convertSS4 } from '/shared/ss4.js';
 import { features } from '../page-settings.js';
 import { togglePromode } from '../pro-mode.js';
 import * as channelUpdates from './channel-updates.js';
 import * as channels from './channels.js';
+import { advertisedModes, liveMode } from './live-mode.js';
 import { transientMessage } from './session.js';
-import { convertSS4ToElectron } from './ss4.js';
 
 const { applyChanges, executePain, painRunning } = channels;
 
@@ -35,8 +37,7 @@ const PAUSE_RAMP_SECS = 10;
 
 const CHANNELS = ['left', 'right', 'pain-left', 'pain-right', 'bottle'];
 const SCRIPT_INTERVAL = 250; // ms
-const FILE_AM_MODES = Object.freeze(['fixed']);
-const PLAYER_MODE_REASON = 'this player does not play Relative files yet';
+const SERVER_MODE_REASON = 'the server does not play Relative yet';
 // A solo page plays only for itself, so it plays a file in every mode the page plays. A
 // cached channel-updates.js from before modes has no list, and plays Fixed alone.
 const SOLO_AM_MODES = Object.freeze([...(channelUpdates.PLAYS_AM_MODES ?? ['fixed'])]);
@@ -103,6 +104,7 @@ export class ScriptPlayer {
     #session;
     #bottle;
     #script = {};
+    #scriptLoaded = false;
     #scriptDuration = 0;
     #firstStepStamp = 0;
     #scriptTimer = 0;
@@ -111,6 +113,8 @@ export class ScriptPlayer {
     #holdTimer = null;
     /** The steps whose own ramps carry on after Play's fade up, by channel */
     #resumedRamps = {};
+    /** A stop the script player itself sends is not a user's STOP pausing it */
+    #suppressPauseOnStop = false;
     #channelPos = {};
     #positionDragging = false;
     /** The step timer, while playing */
@@ -129,6 +133,7 @@ export class ScriptPlayer {
      */
     pauseOnStop() {
         $(window).on('stopped-left stopped-right', () => {
+            if (this.#suppressPauseOnStop) return;
             if (this.#interval !== undefined) this.#stop(false);
         });
     }
@@ -284,6 +289,79 @@ export class ScriptPlayer {
         }
     }
 
+    /** Whether a loaded file owns a channel's mode */
+    owns(channel) {
+        return this.#scriptLoaded && Array.isArray(this.#script[channel]) && this.#script[channel].length > 0;
+    }
+
+    /** Whether a file is loaded */
+    hasLoaded() {
+        return this.#scriptLoaded;
+    }
+
+    #stopChannelNow(channel) {
+        if (typeof channels.stopChannel === 'function') channels.stopChannel(channel);
+        this.#suppressPauseOnStop = true;
+        try {
+            $(window).trigger(`stopped-${channel}`);
+        } finally {
+            this.#suppressPauseOnStop = false;
+        }
+    }
+
+    #clearTimers() {
+        if (this.#interval !== undefined) {
+            clearInterval(this.#interval);
+            this.#interval = undefined;
+            $('#playPauseButton').attr('title', 'Play');
+            $('#rider-bottle-countdown-container').hide();
+        }
+        clearTimeout(this.#holdTimer);
+        this.#holdTimer = null;
+        this.#resumedRamps = {};
+    }
+
+    #clearScript() {
+        this.#script = {};
+        this.#scriptLoaded = false;
+        this.#scriptDuration = 0;
+        this.#firstStepStamp = 0;
+        this.#scriptTimer = 0;
+        this.#resetChannelPositions();
+    }
+
+    /** Clears the script and its timers; channels in another mode stop and take liveMode() */
+    unload() {
+        this.#clearTimers();
+        if (typeof channels.setFormMode === 'function' && typeof channels.formMode === 'function') {
+            ['left', 'right'].forEach((ch) => {
+                const live = liveMode();
+                if (channels.formMode(ch) !== live) {
+                    this.#stopChannelNow(ch);
+                    channels.setFormMode(ch, live, { convert: true });
+                }
+            });
+        }
+        this.#clearScript();
+    }
+
+    // Ends or cancels the loaded file: cross-mode channels stop at once and take the
+    // instance's mode, same-mode channels fade to stop as a Pause does
+    #finishFile(cancel) {
+        if (typeof channels.setFormMode === 'function' && typeof channels.formMode === 'function') {
+            ['left', 'right'].forEach((ch) => {
+                const live = liveMode();
+                if (channels.formMode(ch) !== live) {
+                    this.#stopChannelNow(ch);
+                    channels.setFormMode(ch, live, { convert: true });
+                }
+            });
+        }
+        this.#stop(true, cancel);
+        this.#clearTimers();
+        this.#clearScript();
+    }
+
     #updateScriptTimes() {
         // Held at the end while steps held for the fade up wait to be applied
         const currentTime = Math.min(
@@ -370,7 +448,7 @@ export class ScriptPlayer {
             $('#progressHandle').css('left', '0%');
             // A pain sequence its last step started plays out, and the channel fades
             // after it
-            this.#stop(true, false);
+            this.#finishFile(false);
             this.#session.socket.emit('setFilePlaying', {
                 sessId: this.#session.sessId,
                 driverToken: this.#session.driverToken,
@@ -407,15 +485,20 @@ export class ScriptPlayer {
             this.#session.emitNow('triggerBottle', { sessId, driverToken, bottleDuration: secs });
             this.#bottle.countdown(secs);
         } else {
+            if (amMode !== undefined && typeof channels.setFormMode === 'function') {
+                channels.setFormMode(channel, amMode, { convert: false });
+            }
+            // A recorded STOP stops the channel rather than starting it at its values
+            if (step['active'] === false) {
+                this.#stopChannelNow(channel);
+                return;
+            }
             // These fields may not be in all json files.  If they're not there, set them to their inactive defaults:
             if (step['amType2'] === undefined) step['amType2'] = 'none';
             if (step['tOn'] === undefined) step['tOn'] = 0.1;
             if (step['tOff'] === undefined) step['tOff'] = 0;
             if (step['freqRampRate'] === undefined) step['freqRampRate'] = 0;
 
-            if (amMode !== undefined && typeof channels.setFormMode === 'function') {
-                channels.setFormMode(channel, amMode, { convert: false });
-            }
             const $channelCol = $(`#${channel}-channel-column`);
             if (step['volume'] !== undefined) $channelCol.find('input[name="volume"]').val(step['volume']);
             if (step['freq'] !== undefined) $channelCol.find('input[name="frequency"]').val(step['freq']);
@@ -461,8 +544,7 @@ export class ScriptPlayer {
 
         $('#cancel-script').on('click', () => {
             try {
-                this.#stop();
-                this.#script = {};
+                this.#finishFile(true);
                 $('.show-not-playing').show();
                 $('.show-playing').hide();
                 transientMessage('Cancelled script');
@@ -537,9 +619,15 @@ export class ScriptPlayer {
         try {
             let input = text;
             switch (filetype) {
-                case 'ss4':
-                    input = convertSS4ToElectron(text);
+                case 'ss4': {
+                    const converted = convertSS4(text, window.DOMParser);
+                    if (!converted.ok) {
+                        showLoadError(converted.reason);
+                        return false;
+                    }
+                    input = converted.script;
                     break;
+                }
                 case 'electron':
                     break;
                 default:
@@ -551,11 +639,24 @@ export class ScriptPlayer {
                 return false;
             }
             const solo = this.#session.mode === 'play' && this.#session.sessId === 'solo';
-            const playable = solo ? SOLO_AM_MODES : FILE_AM_MODES;
-            const unplayable = (!solo && result.meta.version === 3) ||
-                CHANNELS.some((ch) => (result.script[ch] ?? []).some((step) => !playable.includes(step.amMode)));
-            if (unplayable) {
-                showLoadError(solo ? SOLO_MODE_REASON : PLAYER_MODE_REASON);
+            const pageModes = SOLO_AM_MODES;
+            const serverModes = solo ? null : advertisedModes();
+            let refusal = null;
+            for (const ch of CHANNELS) {
+                for (const step of result.script[ch] ?? []) {
+                    const mode = step.amMode;
+                    if (solo) {
+                        if (!pageModes.includes(mode)) refusal = SOLO_MODE_REASON;
+                    } else {
+                        if (!serverModes.includes(mode)) refusal = SERVER_MODE_REASON;
+                        else if (!pageModes.includes(mode)) refusal = SOLO_MODE_REASON;
+                    }
+                    if (refusal) break;
+                }
+                if (refusal) break;
+            }
+            if (refusal) {
+                showLoadError(refusal);
                 return false;
             }
             if (filetype === 'ss4') {
@@ -589,9 +690,30 @@ export class ScriptPlayer {
             }
             togglePromode(scriptUsesPromode);
 
+            if (this.#scriptLoaded) this.unload();
+            // A file owns its channels' modes from now on: a channel whose first step
+            // is in another mode stops first, stamped with the mode it was in
+            ['left', 'right'].forEach((ch) => {
+                const first = script[ch]?.[0];
+                if (!first) return;
+                const stepMode = first.amMode;
+                const formBefore = typeof channels.formMode === 'function' ? channels.formMode(ch) : stepMode;
+                if (formBefore !== stepMode) this.#stopChannelNow(ch);
+                if (typeof channels.setFormMode === 'function') channels.setFormMode(ch, stepMode, { convert: false });
+                if (first.message && typeof first.message === 'object') {
+                    const defaults = modeDefaults(stepMode);
+                    for (const field of MODE_DEPENDENT_FIELDS) {
+                        if (first.message[field] === undefined || first.message[field] === null) {
+                            first.message[field] = defaults[field];
+                        }
+                    }
+                }
+            });
+
             // Set the script time to 1000ms prior to the first action, otherwise the thing could sit there for minutes after loading before
             // anything happens.
             this.#script = script;
+            this.#scriptLoaded = true;
             this.#scriptTimer = result.firstStamp;
             this.#firstStepStamp = result.firstStamp;
             this.#scriptDuration = result.duration;
@@ -609,15 +731,6 @@ export class ScriptPlayer {
             $('.show-not-playing').hide();
             $('.show-playing').show();
             this.#resetChannelPositions();
-            // Each channel's form starts in its first step's mode, so the fade up to that
-            // step plays in it: in the page's mode, it played there until the first tick,
-            // then stopped and faded into the step's
-            if (typeof channels.setFormMode === 'function') {
-                ['left', 'right'].forEach((ch) => {
-                    const mode = script[ch]?.[0]?.['amMode'];
-                    if (mode !== undefined) channels.setFormMode(ch, mode, { convert: false });
-                });
-            }
             this.#start(false);
             return true;
         } catch (e) {

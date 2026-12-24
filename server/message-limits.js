@@ -17,7 +17,7 @@ const {
 
 const WAVEFORMS = new Set(['none', 'sine', 'square', 'triangle', 'sawtooth']);
 
-const SERVER_PLAYS_AM_MODES = Object.freeze(['fixed']);
+const SERVER_PLAYS_AM_MODES = Object.freeze(['fixed', 'relative']);
 
 const CHANNEL_NUMBERS = [
     'volume',

@@ -37,6 +37,11 @@ export function advertised() {
     return advertisement !== null;
 }
 
+/** The modes the server advertised since the latest registration, or Fixed alone */
+export function advertisedModes() {
+    return advertisement ? [...advertisement.supported] : [DEFAULT_AM_MODE];
+}
+
 /** The mode this page's channels live in */
 export function liveMode() {
     if (!driverPage()) return instanceAmMode;
