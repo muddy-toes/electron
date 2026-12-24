@@ -10,6 +10,7 @@ const { joinServer } = require('../helpers/page-server.js');
 const { loadPlayer } = require('../helpers/player-harness.js');
 const { channelLevelFromGraph } = require('../helpers/graph-level.js');
 const { channelMessageAfter, cleanChannelMessage } = require('../../server/message-limits.js');
+const { appliedDepths, channelLevel } = require('../../shared/am-modes.js');
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -106,6 +107,7 @@ function startPain(page, { volume = 60, frequency = 600, duration = 0.2, between
 }
 
 const AM_STEP = { volume: 50, amType: 'sine', amDepth: 50, amFreq: 2 };
+const W_COMBOS = [[-1, -1], [0, 0], [1, 1], [1, -1]];
 
 test('pause and end reach silence and a stopped channel on driver and rider', async (t) => {
     await t.test('pause', async (t2) => {
@@ -643,6 +645,149 @@ test('a late joiner after the fade gets a stopped channel', async (t) => {
     assert.equal(left.data.active, false, 'the late joiner was told the channel is stopped');
     assert.equal(Boolean(oscillator(late, 'left').started), false, 'the late joiner did not start the channel');
     assert.deepEqual(late.errors, []);
+});
+
+function fixedTargetLevelsAt(message) {
+    const [d1, d2] = appliedDepths(
+        'fixed',
+        { type: message.amType, depth: message.amDepth, freq: message.amFreq },
+        { type: message.amType2, depth: message.amDepth2, freq: message.amFreq2 },
+    );
+    return W_COMBOS.map(([w1, w2]) =>
+        channelLevel('fixed', {
+            volume: message.volume / 100,
+            envelope: 1,
+            am: [d1 * w1, d2 * w2],
+        })
+    );
+}
+
+test("Fixed resume: at V = 0 after a pause, AM 100, the level never exceeds the resume fade's line", async (t) => {
+    for (const tAtt of [0, 0.1]) {
+        await t.test(`tAtt ${tAtt}`, async (t2) => {
+            const { advance, driver, rider, loadScript } = await startSession(
+                t2,
+                tAtt === 0 ? 'fixresume0' : 'fixresume1',
+            );
+            const step = channel({ volume: 60, amType: 'sine', amDepth: 100, amFreq: 2, tAtt });
+            await loadScript({
+                left: [
+                    { stamp: 0, message: step },
+                    { stamp: 300000, message: step },
+                ],
+            });
+            advance(1000);
+            driver.$('#playPauseButton').trigger('click');
+            advance(6200);
+            assert.equal(pageStopped(driver, 'left'), true, 'driver paused to a stop');
+            assert.equal(pageStopped(rider, 'left'), true, 'rider paused to a stop');
+
+            const targetLevels = fixedTargetLevelsAt(step);
+            const steadyPeak = Math.max(...targetLevels.map(Math.abs));
+            assert.ok(steadyPeak > 0, 'the steady peak comes from the formula and is above 0');
+            const t0 = driver.clock.now;
+            driver.$('#playPauseButton').trigger('click');
+            const checkLine = (elapsedMs) => {
+                const volumePercent = Math.min(60, 10 * elapsedMs / 1000);
+                for (const [who, page] of [['driver', driver], ['rider', rider]]) {
+                    for (const [index, [w1, w2]] of W_COMBOS.entries()) {
+                        const level = channelLevelFromGraph(page, 'left', { w1, w2 });
+                        const line = Math.abs(targetLevels[index]) * volumePercent / 60 + 1e-6;
+                        assert.ok(
+                            Math.abs(level) <= line,
+                            `${who} at ${elapsedMs} ms w=(${w1},${w2}): ${level} exceeds ${line}`,
+                        );
+                    }
+                }
+            };
+            checkLine(0);
+            while (driver.clock.now < t0 + 6200) {
+                advance(10);
+                checkLine(driver.clock.now - t0);
+            }
+            for (const [who, page] of [['driver', driver], ['rider', rider]]) {
+                const peak = Math.max(
+                    ...W_COMBOS.map(([w1, w2]) => Math.abs(channelLevelFromGraph(page, 'left', { w1, w2 }))),
+                );
+                assert.ok(
+                    Math.abs(peak - steadyPeak) < 1e-3,
+                    `${who} at the fade's end: ${peak} against the steady peak ${steadyPeak}`,
+                );
+            }
+            assert.deepEqual(driver.errors, []);
+            assert.deepEqual(rider.errors, []);
+        });
+    }
+});
+
+test('Play from a pause rises no faster than its fade, AM included', async (t) => {
+    const { advance, driver, rider, loadScript } = await startSession(t, 'fixresboth');
+    const step = channel({
+        volume: 30,
+        amType: 'sine',
+        amDepth: 100,
+        amFreq: 2,
+        amType2: 'square',
+        amDepth2: 50,
+        amFreq2: 1,
+    });
+    await loadScript({
+        left: [
+            { stamp: 0, message: step },
+            { stamp: 300000, message: step },
+        ],
+        right: [
+            { stamp: 0, message: step },
+            { stamp: 300000, message: step },
+        ],
+    });
+    advance(1000);
+    driver.$('#playPauseButton').trigger('click');
+    advance(3200);
+    for (const [who, page] of [['driver', driver], ['rider', rider]]) {
+        for (const ch of ['left', 'right']) {
+            assert.equal(pageStopped(page, ch), true, `${who} ${ch} paused to a stop`);
+        }
+    }
+
+    const targetLevels = fixedTargetLevelsAt(step);
+    const steadyPeak = Math.max(...targetLevels.map(Math.abs));
+    assert.ok(steadyPeak > 0, 'the steady peak comes from the formula and is above 0');
+    const t0 = driver.clock.now;
+    driver.$('#playPauseButton').trigger('click');
+    const checkLine = (elapsedMs) => {
+        const volumePercent = Math.min(30, 10 * elapsedMs / 1000);
+        for (const [who, page] of [['driver', driver], ['rider', rider]]) {
+            for (const ch of ['left', 'right']) {
+                for (const [index, [w1, w2]] of W_COMBOS.entries()) {
+                    const level = channelLevelFromGraph(page, ch, { w1, w2 });
+                    const line = Math.abs(targetLevels[index]) * volumePercent / 30 + 1e-6;
+                    assert.ok(
+                        Math.abs(level) <= line,
+                        `${who} ${ch} at ${elapsedMs} ms w=(${w1},${w2}): ${level} exceeds ${line}`,
+                    );
+                }
+            }
+        }
+    };
+    checkLine(0);
+    while (driver.clock.now < t0 + 3200) {
+        advance(10);
+        checkLine(driver.clock.now - t0);
+    }
+    for (const [who, page] of [['driver', driver], ['rider', rider]]) {
+        for (const ch of ['left', 'right']) {
+            const peak = Math.max(
+                ...W_COMBOS.map(([w1, w2]) => Math.abs(channelLevelFromGraph(page, ch, { w1, w2 }))),
+            );
+            assert.ok(
+                Math.abs(peak - steadyPeak) < 1e-3,
+                `${who} ${ch} at the fade's end: ${peak} against the steady peak ${steadyPeak}`,
+            );
+        }
+    }
+    assert.deepEqual(driver.errors, []);
+    assert.deepEqual(rider.errors, []);
 });
 
 test('only exactly true counts', async (t) => {

@@ -199,7 +199,11 @@ export class ScriptPlayer {
                 return;
             }
             secs = Math.max(secs, Math.abs(parseFloat(at['volume']) - current_vol) / rate || 0);
-            this.#applyStep(ch, { ...at, rampTarget: at['volume'], rampRate: rate, volume: current_vol }, {});
+            this.#applyStep(
+                ch,
+                { ...at, rampTarget: at['volume'], rampRate: rate, volume: current_vol },
+                { amFollowsRamp: true },
+            );
         });
         return secs;
     }

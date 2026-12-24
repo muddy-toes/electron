@@ -45,363 +45,123 @@
 1.100 L.volume cancel @1.1
 1.100 L.volume set 0.6 @1.1
 1.100 L.volume linear 0.605 @1.2
-1.100 L.am.depth cancel @1.1
-1.100 L.am.depth set 0 @1.1
-1.100 L.am.depth linear 0 @1.2
-1.100 L.am2.depth cancel @1.1
-1.100 L.am2.depth set 0 @1.1
-1.100 L.am2.depth linear 0 @1.2
 1.200 L.volume cancel @1.2
 1.200 L.volume set 0.605 @1.2
 1.200 L.volume linear 0.61 @1.3
-1.200 L.am.depth cancel @1.2
-1.200 L.am.depth set 0 @1.2
-1.200 L.am.depth linear 0 @1.3
-1.200 L.am2.depth cancel @1.2
-1.200 L.am2.depth set 0 @1.2
-1.200 L.am2.depth linear 0 @1.3
 1.300 L.volume cancel @1.3
 1.300 L.volume set 0.61 @1.3
 1.300 L.volume linear 0.615 @1.4
-1.300 L.am.depth cancel @1.3
-1.300 L.am.depth set 0 @1.3
-1.300 L.am.depth linear 0 @1.4
-1.300 L.am2.depth cancel @1.3
-1.300 L.am2.depth set 0 @1.3
-1.300 L.am2.depth linear 0 @1.4
 1.400 L.volume cancel @1.4
 1.400 L.volume set 0.615 @1.4
 1.400 L.volume linear 0.62 @1.5
-1.400 L.am.depth cancel @1.4
-1.400 L.am.depth set 0 @1.4
-1.400 L.am.depth linear 0 @1.5
-1.400 L.am2.depth cancel @1.4
-1.400 L.am2.depth set 0 @1.4
-1.400 L.am2.depth linear 0 @1.5
 1.500 L.volume cancel @1.5
 1.500 L.volume set 0.62 @1.5
 1.500 L.volume linear 0.625 @1.6
-1.500 L.am.depth cancel @1.5
-1.500 L.am.depth set 0 @1.5
-1.500 L.am.depth linear 0 @1.6
-1.500 L.am2.depth cancel @1.5
-1.500 L.am2.depth set 0 @1.5
-1.500 L.am2.depth linear 0 @1.6
 1.600 L.volume cancel @1.6
 1.600 L.volume set 0.625 @1.6
 1.600 L.volume linear 0.63 @1.7
-1.600 L.am.depth cancel @1.6
-1.600 L.am.depth set 0 @1.6
-1.600 L.am.depth linear 0 @1.7
-1.600 L.am2.depth cancel @1.6
-1.600 L.am2.depth set 0 @1.6
-1.600 L.am2.depth linear 0 @1.7
 1.700 L.volume cancel @1.7
 1.700 L.volume set 0.63 @1.7
 1.700 L.volume linear 0.635 @1.8
-1.700 L.am.depth cancel @1.7
-1.700 L.am.depth set 0 @1.7
-1.700 L.am.depth linear 0 @1.8
-1.700 L.am2.depth cancel @1.7
-1.700 L.am2.depth set 0 @1.7
-1.700 L.am2.depth linear 0 @1.8
 1.800 L.volume cancel @1.8
 1.800 L.volume set 0.635 @1.8
 1.800 L.volume linear 0.64 @1.9
-1.800 L.am.depth cancel @1.8
-1.800 L.am.depth set 0 @1.8
-1.800 L.am.depth linear 0 @1.9
-1.800 L.am2.depth cancel @1.8
-1.800 L.am2.depth set 0 @1.8
-1.800 L.am2.depth linear 0 @1.9
 1.900 L.volume cancel @1.9
 1.900 L.volume set 0.64 @1.9
 1.900 L.volume linear 0.645 @2
-1.900 L.am.depth cancel @1.9
-1.900 L.am.depth set 0 @1.9
-1.900 L.am.depth linear 0 @2
-1.900 L.am2.depth cancel @1.9
-1.900 L.am2.depth set 0 @1.9
-1.900 L.am2.depth linear 0 @2
 2.000 L.volume cancel @2
 2.000 L.volume set 0.645 @2
 2.000 L.volume linear 0.65 @2.1
-2.000 L.am.depth cancel @2
-2.000 L.am.depth set 0 @2
-2.000 L.am.depth linear 0 @2.1
-2.000 L.am2.depth cancel @2
-2.000 L.am2.depth set 0 @2
-2.000 L.am2.depth linear 0 @2.1
 2.100 L.volume cancel @2.1
 2.100 L.volume set 0.65 @2.1
 2.100 L.volume linear 0.655 @2.2
-2.100 L.am.depth cancel @2.1
-2.100 L.am.depth set 0 @2.1
-2.100 L.am.depth linear 0 @2.2
-2.100 L.am2.depth cancel @2.1
-2.100 L.am2.depth set 0 @2.1
-2.100 L.am2.depth linear 0 @2.2
 2.200 L.volume cancel @2.2
 2.200 L.volume set 0.655 @2.2
 2.200 L.volume linear 0.66 @2.3
-2.200 L.am.depth cancel @2.2
-2.200 L.am.depth set 0 @2.2
-2.200 L.am.depth linear 0 @2.3
-2.200 L.am2.depth cancel @2.2
-2.200 L.am2.depth set 0 @2.2
-2.200 L.am2.depth linear 0 @2.3
 2.300 L.volume cancel @2.3
 2.300 L.volume set 0.66 @2.3
 2.300 L.volume linear 0.665 @2.4
-2.300 L.am.depth cancel @2.3
-2.300 L.am.depth set 0 @2.3
-2.300 L.am.depth linear 0 @2.4
-2.300 L.am2.depth cancel @2.3
-2.300 L.am2.depth set 0 @2.3
-2.300 L.am2.depth linear 0 @2.4
 2.400 L.volume cancel @2.4
 2.400 L.volume set 0.665 @2.4
 2.400 L.volume linear 0.67 @2.5
-2.400 L.am.depth cancel @2.4
-2.400 L.am.depth set 0 @2.4
-2.400 L.am.depth linear 0 @2.5
-2.400 L.am2.depth cancel @2.4
-2.400 L.am2.depth set 0 @2.4
-2.400 L.am2.depth linear 0 @2.5
 2.500 L.volume cancel @2.5
 2.500 L.volume set 0.67 @2.5
 2.500 L.volume linear 0.675 @2.6
-2.500 L.am.depth cancel @2.5
-2.500 L.am.depth set 0 @2.5
-2.500 L.am.depth linear 0 @2.6
-2.500 L.am2.depth cancel @2.5
-2.500 L.am2.depth set 0 @2.5
-2.500 L.am2.depth linear 0 @2.6
 2.600 L.volume cancel @2.6
 2.600 L.volume set 0.675 @2.6
 2.600 L.volume linear 0.68 @2.7
-2.600 L.am.depth cancel @2.6
-2.600 L.am.depth set 0 @2.6
-2.600 L.am.depth linear 0 @2.7
-2.600 L.am2.depth cancel @2.6
-2.600 L.am2.depth set 0 @2.6
-2.600 L.am2.depth linear 0 @2.7
 2.700 L.volume cancel @2.7
 2.700 L.volume set 0.68 @2.7
 2.700 L.volume linear 0.685 @2.8
-2.700 L.am.depth cancel @2.7
-2.700 L.am.depth set 0 @2.7
-2.700 L.am.depth linear 0 @2.8
-2.700 L.am2.depth cancel @2.7
-2.700 L.am2.depth set 0 @2.7
-2.700 L.am2.depth linear 0 @2.8
 2.800 L.volume cancel @2.8
 2.800 L.volume set 0.685 @2.8
 2.800 L.volume linear 0.69 @2.9
-2.800 L.am.depth cancel @2.8
-2.800 L.am.depth set 0 @2.8
-2.800 L.am.depth linear 0 @2.9
-2.800 L.am2.depth cancel @2.8
-2.800 L.am2.depth set 0 @2.8
-2.800 L.am2.depth linear 0 @2.9
 2.900 L.volume cancel @2.9
 2.900 L.volume set 0.69 @2.9
 2.900 L.volume linear 0.695 @3
-2.900 L.am.depth cancel @2.9
-2.900 L.am.depth set 0 @2.9
-2.900 L.am.depth linear 0 @3
-2.900 L.am2.depth cancel @2.9
-2.900 L.am2.depth set 0 @2.9
-2.900 L.am2.depth linear 0 @3
 3.000 L.volume cancel @3
 3.000 L.volume set 0.695 @3
 3.000 L.volume linear 0.7 @3.1
-3.000 L.am.depth cancel @3
-3.000 L.am.depth set 0 @3
-3.000 L.am.depth linear 0 @3.1
-3.000 L.am2.depth cancel @3
-3.000 L.am2.depth set 0 @3
-3.000 L.am2.depth linear 0 @3.1
 3.100 L.volume cancel @3.1
 3.100 L.volume set 0.7 @3.1
 3.100 L.volume linear 0.705 @3.2
-3.100 L.am.depth cancel @3.1
-3.100 L.am.depth set 0 @3.1
-3.100 L.am.depth linear 0 @3.2
-3.100 L.am2.depth cancel @3.1
-3.100 L.am2.depth set 0 @3.1
-3.100 L.am2.depth linear 0 @3.2
 3.200 L.volume cancel @3.2
 3.200 L.volume set 0.705 @3.2
 3.200 L.volume linear 0.71 @3.3
-3.200 L.am.depth cancel @3.2
-3.200 L.am.depth set 0 @3.2
-3.200 L.am.depth linear 0 @3.3
-3.200 L.am2.depth cancel @3.2
-3.200 L.am2.depth set 0 @3.2
-3.200 L.am2.depth linear 0 @3.3
 3.300 L.volume cancel @3.3
 3.300 L.volume set 0.71 @3.3
 3.300 L.volume linear 0.715 @3.4
-3.300 L.am.depth cancel @3.3
-3.300 L.am.depth set 0 @3.3
-3.300 L.am.depth linear 0 @3.4
-3.300 L.am2.depth cancel @3.3
-3.300 L.am2.depth set 0 @3.3
-3.300 L.am2.depth linear 0 @3.4
 3.400 L.volume cancel @3.4
 3.400 L.volume set 0.715 @3.4
 3.400 L.volume linear 0.72 @3.5
-3.400 L.am.depth cancel @3.4
-3.400 L.am.depth set 0 @3.4
-3.400 L.am.depth linear 0 @3.5
-3.400 L.am2.depth cancel @3.4
-3.400 L.am2.depth set 0 @3.4
-3.400 L.am2.depth linear 0 @3.5
 3.500 L.volume cancel @3.5
 3.500 L.volume set 0.72 @3.5
 3.500 L.volume linear 0.725 @3.6
-3.500 L.am.depth cancel @3.5
-3.500 L.am.depth set 0 @3.5
-3.500 L.am.depth linear 0 @3.6
-3.500 L.am2.depth cancel @3.5
-3.500 L.am2.depth set 0 @3.5
-3.500 L.am2.depth linear 0 @3.6
 3.600 L.volume cancel @3.6
 3.600 L.volume set 0.725 @3.6
 3.600 L.volume linear 0.73 @3.7
-3.600 L.am.depth cancel @3.6
-3.600 L.am.depth set 0 @3.6
-3.600 L.am.depth linear 0 @3.7
-3.600 L.am2.depth cancel @3.6
-3.600 L.am2.depth set 0 @3.6
-3.600 L.am2.depth linear 0 @3.7
 3.700 L.volume cancel @3.7
 3.700 L.volume set 0.73 @3.7
 3.700 L.volume linear 0.735 @3.8
-3.700 L.am.depth cancel @3.7
-3.700 L.am.depth set 0 @3.7
-3.700 L.am.depth linear 0 @3.8
-3.700 L.am2.depth cancel @3.7
-3.700 L.am2.depth set 0 @3.7
-3.700 L.am2.depth linear 0 @3.8
 3.800 L.volume cancel @3.8
 3.800 L.volume set 0.735 @3.8
 3.800 L.volume linear 0.74 @3.9
-3.800 L.am.depth cancel @3.8
-3.800 L.am.depth set 0 @3.8
-3.800 L.am.depth linear 0 @3.9
-3.800 L.am2.depth cancel @3.8
-3.800 L.am2.depth set 0 @3.8
-3.800 L.am2.depth linear 0 @3.9
 3.900 L.volume cancel @3.9
 3.900 L.volume set 0.74 @3.9
 3.900 L.volume linear 0.745 @4
-3.900 L.am.depth cancel @3.9
-3.900 L.am.depth set 0 @3.9
-3.900 L.am.depth linear 0 @4
-3.900 L.am2.depth cancel @3.9
-3.900 L.am2.depth set 0 @3.9
-3.900 L.am2.depth linear 0 @4
 4.000 L.volume cancel @4
 4.000 L.volume set 0.745 @4
 4.000 L.volume linear 0.75 @4.1
-4.000 L.am.depth cancel @4
-4.000 L.am.depth set 0 @4
-4.000 L.am.depth linear 0 @4.1
-4.000 L.am2.depth cancel @4
-4.000 L.am2.depth set 0 @4
-4.000 L.am2.depth linear 0 @4.1
 4.100 L.volume cancel @4.1
 4.100 L.volume set 0.75 @4.1
 4.100 L.volume linear 0.755 @4.2
-4.100 L.am.depth cancel @4.1
-4.100 L.am.depth set 0 @4.1
-4.100 L.am.depth linear 0 @4.2
-4.100 L.am2.depth cancel @4.1
-4.100 L.am2.depth set 0 @4.1
-4.100 L.am2.depth linear 0 @4.2
 4.200 L.volume cancel @4.2
 4.200 L.volume set 0.755 @4.2
 4.200 L.volume linear 0.76 @4.3
-4.200 L.am.depth cancel @4.2
-4.200 L.am.depth set 0 @4.2
-4.200 L.am.depth linear 0 @4.3
-4.200 L.am2.depth cancel @4.2
-4.200 L.am2.depth set 0 @4.2
-4.200 L.am2.depth linear 0 @4.3
 4.300 L.volume cancel @4.3
 4.300 L.volume set 0.76 @4.3
 4.300 L.volume linear 0.765 @4.4
-4.300 L.am.depth cancel @4.3
-4.300 L.am.depth set 0 @4.3
-4.300 L.am.depth linear 0 @4.4
-4.300 L.am2.depth cancel @4.3
-4.300 L.am2.depth set 0 @4.3
-4.300 L.am2.depth linear 0 @4.4
 4.400 L.volume cancel @4.4
 4.400 L.volume set 0.765 @4.4
 4.400 L.volume linear 0.77 @4.5
-4.400 L.am.depth cancel @4.4
-4.400 L.am.depth set 0 @4.4
-4.400 L.am.depth linear 0 @4.5
-4.400 L.am2.depth cancel @4.4
-4.400 L.am2.depth set 0 @4.4
-4.400 L.am2.depth linear 0 @4.5
 4.500 L.volume cancel @4.5
 4.500 L.volume set 0.77 @4.5
 4.500 L.volume linear 0.775 @4.6
-4.500 L.am.depth cancel @4.5
-4.500 L.am.depth set 0 @4.5
-4.500 L.am.depth linear 0 @4.6
-4.500 L.am2.depth cancel @4.5
-4.500 L.am2.depth set 0 @4.5
-4.500 L.am2.depth linear 0 @4.6
 4.600 L.volume cancel @4.6
 4.600 L.volume set 0.775 @4.6
 4.600 L.volume linear 0.78 @4.7
-4.600 L.am.depth cancel @4.6
-4.600 L.am.depth set 0 @4.6
-4.600 L.am.depth linear 0 @4.7
-4.600 L.am2.depth cancel @4.6
-4.600 L.am2.depth set 0 @4.6
-4.600 L.am2.depth linear 0 @4.7
 4.700 L.volume cancel @4.7
 4.700 L.volume set 0.78 @4.7
 4.700 L.volume linear 0.785 @4.8
-4.700 L.am.depth cancel @4.7
-4.700 L.am.depth set 0 @4.7
-4.700 L.am.depth linear 0 @4.8
-4.700 L.am2.depth cancel @4.7
-4.700 L.am2.depth set 0 @4.7
-4.700 L.am2.depth linear 0 @4.8
 4.800 L.volume cancel @4.8
 4.800 L.volume set 0.785 @4.8
 4.800 L.volume linear 0.79 @4.9
-4.800 L.am.depth cancel @4.8
-4.800 L.am.depth set 0 @4.8
-4.800 L.am.depth linear 0 @4.9
-4.800 L.am2.depth cancel @4.8
-4.800 L.am2.depth set 0 @4.8
-4.800 L.am2.depth linear 0 @4.9
 4.900 L.volume cancel @4.9
 4.900 L.volume set 0.79 @4.9
 4.900 L.volume linear 0.795 @5
-4.900 L.am.depth cancel @4.9
-4.900 L.am.depth set 0 @4.9
-4.900 L.am.depth linear 0 @5
-4.900 L.am2.depth cancel @4.9
-4.900 L.am2.depth set 0 @4.9
-4.900 L.am2.depth linear 0 @5
 5.000 L.volume cancel @5
 5.000 L.volume set 0.795 @5
 5.000 L.volume linear 0.8 @5.1
-5.000 L.am.depth cancel @5
-5.000 L.am.depth set 0 @5
-5.000 L.am.depth linear 0 @5.1
-5.000 L.am2.depth cancel @5
-5.000 L.am2.depth set 0 @5
-5.000 L.am2.depth linear 0 @5.1
 --- AM
 5.500 L.volume cancel @5.5
 5.500 L.volume set 0.8 @5.5
@@ -694,183 +454,63 @@
 1.100 R.volume cancel @1.1
 1.100 R.volume set 0.2 @1.1
 1.100 R.volume linear 0.21 @1.2
-1.100 R.am.depth cancel @1.1
-1.100 R.am.depth set 0 @1.1
-1.100 R.am.depth linear 0 @1.2
-1.100 R.am2.depth cancel @1.1
-1.100 R.am2.depth set 0 @1.1
-1.100 R.am2.depth linear 0 @1.2
 1.200 R.volume cancel @1.2
 1.200 R.volume set 0.21 @1.2
 1.200 R.volume linear 0.22 @1.3
-1.200 R.am.depth cancel @1.2
-1.200 R.am.depth set 0 @1.2
-1.200 R.am.depth linear 0 @1.3
-1.200 R.am2.depth cancel @1.2
-1.200 R.am2.depth set 0 @1.2
-1.200 R.am2.depth linear 0 @1.3
 1.300 R.volume cancel @1.3
 1.300 R.volume set 0.22 @1.3
 1.300 R.volume linear 0.23 @1.4
-1.300 R.am.depth cancel @1.3
-1.300 R.am.depth set 0 @1.3
-1.300 R.am.depth linear 0 @1.4
-1.300 R.am2.depth cancel @1.3
-1.300 R.am2.depth set 0 @1.3
-1.300 R.am2.depth linear 0 @1.4
 1.400 R.volume cancel @1.4
 1.400 R.volume set 0.23 @1.4
 1.400 R.volume linear 0.24 @1.5
-1.400 R.am.depth cancel @1.4
-1.400 R.am.depth set 0 @1.4
-1.400 R.am.depth linear 0 @1.5
-1.400 R.am2.depth cancel @1.4
-1.400 R.am2.depth set 0 @1.4
-1.400 R.am2.depth linear 0 @1.5
 1.500 R.volume cancel @1.5
 1.500 R.volume set 0.24 @1.5
 1.500 R.volume linear 0.25 @1.6
-1.500 R.am.depth cancel @1.5
-1.500 R.am.depth set 0 @1.5
-1.500 R.am.depth linear 0 @1.6
-1.500 R.am2.depth cancel @1.5
-1.500 R.am2.depth set 0 @1.5
-1.500 R.am2.depth linear 0 @1.6
 1.600 R.volume cancel @1.6
 1.600 R.volume set 0.25 @1.6
 1.600 R.volume linear 0.26 @1.7
-1.600 R.am.depth cancel @1.6
-1.600 R.am.depth set 0 @1.6
-1.600 R.am.depth linear 0 @1.7
-1.600 R.am2.depth cancel @1.6
-1.600 R.am2.depth set 0 @1.6
-1.600 R.am2.depth linear 0 @1.7
 1.700 R.volume cancel @1.7
 1.700 R.volume set 0.26 @1.7
 1.700 R.volume linear 0.27 @1.8
-1.700 R.am.depth cancel @1.7
-1.700 R.am.depth set 0 @1.7
-1.700 R.am.depth linear 0 @1.8
-1.700 R.am2.depth cancel @1.7
-1.700 R.am2.depth set 0 @1.7
-1.700 R.am2.depth linear 0 @1.8
 1.800 R.volume cancel @1.8
 1.800 R.volume set 0.27 @1.8
 1.800 R.volume linear 0.28 @1.9
-1.800 R.am.depth cancel @1.8
-1.800 R.am.depth set 0 @1.8
-1.800 R.am.depth linear 0 @1.9
-1.800 R.am2.depth cancel @1.8
-1.800 R.am2.depth set 0 @1.8
-1.800 R.am2.depth linear 0 @1.9
 1.900 R.volume cancel @1.9
 1.900 R.volume set 0.28 @1.9
 1.900 R.volume linear 0.29 @2
-1.900 R.am.depth cancel @1.9
-1.900 R.am.depth set 0 @1.9
-1.900 R.am.depth linear 0 @2
-1.900 R.am2.depth cancel @1.9
-1.900 R.am2.depth set 0 @1.9
-1.900 R.am2.depth linear 0 @2
 2.000 R.volume cancel @2
 2.000 R.volume set 0.29 @2
 2.000 R.volume linear 0.3 @2.1
-2.000 R.am.depth cancel @2
-2.000 R.am.depth set 0 @2
-2.000 R.am.depth linear 0 @2.1
-2.000 R.am2.depth cancel @2
-2.000 R.am2.depth set 0 @2
-2.000 R.am2.depth linear 0 @2.1
 2.100 R.volume cancel @2.1
 2.100 R.volume set 0.3 @2.1
 2.100 R.volume linear 0.31 @2.2
-2.100 R.am.depth cancel @2.1
-2.100 R.am.depth set 0 @2.1
-2.100 R.am.depth linear 0 @2.2
-2.100 R.am2.depth cancel @2.1
-2.100 R.am2.depth set 0 @2.1
-2.100 R.am2.depth linear 0 @2.2
 2.200 R.volume cancel @2.2
 2.200 R.volume set 0.31 @2.2
 2.200 R.volume linear 0.32 @2.3
-2.200 R.am.depth cancel @2.2
-2.200 R.am.depth set 0 @2.2
-2.200 R.am.depth linear 0 @2.3
-2.200 R.am2.depth cancel @2.2
-2.200 R.am2.depth set 0 @2.2
-2.200 R.am2.depth linear 0 @2.3
 2.300 R.volume cancel @2.3
 2.300 R.volume set 0.32 @2.3
 2.300 R.volume linear 0.33 @2.4
-2.300 R.am.depth cancel @2.3
-2.300 R.am.depth set 0 @2.3
-2.300 R.am.depth linear 0 @2.4
-2.300 R.am2.depth cancel @2.3
-2.300 R.am2.depth set 0 @2.3
-2.300 R.am2.depth linear 0 @2.4
 2.400 R.volume cancel @2.4
 2.400 R.volume set 0.33 @2.4
 2.400 R.volume linear 0.34 @2.5
-2.400 R.am.depth cancel @2.4
-2.400 R.am.depth set 0 @2.4
-2.400 R.am.depth linear 0 @2.5
-2.400 R.am2.depth cancel @2.4
-2.400 R.am2.depth set 0 @2.4
-2.400 R.am2.depth linear 0 @2.5
 2.500 R.volume cancel @2.5
 2.500 R.volume set 0.34 @2.5
 2.500 R.volume linear 0.35 @2.6
-2.500 R.am.depth cancel @2.5
-2.500 R.am.depth set 0 @2.5
-2.500 R.am.depth linear 0 @2.6
-2.500 R.am2.depth cancel @2.5
-2.500 R.am2.depth set 0 @2.5
-2.500 R.am2.depth linear 0 @2.6
 2.600 R.volume cancel @2.6
 2.600 R.volume set 0.35 @2.6
 2.600 R.volume linear 0.36 @2.7
-2.600 R.am.depth cancel @2.6
-2.600 R.am.depth set 0 @2.6
-2.600 R.am.depth linear 0 @2.7
-2.600 R.am2.depth cancel @2.6
-2.600 R.am2.depth set 0 @2.6
-2.600 R.am2.depth linear 0 @2.7
 2.700 R.volume cancel @2.7
 2.700 R.volume set 0.36 @2.7
 2.700 R.volume linear 0.37 @2.8
-2.700 R.am.depth cancel @2.7
-2.700 R.am.depth set 0 @2.7
-2.700 R.am.depth linear 0 @2.8
-2.700 R.am2.depth cancel @2.7
-2.700 R.am2.depth set 0 @2.7
-2.700 R.am2.depth linear 0 @2.8
 2.800 R.volume cancel @2.8
 2.800 R.volume set 0.37 @2.8
 2.800 R.volume linear 0.38 @2.9
-2.800 R.am.depth cancel @2.8
-2.800 R.am.depth set 0 @2.8
-2.800 R.am.depth linear 0 @2.9
-2.800 R.am2.depth cancel @2.8
-2.800 R.am2.depth set 0 @2.8
-2.800 R.am2.depth linear 0 @2.9
 2.900 R.volume cancel @2.9
 2.900 R.volume set 0.38 @2.9
 2.900 R.volume linear 0.39 @3
-2.900 R.am.depth cancel @2.9
-2.900 R.am.depth set 0 @2.9
-2.900 R.am.depth linear 0 @3
-2.900 R.am2.depth cancel @2.9
-2.900 R.am2.depth set 0 @2.9
-2.900 R.am2.depth linear 0 @3
 3.000 R.volume cancel @3
 3.000 R.volume set 0.39 @3
 3.000 R.volume linear 0.4 @3.1
-3.000 R.am.depth cancel @3
-3.000 R.am.depth set 0 @3
-3.000 R.am.depth linear 0 @3.1
-3.000 R.am2.depth cancel @3
-3.000 R.am2.depth set 0 @3
-3.000 R.am2.depth linear 0 @3.1
 --- pain on the right
 3.000 R.volume cancel @3
 3.000 R.volume set 0 @3
@@ -947,16 +587,16 @@
 6.000 L.envelope.gain cancel @6
 6.000 L.envelope.gain set 0 @6
 6.000 L.envelope.gain linear 1 @6.1
-6.000 emit left {"sessId":"reference2","driverToken":"token-ref","active":true,"volume":0,"freq":600,"amType":"none","amDepth":10,"amFreq":0,"amType2":"none","amDepth2":10,"amFreq2":0,"fmType":"none","fmDepth":10,"fmFreq":0,"rampTarget":30,"rampRate":10,"freqRampRate":0,"tOn":0.1,"tOff":0,"tAtt":0.1}
+6.000 emit left {"sessId":"reference2","driverToken":"token-ref","active":true,"volume":0,"freq":600,"amType":"none","amDepth":10,"amFreq":0,"amType2":"none","amDepth2":10,"amFreq2":0,"fmType":"none","fmDepth":10,"fmFreq":0,"rampTarget":30,"rampRate":10,"freqRampRate":0,"tOn":0.1,"tOff":0,"tAtt":0.1,"amFollowsRamp":true}
 6.000 R.volume cancel @6
 6.000 R.volume set 0.4 @6
 6.000 R.volume linear 0.4 @6.5
 6.000 R.am.depth cancel @6
 6.000 R.am.depth set 0 @6
-6.000 R.am.depth linear 0 @6.5
+6.000 R.am.depth linear 0 @6
 6.000 R.am2.depth cancel @6
 6.000 R.am2.depth set 0 @6
-6.000 R.am2.depth linear 0 @6.5
+6.000 R.am2.depth linear 0 @6
 6.000 R.freq set 1500 @6
 6.000 R.fm.depth linear 0 @6
 6.000 R.osc stop @12
@@ -968,7 +608,7 @@
 6.000 R.envelope.gain cancel @6
 6.000 R.envelope.gain set 1 @6
 6.000 R.envelope.gain linear 1 @6.1
-6.000 emit right {"sessId":"reference2","driverToken":"token-ref","active":true,"volume":40,"freq":1500,"amType":"none","amDepth":10,"amFreq":0,"amType2":"none","amDepth2":10,"amFreq2":0,"fmType":"none","fmDepth":10,"fmFreq":0,"rampTarget":25,"rampRate":10,"freqRampRate":0,"tOn":0.1,"tOff":0,"tAtt":0.1}
+6.000 emit right {"sessId":"reference2","driverToken":"token-ref","active":true,"volume":40,"freq":1500,"amType":"none","amDepth":10,"amFreq":0,"amType2":"none","amDepth2":10,"amFreq2":0,"fmType":"none","fmDepth":10,"fmFreq":0,"rampTarget":25,"rampRate":10,"freqRampRate":0,"tOn":0.1,"tOff":0,"tAtt":0.1,"amFollowsRamp":true}
 6.100 L.volume cancel @6.1
 6.100 L.volume set 0 @6.1
 6.100 L.volume linear 0.01 @6.2
@@ -1205,374 +845,134 @@
 8.600 L.volume cancel @8.6
 8.600 L.volume set 0.3 @8.6
 8.600 L.volume linear 0.29 @8.7
-8.600 L.am.depth cancel @8.6
-8.600 L.am.depth set 0 @8.6
-8.600 L.am.depth linear 0 @8.7
-8.600 L.am2.depth cancel @8.6
-8.600 L.am2.depth set 0 @8.6
-8.600 L.am2.depth linear 0 @8.7
 8.600 R.volume cancel @8.6
 8.600 R.volume set 0.25 @8.6
 8.600 R.volume linear 0.24 @8.7
-8.600 R.am.depth cancel @8.6
-8.600 R.am.depth set 0 @8.6
-8.600 R.am.depth linear 0 @8.7
-8.600 R.am2.depth cancel @8.6
-8.600 R.am2.depth set 0 @8.6
-8.600 R.am2.depth linear 0 @8.7
 8.700 L.volume cancel @8.7
 8.700 L.volume set 0.29 @8.7
 8.700 L.volume linear 0.28 @8.8
-8.700 L.am.depth cancel @8.7
-8.700 L.am.depth set 0 @8.7
-8.700 L.am.depth linear 0 @8.8
-8.700 L.am2.depth cancel @8.7
-8.700 L.am2.depth set 0 @8.7
-8.700 L.am2.depth linear 0 @8.8
 8.700 R.volume cancel @8.7
 8.700 R.volume set 0.24 @8.7
 8.700 R.volume linear 0.23 @8.8
-8.700 R.am.depth cancel @8.7
-8.700 R.am.depth set 0 @8.7
-8.700 R.am.depth linear 0 @8.8
-8.700 R.am2.depth cancel @8.7
-8.700 R.am2.depth set 0 @8.7
-8.700 R.am2.depth linear 0 @8.8
 8.800 L.volume cancel @8.8
 8.800 L.volume set 0.28 @8.8
 8.800 L.volume linear 0.27 @8.9
-8.800 L.am.depth cancel @8.8
-8.800 L.am.depth set 0 @8.8
-8.800 L.am.depth linear 0 @8.9
-8.800 L.am2.depth cancel @8.8
-8.800 L.am2.depth set 0 @8.8
-8.800 L.am2.depth linear 0 @8.9
 8.800 R.volume cancel @8.8
 8.800 R.volume set 0.23 @8.8
 8.800 R.volume linear 0.22 @8.9
-8.800 R.am.depth cancel @8.8
-8.800 R.am.depth set 0 @8.8
-8.800 R.am.depth linear 0 @8.9
-8.800 R.am2.depth cancel @8.8
-8.800 R.am2.depth set 0 @8.8
-8.800 R.am2.depth linear 0 @8.9
 8.900 L.volume cancel @8.9
 8.900 L.volume set 0.27 @8.9
 8.900 L.volume linear 0.26 @9
-8.900 L.am.depth cancel @8.9
-8.900 L.am.depth set 0 @8.9
-8.900 L.am.depth linear 0 @9
-8.900 L.am2.depth cancel @8.9
-8.900 L.am2.depth set 0 @8.9
-8.900 L.am2.depth linear 0 @9
 8.900 R.volume cancel @8.9
 8.900 R.volume set 0.22 @8.9
 8.900 R.volume linear 0.21 @9
-8.900 R.am.depth cancel @8.9
-8.900 R.am.depth set 0 @8.9
-8.900 R.am.depth linear 0 @9
-8.900 R.am2.depth cancel @8.9
-8.900 R.am2.depth set 0 @8.9
-8.900 R.am2.depth linear 0 @9
 9.000 L.volume cancel @9
 9.000 L.volume set 0.26 @9
 9.000 L.volume linear 0.25 @9.1
-9.000 L.am.depth cancel @9
-9.000 L.am.depth set 0 @9
-9.000 L.am.depth linear 0 @9.1
-9.000 L.am2.depth cancel @9
-9.000 L.am2.depth set 0 @9
-9.000 L.am2.depth linear 0 @9.1
 9.000 R.volume cancel @9
 9.000 R.volume set 0.21 @9
 9.000 R.volume linear 0.2 @9.1
-9.000 R.am.depth cancel @9
-9.000 R.am.depth set 0 @9
-9.000 R.am.depth linear 0 @9.1
-9.000 R.am2.depth cancel @9
-9.000 R.am2.depth set 0 @9
-9.000 R.am2.depth linear 0 @9.1
 9.100 L.volume cancel @9.1
 9.100 L.volume set 0.25 @9.1
 9.100 L.volume linear 0.24 @9.2
-9.100 L.am.depth cancel @9.1
-9.100 L.am.depth set 0 @9.1
-9.100 L.am.depth linear 0 @9.2
-9.100 L.am2.depth cancel @9.1
-9.100 L.am2.depth set 0 @9.1
-9.100 L.am2.depth linear 0 @9.2
 9.100 R.volume cancel @9.1
 9.100 R.volume set 0.2 @9.1
 9.100 R.volume linear 0.19 @9.2
-9.100 R.am.depth cancel @9.1
-9.100 R.am.depth set 0 @9.1
-9.100 R.am.depth linear 0 @9.2
-9.100 R.am2.depth cancel @9.1
-9.100 R.am2.depth set 0 @9.1
-9.100 R.am2.depth linear 0 @9.2
 9.200 L.volume cancel @9.2
 9.200 L.volume set 0.24 @9.2
 9.200 L.volume linear 0.23 @9.3
-9.200 L.am.depth cancel @9.2
-9.200 L.am.depth set 0 @9.2
-9.200 L.am.depth linear 0 @9.3
-9.200 L.am2.depth cancel @9.2
-9.200 L.am2.depth set 0 @9.2
-9.200 L.am2.depth linear 0 @9.3
 9.200 R.volume cancel @9.2
 9.200 R.volume set 0.19 @9.2
 9.200 R.volume linear 0.18 @9.3
-9.200 R.am.depth cancel @9.2
-9.200 R.am.depth set 0 @9.2
-9.200 R.am.depth linear 0 @9.3
-9.200 R.am2.depth cancel @9.2
-9.200 R.am2.depth set 0 @9.2
-9.200 R.am2.depth linear 0 @9.3
 9.300 L.volume cancel @9.3
 9.300 L.volume set 0.23 @9.3
 9.300 L.volume linear 0.22 @9.4
-9.300 L.am.depth cancel @9.3
-9.300 L.am.depth set 0 @9.3
-9.300 L.am.depth linear 0 @9.4
-9.300 L.am2.depth cancel @9.3
-9.300 L.am2.depth set 0 @9.3
-9.300 L.am2.depth linear 0 @9.4
 9.300 R.volume cancel @9.3
 9.300 R.volume set 0.18 @9.3
 9.300 R.volume linear 0.17 @9.4
-9.300 R.am.depth cancel @9.3
-9.300 R.am.depth set 0 @9.3
-9.300 R.am.depth linear 0 @9.4
-9.300 R.am2.depth cancel @9.3
-9.300 R.am2.depth set 0 @9.3
-9.300 R.am2.depth linear 0 @9.4
 9.400 L.volume cancel @9.4
 9.400 L.volume set 0.22 @9.4
 9.400 L.volume linear 0.21 @9.5
-9.400 L.am.depth cancel @9.4
-9.400 L.am.depth set 0 @9.4
-9.400 L.am.depth linear 0 @9.5
-9.400 L.am2.depth cancel @9.4
-9.400 L.am2.depth set 0 @9.4
-9.400 L.am2.depth linear 0 @9.5
 9.400 R.volume cancel @9.4
 9.400 R.volume set 0.17 @9.4
 9.400 R.volume linear 0.16 @9.5
-9.400 R.am.depth cancel @9.4
-9.400 R.am.depth set 0 @9.4
-9.400 R.am.depth linear 0 @9.5
-9.400 R.am2.depth cancel @9.4
-9.400 R.am2.depth set 0 @9.4
-9.400 R.am2.depth linear 0 @9.5
 9.500 L.volume cancel @9.5
 9.500 L.volume set 0.21 @9.5
 9.500 L.volume linear 0.2 @9.6
-9.500 L.am.depth cancel @9.5
-9.500 L.am.depth set 0 @9.5
-9.500 L.am.depth linear 0 @9.6
-9.500 L.am2.depth cancel @9.5
-9.500 L.am2.depth set 0 @9.5
-9.500 L.am2.depth linear 0 @9.6
 9.500 R.volume cancel @9.5
 9.500 R.volume set 0.16 @9.5
 9.500 R.volume linear 0.15 @9.6
-9.500 R.am.depth cancel @9.5
-9.500 R.am.depth set 0 @9.5
-9.500 R.am.depth linear 0 @9.6
-9.500 R.am2.depth cancel @9.5
-9.500 R.am2.depth set 0 @9.5
-9.500 R.am2.depth linear 0 @9.6
 9.600 L.volume cancel @9.6
 9.600 L.volume set 0.2 @9.6
 9.600 L.volume linear 0.19 @9.7
-9.600 L.am.depth cancel @9.6
-9.600 L.am.depth set 0 @9.6
-9.600 L.am.depth linear 0 @9.7
-9.600 L.am2.depth cancel @9.6
-9.600 L.am2.depth set 0 @9.6
-9.600 L.am2.depth linear 0 @9.7
 9.600 R.volume cancel @9.6
 9.600 R.volume set 0.15 @9.6
 9.600 R.volume linear 0.14 @9.7
-9.600 R.am.depth cancel @9.6
-9.600 R.am.depth set 0 @9.6
-9.600 R.am.depth linear 0 @9.7
-9.600 R.am2.depth cancel @9.6
-9.600 R.am2.depth set 0 @9.6
-9.600 R.am2.depth linear 0 @9.7
 9.700 L.volume cancel @9.7
 9.700 L.volume set 0.19 @9.7
 9.700 L.volume linear 0.18 @9.8
-9.700 L.am.depth cancel @9.7
-9.700 L.am.depth set 0 @9.7
-9.700 L.am.depth linear 0 @9.8
-9.700 L.am2.depth cancel @9.7
-9.700 L.am2.depth set 0 @9.7
-9.700 L.am2.depth linear 0 @9.8
 9.700 R.volume cancel @9.7
 9.700 R.volume set 0.14 @9.7
 9.700 R.volume linear 0.13 @9.8
-9.700 R.am.depth cancel @9.7
-9.700 R.am.depth set 0 @9.7
-9.700 R.am.depth linear 0 @9.8
-9.700 R.am2.depth cancel @9.7
-9.700 R.am2.depth set 0 @9.7
-9.700 R.am2.depth linear 0 @9.8
 9.800 L.volume cancel @9.8
 9.800 L.volume set 0.18 @9.8
 9.800 L.volume linear 0.17 @9.9
-9.800 L.am.depth cancel @9.8
-9.800 L.am.depth set 0 @9.8
-9.800 L.am.depth linear 0 @9.9
-9.800 L.am2.depth cancel @9.8
-9.800 L.am2.depth set 0 @9.8
-9.800 L.am2.depth linear 0 @9.9
 9.800 R.volume cancel @9.8
 9.800 R.volume set 0.13 @9.8
 9.800 R.volume linear 0.12 @9.9
-9.800 R.am.depth cancel @9.8
-9.800 R.am.depth set 0 @9.8
-9.800 R.am.depth linear 0 @9.9
-9.800 R.am2.depth cancel @9.8
-9.800 R.am2.depth set 0 @9.8
-9.800 R.am2.depth linear 0 @9.9
 9.900 L.volume cancel @9.9
 9.900 L.volume set 0.17 @9.9
 9.900 L.volume linear 0.16 @10
-9.900 L.am.depth cancel @9.9
-9.900 L.am.depth set 0 @9.9
-9.900 L.am.depth linear 0 @10
-9.900 L.am2.depth cancel @9.9
-9.900 L.am2.depth set 0 @9.9
-9.900 L.am2.depth linear 0 @10
 9.900 R.volume cancel @9.9
 9.900 R.volume set 0.12 @9.9
 9.900 R.volume linear 0.11 @10
-9.900 R.am.depth cancel @9.9
-9.900 R.am.depth set 0 @9.9
-9.900 R.am.depth linear 0 @10
-9.900 R.am2.depth cancel @9.9
-9.900 R.am2.depth set 0 @9.9
-9.900 R.am2.depth linear 0 @10
 10.000 L.volume cancel @10
 10.000 L.volume set 0.16 @10
 10.000 L.volume linear 0.15 @10.1
-10.000 L.am.depth cancel @10
-10.000 L.am.depth set 0 @10
-10.000 L.am.depth linear 0 @10.1
-10.000 L.am2.depth cancel @10
-10.000 L.am2.depth set 0 @10
-10.000 L.am2.depth linear 0 @10.1
 10.000 R.volume cancel @10
 10.000 R.volume set 0.11 @10
 10.000 R.volume linear 0.1 @10.1
-10.000 R.am.depth cancel @10
-10.000 R.am.depth set 0 @10
-10.000 R.am.depth linear 0 @10.1
-10.000 R.am2.depth cancel @10
-10.000 R.am2.depth set 0 @10
-10.000 R.am2.depth linear 0 @10.1
 10.000 emit getRiderCount {"sessId":"reference2","driverToken":"token-ref"}
 10.100 L.volume cancel @10.1
 10.100 L.volume set 0.15 @10.1
 10.100 L.volume linear 0.14 @10.2
-10.100 L.am.depth cancel @10.1
-10.100 L.am.depth set 0 @10.1
-10.100 L.am.depth linear 0 @10.2
-10.100 L.am2.depth cancel @10.1
-10.100 L.am2.depth set 0 @10.1
-10.100 L.am2.depth linear 0 @10.2
 10.100 R.volume cancel @10.1
 10.100 R.volume set 0.1 @10.1
 10.100 R.volume linear 0.09 @10.2
-10.100 R.am.depth cancel @10.1
-10.100 R.am.depth set 0 @10.1
-10.100 R.am.depth linear 0 @10.2
-10.100 R.am2.depth cancel @10.1
-10.100 R.am2.depth set 0 @10.1
-10.100 R.am2.depth linear 0 @10.2
 10.200 L.volume cancel @10.2
 10.200 L.volume set 0.14 @10.2
 10.200 L.volume linear 0.13 @10.3
-10.200 L.am.depth cancel @10.2
-10.200 L.am.depth set 0 @10.2
-10.200 L.am.depth linear 0 @10.3
-10.200 L.am2.depth cancel @10.2
-10.200 L.am2.depth set 0 @10.2
-10.200 L.am2.depth linear 0 @10.3
 10.200 R.volume cancel @10.2
 10.200 R.volume set 0.09 @10.2
 10.200 R.volume linear 0.08 @10.3
-10.200 R.am.depth cancel @10.2
-10.200 R.am.depth set 0 @10.2
-10.200 R.am.depth linear 0 @10.3
-10.200 R.am2.depth cancel @10.2
-10.200 R.am2.depth set 0 @10.2
-10.200 R.am2.depth linear 0 @10.3
 10.300 L.volume cancel @10.3
 10.300 L.volume set 0.13 @10.3
 10.300 L.volume linear 0.12 @10.4
-10.300 L.am.depth cancel @10.3
-10.300 L.am.depth set 0 @10.3
-10.300 L.am.depth linear 0 @10.4
-10.300 L.am2.depth cancel @10.3
-10.300 L.am2.depth set 0 @10.3
-10.300 L.am2.depth linear 0 @10.4
 10.300 R.volume cancel @10.3
 10.300 R.volume set 0.08 @10.3
 10.300 R.volume linear 0.07 @10.4
-10.300 R.am.depth cancel @10.3
-10.300 R.am.depth set 0 @10.3
-10.300 R.am.depth linear 0 @10.4
-10.300 R.am2.depth cancel @10.3
-10.300 R.am2.depth set 0 @10.3
-10.300 R.am2.depth linear 0 @10.4
 10.400 L.volume cancel @10.4
 10.400 L.volume set 0.12 @10.4
 10.400 L.volume linear 0.11 @10.5
-10.400 L.am.depth cancel @10.4
-10.400 L.am.depth set 0 @10.4
-10.400 L.am.depth linear 0 @10.5
-10.400 L.am2.depth cancel @10.4
-10.400 L.am2.depth set 0 @10.4
-10.400 L.am2.depth linear 0 @10.5
 10.400 R.volume cancel @10.4
 10.400 R.volume set 0.07 @10.4
 10.400 R.volume linear 0.06 @10.5
-10.400 R.am.depth cancel @10.4
-10.400 R.am.depth set 0 @10.4
-10.400 R.am.depth linear 0 @10.5
-10.400 R.am2.depth cancel @10.4
-10.400 R.am2.depth set 0 @10.4
-10.400 R.am2.depth linear 0 @10.5
 10.500 L.volume cancel @10.5
 10.500 L.volume set 0.11 @10.5
 10.500 L.volume linear 0.1 @10.6
-10.500 L.am.depth cancel @10.5
-10.500 L.am.depth set 0 @10.5
-10.500 L.am.depth linear 0 @10.6
-10.500 L.am2.depth cancel @10.5
-10.500 L.am2.depth set 0 @10.5
-10.500 L.am2.depth linear 0 @10.6
 10.500 R.volume cancel @10.5
 10.500 R.volume set 0.06 @10.5
 10.500 R.volume linear 0.05 @10.6
-10.500 R.am.depth cancel @10.5
-10.500 R.am.depth set 0 @10.5
-10.500 R.am.depth linear 0 @10.6
-10.500 R.am2.depth cancel @10.5
-10.500 R.am2.depth set 0 @10.5
-10.500 R.am2.depth linear 0 @10.6
 --- play
 10.500 L.volume cancel @10.5
 10.500 L.volume set 0.11 @10.5
 10.500 L.volume linear 0.1 @11
 10.500 L.am.depth cancel @10.5
 10.500 L.am.depth set 0 @10.5
-10.500 L.am.depth linear 0 @11
+10.500 L.am.depth linear 0 @10.5
 10.500 L.am2.depth cancel @10.5
 10.500 L.am2.depth set 0 @10.5
-10.500 L.am2.depth linear 0 @11
+10.500 L.am2.depth linear 0 @10.5
 10.500 L.freq set 600 @10.5
 10.500 L.fm.depth linear 0 @10.5
 10.500 L.osc stop @21
@@ -1584,16 +984,16 @@
 10.500 L.envelope.gain cancel @10.5
 10.500 L.envelope.gain set 1 @10.5
 10.500 L.envelope.gain linear 1 @10.6
-10.500 emit left {"sessId":"reference2","driverToken":"token-ref","active":true,"volume":10,"freq":600,"amType":"none","amDepth":10,"amFreq":0,"amType2":"none","amDepth2":10,"amFreq2":0,"fmType":"none","fmDepth":10,"fmFreq":0,"rampTarget":30,"rampRate":10,"freqRampRate":0,"tOn":0.1,"tOff":0,"tAtt":0.1}
+10.500 emit left {"sessId":"reference2","driverToken":"token-ref","active":true,"volume":10,"freq":600,"amType":"none","amDepth":10,"amFreq":0,"amType2":"none","amDepth2":10,"amFreq2":0,"fmType":"none","fmDepth":10,"fmFreq":0,"rampTarget":30,"rampRate":10,"freqRampRate":0,"tOn":0.1,"tOff":0,"tAtt":0.1,"amFollowsRamp":true}
 10.500 R.volume cancel @10.5
 10.500 R.volume set 0.06 @10.5
 10.500 R.volume linear 0.05 @11
 10.500 R.am.depth cancel @10.5
 10.500 R.am.depth set 0 @10.5
-10.500 R.am.depth linear 0 @11
+10.500 R.am.depth linear 0 @10.5
 10.500 R.am2.depth cancel @10.5
 10.500 R.am2.depth set 0 @10.5
-10.500 R.am2.depth linear 0 @11
+10.500 R.am2.depth linear 0 @10.5
 10.500 R.freq set 1500 @10.5
 10.500 R.fm.depth linear 0 @10.5
 10.500 R.osc stop @21
@@ -1605,7 +1005,7 @@
 10.500 R.envelope.gain cancel @10.5
 10.500 R.envelope.gain set 1 @10.5
 10.500 R.envelope.gain linear 1 @10.6
-10.500 emit right {"sessId":"reference2","driverToken":"token-ref","active":true,"volume":5,"freq":1500,"amType":"none","amDepth":10,"amFreq":0,"amType2":"none","amDepth2":10,"amFreq2":0,"fmType":"none","fmDepth":10,"fmFreq":0,"rampTarget":25,"rampRate":10,"freqRampRate":0,"tOn":0.1,"tOff":0,"tAtt":0.1}
+10.500 emit right {"sessId":"reference2","driverToken":"token-ref","active":true,"volume":5,"freq":1500,"amType":"none","amDepth":10,"amFreq":0,"amType2":"none","amDepth2":10,"amFreq2":0,"fmType":"none","fmDepth":10,"fmFreq":0,"rampTarget":25,"rampRate":10,"freqRampRate":0,"tOn":0.1,"tOff":0,"tAtt":0.1,"amFollowsRamp":true}
 10.600 L.volume cancel @10.6
 10.600 L.volume set 0.108 @10.6
 10.600 L.volume linear 0.11 @10.7
@@ -2033,447 +1433,153 @@
 12.800 L.volume cancel @12.8
 12.800 L.volume set 0.33 @12.8
 12.800 L.volume linear 0.59 @12.9
-12.800 L.am.depth cancel @12.8
-12.800 L.am.depth set 0 @12.8
-12.800 L.am.depth linear 0 @12.9
-12.800 L.am2.depth cancel @12.8
-12.800 L.am2.depth set 0 @12.8
-12.800 L.am2.depth linear 0 @12.9
 12.800 R.volume cancel @12.8
 12.800 R.volume set 0.25 @12.8
 12.800 R.volume linear 0.24 @12.9
-12.800 R.am.depth cancel @12.8
-12.800 R.am.depth set 0 @12.8
-12.800 R.am.depth linear 0 @12.9
-12.800 R.am2.depth cancel @12.8
-12.800 R.am2.depth set 0 @12.8
-12.800 R.am2.depth linear 0 @12.9
 12.900 L.volume cancel @12.9
 12.900 L.volume set 0.59 @12.9
 12.900 L.volume linear 0.58 @13
-12.900 L.am.depth cancel @12.9
-12.900 L.am.depth set 0 @12.9
-12.900 L.am.depth linear 0 @13
-12.900 L.am2.depth cancel @12.9
-12.900 L.am2.depth set 0 @12.9
-12.900 L.am2.depth linear 0 @13
 12.900 R.volume cancel @12.9
 12.900 R.volume set 0.24 @12.9
 12.900 R.volume linear 0.23 @13
-12.900 R.am.depth cancel @12.9
-12.900 R.am.depth set 0 @12.9
-12.900 R.am.depth linear 0 @13
-12.900 R.am2.depth cancel @12.9
-12.900 R.am2.depth set 0 @12.9
-12.900 R.am2.depth linear 0 @13
 13.000 L.volume cancel @13
 13.000 L.volume set 0.58 @13
 13.000 L.volume linear 0.57 @13.1
-13.000 L.am.depth cancel @13
-13.000 L.am.depth set 0 @13
-13.000 L.am.depth linear 0 @13.1
-13.000 L.am2.depth cancel @13
-13.000 L.am2.depth set 0 @13
-13.000 L.am2.depth linear 0 @13.1
 13.000 R.volume cancel @13
 13.000 R.volume set 0.23 @13
 13.000 R.volume linear 0.22 @13.1
-13.000 R.am.depth cancel @13
-13.000 R.am.depth set 0 @13
-13.000 R.am.depth linear 0 @13.1
-13.000 R.am2.depth cancel @13
-13.000 R.am2.depth set 0 @13
-13.000 R.am2.depth linear 0 @13.1
 13.100 L.volume cancel @13.1
 13.100 L.volume set 0.57 @13.1
 13.100 L.volume linear 0.56 @13.2
-13.100 L.am.depth cancel @13.1
-13.100 L.am.depth set 0 @13.1
-13.100 L.am.depth linear 0 @13.2
-13.100 L.am2.depth cancel @13.1
-13.100 L.am2.depth set 0 @13.1
-13.100 L.am2.depth linear 0 @13.2
 13.100 R.volume cancel @13.1
 13.100 R.volume set 0.22 @13.1
 13.100 R.volume linear 0.21 @13.2
-13.100 R.am.depth cancel @13.1
-13.100 R.am.depth set 0 @13.1
-13.100 R.am.depth linear 0 @13.2
-13.100 R.am2.depth cancel @13.1
-13.100 R.am2.depth set 0 @13.1
-13.100 R.am2.depth linear 0 @13.2
 13.200 L.volume cancel @13.2
 13.200 L.volume set 0.56 @13.2
 13.200 L.volume linear 0.55 @13.3
-13.200 L.am.depth cancel @13.2
-13.200 L.am.depth set 0 @13.2
-13.200 L.am.depth linear 0 @13.3
-13.200 L.am2.depth cancel @13.2
-13.200 L.am2.depth set 0 @13.2
-13.200 L.am2.depth linear 0 @13.3
 13.200 R.volume cancel @13.2
 13.200 R.volume set 0.21 @13.2
 13.200 R.volume linear 0.2 @13.3
-13.200 R.am.depth cancel @13.2
-13.200 R.am.depth set 0 @13.2
-13.200 R.am.depth linear 0 @13.3
-13.200 R.am2.depth cancel @13.2
-13.200 R.am2.depth set 0 @13.2
-13.200 R.am2.depth linear 0 @13.3
 13.300 L.volume cancel @13.3
 13.300 L.volume set 0.55 @13.3
 13.300 L.volume linear 0.54 @13.4
-13.300 L.am.depth cancel @13.3
-13.300 L.am.depth set 0 @13.3
-13.300 L.am.depth linear 0 @13.4
-13.300 L.am2.depth cancel @13.3
-13.300 L.am2.depth set 0 @13.3
-13.300 L.am2.depth linear 0 @13.4
 13.300 R.volume cancel @13.3
 13.300 R.volume set 0.2 @13.3
 13.300 R.volume linear 0.19 @13.4
-13.300 R.am.depth cancel @13.3
-13.300 R.am.depth set 0 @13.3
-13.300 R.am.depth linear 0 @13.4
-13.300 R.am2.depth cancel @13.3
-13.300 R.am2.depth set 0 @13.3
-13.300 R.am2.depth linear 0 @13.4
 13.400 L.volume cancel @13.4
 13.400 L.volume set 0.54 @13.4
 13.400 L.volume linear 0.53 @13.5
-13.400 L.am.depth cancel @13.4
-13.400 L.am.depth set 0 @13.4
-13.400 L.am.depth linear 0 @13.5
-13.400 L.am2.depth cancel @13.4
-13.400 L.am2.depth set 0 @13.4
-13.400 L.am2.depth linear 0 @13.5
 13.400 R.volume cancel @13.4
 13.400 R.volume set 0.19 @13.4
 13.400 R.volume linear 0.18 @13.5
-13.400 R.am.depth cancel @13.4
-13.400 R.am.depth set 0 @13.4
-13.400 R.am.depth linear 0 @13.5
-13.400 R.am2.depth cancel @13.4
-13.400 R.am2.depth set 0 @13.4
-13.400 R.am2.depth linear 0 @13.5
 13.500 L.volume cancel @13.5
 13.500 L.volume set 0.53 @13.5
 13.500 L.volume linear 0.52 @13.6
-13.500 L.am.depth cancel @13.5
-13.500 L.am.depth set 0 @13.5
-13.500 L.am.depth linear 0 @13.6
-13.500 L.am2.depth cancel @13.5
-13.500 L.am2.depth set 0 @13.5
-13.500 L.am2.depth linear 0 @13.6
 13.500 R.volume cancel @13.5
 13.500 R.volume set 0.18 @13.5
 13.500 R.volume linear 0.17 @13.6
-13.500 R.am.depth cancel @13.5
-13.500 R.am.depth set 0 @13.5
-13.500 R.am.depth linear 0 @13.6
-13.500 R.am2.depth cancel @13.5
-13.500 R.am2.depth set 0 @13.5
-13.500 R.am2.depth linear 0 @13.6
 13.600 L.volume cancel @13.6
 13.600 L.volume set 0.52 @13.6
 13.600 L.volume linear 0.51 @13.7
-13.600 L.am.depth cancel @13.6
-13.600 L.am.depth set 0 @13.6
-13.600 L.am.depth linear 0 @13.7
-13.600 L.am2.depth cancel @13.6
-13.600 L.am2.depth set 0 @13.6
-13.600 L.am2.depth linear 0 @13.7
 13.600 R.volume cancel @13.6
 13.600 R.volume set 0.17 @13.6
 13.600 R.volume linear 0.16 @13.7
-13.600 R.am.depth cancel @13.6
-13.600 R.am.depth set 0 @13.6
-13.600 R.am.depth linear 0 @13.7
-13.600 R.am2.depth cancel @13.6
-13.600 R.am2.depth set 0 @13.6
-13.600 R.am2.depth linear 0 @13.7
 13.700 L.volume cancel @13.7
 13.700 L.volume set 0.51 @13.7
 13.700 L.volume linear 0.5 @13.8
-13.700 L.am.depth cancel @13.7
-13.700 L.am.depth set 0 @13.7
-13.700 L.am.depth linear 0 @13.8
-13.700 L.am2.depth cancel @13.7
-13.700 L.am2.depth set 0 @13.7
-13.700 L.am2.depth linear 0 @13.8
 13.700 R.volume cancel @13.7
 13.700 R.volume set 0.16 @13.7
 13.700 R.volume linear 0.15 @13.8
-13.700 R.am.depth cancel @13.7
-13.700 R.am.depth set 0 @13.7
-13.700 R.am.depth linear 0 @13.8
-13.700 R.am2.depth cancel @13.7
-13.700 R.am2.depth set 0 @13.7
-13.700 R.am2.depth linear 0 @13.8
 13.800 L.volume cancel @13.8
 13.800 L.volume set 0.5 @13.8
 13.800 L.volume linear 0.49 @13.9
-13.800 L.am.depth cancel @13.8
-13.800 L.am.depth set 0 @13.8
-13.800 L.am.depth linear 0 @13.9
-13.800 L.am2.depth cancel @13.8
-13.800 L.am2.depth set 0 @13.8
-13.800 L.am2.depth linear 0 @13.9
 13.800 R.volume cancel @13.8
 13.800 R.volume set 0.15 @13.8
 13.800 R.volume linear 0.14 @13.9
-13.800 R.am.depth cancel @13.8
-13.800 R.am.depth set 0 @13.8
-13.800 R.am.depth linear 0 @13.9
-13.800 R.am2.depth cancel @13.8
-13.800 R.am2.depth set 0 @13.8
-13.800 R.am2.depth linear 0 @13.9
 13.900 L.volume cancel @13.9
 13.900 L.volume set 0.49 @13.9
 13.900 L.volume linear 0.48 @14
-13.900 L.am.depth cancel @13.9
-13.900 L.am.depth set 0 @13.9
-13.900 L.am.depth linear 0 @14
-13.900 L.am2.depth cancel @13.9
-13.900 L.am2.depth set 0 @13.9
-13.900 L.am2.depth linear 0 @14
 13.900 R.volume cancel @13.9
 13.900 R.volume set 0.14 @13.9
 13.900 R.volume linear 0.13 @14
-13.900 R.am.depth cancel @13.9
-13.900 R.am.depth set 0 @13.9
-13.900 R.am.depth linear 0 @14
-13.900 R.am2.depth cancel @13.9
-13.900 R.am2.depth set 0 @13.9
-13.900 R.am2.depth linear 0 @14
 14.000 L.volume cancel @14
 14.000 L.volume set 0.48 @14
 14.000 L.volume linear 0.47 @14.1
-14.000 L.am.depth cancel @14
-14.000 L.am.depth set 0 @14
-14.000 L.am.depth linear 0 @14.1
-14.000 L.am2.depth cancel @14
-14.000 L.am2.depth set 0 @14
-14.000 L.am2.depth linear 0 @14.1
 14.000 R.volume cancel @14
 14.000 R.volume set 0.13 @14
 14.000 R.volume linear 0.12 @14.1
-14.000 R.am.depth cancel @14
-14.000 R.am.depth set 0 @14
-14.000 R.am.depth linear 0 @14.1
-14.000 R.am2.depth cancel @14
-14.000 R.am2.depth set 0 @14
-14.000 R.am2.depth linear 0 @14.1
 14.100 L.volume cancel @14.1
 14.100 L.volume set 0.47 @14.1
 14.100 L.volume linear 0.46 @14.2
-14.100 L.am.depth cancel @14.1
-14.100 L.am.depth set 0 @14.1
-14.100 L.am.depth linear 0 @14.2
-14.100 L.am2.depth cancel @14.1
-14.100 L.am2.depth set 0 @14.1
-14.100 L.am2.depth linear 0 @14.2
 14.100 R.volume cancel @14.1
 14.100 R.volume set 0.12 @14.1
 14.100 R.volume linear 0.11 @14.2
-14.100 R.am.depth cancel @14.1
-14.100 R.am.depth set 0 @14.1
-14.100 R.am.depth linear 0 @14.2
-14.100 R.am2.depth cancel @14.1
-14.100 R.am2.depth set 0 @14.1
-14.100 R.am2.depth linear 0 @14.2
 14.200 L.volume cancel @14.2
 14.200 L.volume set 0.46 @14.2
 14.200 L.volume linear 0.45 @14.3
-14.200 L.am.depth cancel @14.2
-14.200 L.am.depth set 0 @14.2
-14.200 L.am.depth linear 0 @14.3
-14.200 L.am2.depth cancel @14.2
-14.200 L.am2.depth set 0 @14.2
-14.200 L.am2.depth linear 0 @14.3
 14.200 R.volume cancel @14.2
 14.200 R.volume set 0.11 @14.2
 14.200 R.volume linear 0.1 @14.3
-14.200 R.am.depth cancel @14.2
-14.200 R.am.depth set 0 @14.2
-14.200 R.am.depth linear 0 @14.3
-14.200 R.am2.depth cancel @14.2
-14.200 R.am2.depth set 0 @14.2
-14.200 R.am2.depth linear 0 @14.3
 14.300 L.volume cancel @14.3
 14.300 L.volume set 0.45 @14.3
 14.300 L.volume linear 0.44 @14.4
-14.300 L.am.depth cancel @14.3
-14.300 L.am.depth set 0 @14.3
-14.300 L.am.depth linear 0 @14.4
-14.300 L.am2.depth cancel @14.3
-14.300 L.am2.depth set 0 @14.3
-14.300 L.am2.depth linear 0 @14.4
 14.300 R.volume cancel @14.3
 14.300 R.volume set 0.1 @14.3
 14.300 R.volume linear 0.09 @14.4
-14.300 R.am.depth cancel @14.3
-14.300 R.am.depth set 0 @14.3
-14.300 R.am.depth linear 0 @14.4
-14.300 R.am2.depth cancel @14.3
-14.300 R.am2.depth set 0 @14.3
-14.300 R.am2.depth linear 0 @14.4
 14.400 L.volume cancel @14.4
 14.400 L.volume set 0.44 @14.4
 14.400 L.volume linear 0.43 @14.5
-14.400 L.am.depth cancel @14.4
-14.400 L.am.depth set 0 @14.4
-14.400 L.am.depth linear 0 @14.5
-14.400 L.am2.depth cancel @14.4
-14.400 L.am2.depth set 0 @14.4
-14.400 L.am2.depth linear 0 @14.5
 14.400 R.volume cancel @14.4
 14.400 R.volume set 0.09 @14.4
 14.400 R.volume linear 0.08 @14.5
-14.400 R.am.depth cancel @14.4
-14.400 R.am.depth set 0 @14.4
-14.400 R.am.depth linear 0 @14.5
-14.400 R.am2.depth cancel @14.4
-14.400 R.am2.depth set 0 @14.4
-14.400 R.am2.depth linear 0 @14.5
 14.500 L.volume cancel @14.5
 14.500 L.volume set 0.43 @14.5
 14.500 L.volume linear 0.42 @14.6
-14.500 L.am.depth cancel @14.5
-14.500 L.am.depth set 0 @14.5
-14.500 L.am.depth linear 0 @14.6
-14.500 L.am2.depth cancel @14.5
-14.500 L.am2.depth set 0 @14.5
-14.500 L.am2.depth linear 0 @14.6
 14.500 R.volume cancel @14.5
 14.500 R.volume set 0.08 @14.5
 14.500 R.volume linear 0.07 @14.6
-14.500 R.am.depth cancel @14.5
-14.500 R.am.depth set 0 @14.5
-14.500 R.am.depth linear 0 @14.6
-14.500 R.am2.depth cancel @14.5
-14.500 R.am2.depth set 0 @14.5
-14.500 R.am2.depth linear 0 @14.6
 --- cancel the script
 14.500 emit setFilePlaying {"sessId":"reference2","driverToken":"token-ref","filePlaying":"","fileDriver":"","duration":0}
 14.600 L.volume cancel @14.6
 14.600 L.volume set 0.42 @14.6
 14.600 L.volume linear 0.41 @14.7
-14.600 L.am.depth cancel @14.6
-14.600 L.am.depth set 0 @14.6
-14.600 L.am.depth linear 0 @14.7
-14.600 L.am2.depth cancel @14.6
-14.600 L.am2.depth set 0 @14.6
-14.600 L.am2.depth linear 0 @14.7
 14.600 R.volume cancel @14.6
 14.600 R.volume set 0.07 @14.6
 14.600 R.volume linear 0.06 @14.7
-14.600 R.am.depth cancel @14.6
-14.600 R.am.depth set 0 @14.6
-14.600 R.am.depth linear 0 @14.7
-14.600 R.am2.depth cancel @14.6
-14.600 R.am2.depth set 0 @14.6
-14.600 R.am2.depth linear 0 @14.7
 14.700 L.volume cancel @14.7
 14.700 L.volume set 0.41 @14.7
 14.700 L.volume linear 0.4 @14.8
-14.700 L.am.depth cancel @14.7
-14.700 L.am.depth set 0 @14.7
-14.700 L.am.depth linear 0 @14.8
-14.700 L.am2.depth cancel @14.7
-14.700 L.am2.depth set 0 @14.7
-14.700 L.am2.depth linear 0 @14.8
 14.700 R.volume cancel @14.7
 14.700 R.volume set 0.06 @14.7
 14.700 R.volume linear 0.05 @14.8
-14.700 R.am.depth cancel @14.7
-14.700 R.am.depth set 0 @14.7
-14.700 R.am.depth linear 0 @14.8
-14.700 R.am2.depth cancel @14.7
-14.700 R.am2.depth set 0 @14.7
-14.700 R.am2.depth linear 0 @14.8
 14.800 L.volume cancel @14.8
 14.800 L.volume set 0.4 @14.8
 14.800 L.volume linear 0.39 @14.9
-14.800 L.am.depth cancel @14.8
-14.800 L.am.depth set 0 @14.8
-14.800 L.am.depth linear 0 @14.9
-14.800 L.am2.depth cancel @14.8
-14.800 L.am2.depth set 0 @14.8
-14.800 L.am2.depth linear 0 @14.9
 14.800 R.volume cancel @14.8
 14.800 R.volume set 0.05 @14.8
 14.800 R.volume linear 0.04 @14.9
-14.800 R.am.depth cancel @14.8
-14.800 R.am.depth set 0 @14.8
-14.800 R.am.depth linear 0 @14.9
-14.800 R.am2.depth cancel @14.8
-14.800 R.am2.depth set 0 @14.8
-14.800 R.am2.depth linear 0 @14.9
 14.900 L.volume cancel @14.9
 14.900 L.volume set 0.39 @14.9
 14.900 L.volume linear 0.38 @15
-14.900 L.am.depth cancel @14.9
-14.900 L.am.depth set 0 @14.9
-14.900 L.am.depth linear 0 @15
-14.900 L.am2.depth cancel @14.9
-14.900 L.am2.depth set 0 @14.9
-14.900 L.am2.depth linear 0 @15
 14.900 R.volume cancel @14.9
 14.900 R.volume set 0.04 @14.9
 14.900 R.volume linear 0.03 @15
-14.900 R.am.depth cancel @14.9
-14.900 R.am.depth set 0 @14.9
-14.900 R.am.depth linear 0 @15
-14.900 R.am2.depth cancel @14.9
-14.900 R.am2.depth set 0 @14.9
-14.900 R.am2.depth linear 0 @15
 15.000 L.volume cancel @15
 15.000 L.volume set 0.38 @15
 15.000 L.volume linear 0.37 @15.1
-15.000 L.am.depth cancel @15
-15.000 L.am.depth set 0 @15
-15.000 L.am.depth linear 0 @15.1
-15.000 L.am2.depth cancel @15
-15.000 L.am2.depth set 0 @15
-15.000 L.am2.depth linear 0 @15.1
 15.000 R.volume cancel @15
 15.000 R.volume set 0.03 @15
 15.000 R.volume linear 0.02 @15.1
-15.000 R.am.depth cancel @15
-15.000 R.am.depth set 0 @15
-15.000 R.am.depth linear 0 @15.1
-15.000 R.am2.depth cancel @15
-15.000 R.am2.depth set 0 @15
-15.000 R.am2.depth linear 0 @15.1
 15.000 emit getRiderCount {"sessId":"reference2","driverToken":"token-ref"}
 15.100 L.volume cancel @15.1
 15.100 L.volume set 0.37 @15.1
 15.100 L.volume linear 0.36 @15.2
-15.100 L.am.depth cancel @15.1
-15.100 L.am.depth set 0 @15.1
-15.100 L.am.depth linear 0 @15.2
-15.100 L.am2.depth cancel @15.1
-15.100 L.am2.depth set 0 @15.1
-15.100 L.am2.depth linear 0 @15.2
 15.100 R.volume cancel @15.1
 15.100 R.volume set 0.02 @15.1
 15.100 R.volume linear 0.01 @15.2
-15.100 R.am.depth cancel @15.1
-15.100 R.am.depth set 0 @15.1
-15.100 R.am.depth linear 0 @15.2
-15.100 R.am2.depth cancel @15.1
-15.100 R.am2.depth set 0 @15.1
-15.100 R.am2.depth linear 0 @15.2
 15.200 L.volume cancel @15.2
 15.200 L.volume set 0.36 @15.2
 15.200 L.volume linear 0.35 @15.3
-15.200 L.am.depth cancel @15.2
-15.200 L.am.depth set 0 @15.2
-15.200 L.am.depth linear 0 @15.3
-15.200 L.am2.depth cancel @15.2
-15.200 L.am2.depth set 0 @15.2
-15.200 L.am2.depth linear 0 @15.3
 15.200 R.volume cancel @15.2
 15.200 R.volume set 0.01 @15.2
 15.200 R.volume linear 0 @15.25
@@ -2484,27 +1590,9 @@
 15.300 L.volume cancel @15.3
 15.300 L.volume set 0.35 @15.3
 15.300 L.volume linear 0.34 @15.4
-15.300 L.am.depth cancel @15.3
-15.300 L.am.depth set 0 @15.3
-15.300 L.am.depth linear 0 @15.4
-15.300 L.am2.depth cancel @15.3
-15.300 L.am2.depth set 0 @15.3
-15.300 L.am2.depth linear 0 @15.4
 15.400 L.volume cancel @15.4
 15.400 L.volume set 0.34 @15.4
 15.400 L.volume linear 0.33 @15.5
-15.400 L.am.depth cancel @15.4
-15.400 L.am.depth set 0 @15.4
-15.400 L.am.depth linear 0 @15.5
-15.400 L.am2.depth cancel @15.4
-15.400 L.am2.depth set 0 @15.4
-15.400 L.am2.depth linear 0 @15.5
 15.500 L.volume cancel @15.5
 15.500 L.volume set 0.33 @15.5
 15.500 L.volume linear 0.32 @15.6
-15.500 L.am.depth cancel @15.5
-15.500 L.am.depth set 0 @15.5
-15.500 L.am.depth linear 0 @15.6
-15.500 L.am2.depth cancel @15.5
-15.500 L.am2.depth set 0 @15.5
-15.500 L.am2.depth linear 0 @15.6

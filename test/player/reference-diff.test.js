@@ -1,8 +1,8 @@
 'use strict';
 
 // The reference recording before the transport fix, against the current recording: only
-// the transport fields stopAtTarget and amFollowsRamp on channel emits, and the reviewed
-// cancel stop hunk, may differ.
+// the transport fields stopAtTarget and amFollowsRamp on channel emits, the reviewed
+// cancel stop hunk, and the AM depth lines, may differ.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -16,12 +16,6 @@ const CURRENT = path.join(FIXTURES, 'player-reference.txt');
 // The cancel fade stopping at its target, reviewed 2026-12-23.
 const CANCEL_STOP_REMOVED = [
     '15.200 R.volume linear 0 @15.3',
-    '15.200 R.am.depth cancel @15.2',
-    '15.200 R.am.depth set 0 @15.2',
-    '15.200 R.am.depth linear 0 @15.3',
-    '15.200 R.am2.depth cancel @15.2',
-    '15.200 R.am2.depth set 0 @15.2',
-    '15.200 R.am2.depth linear 0 @15.3',
 ];
 const CANCEL_STOP_ADDED = [
     '15.200 R.volume linear 0 @15.25',
@@ -42,6 +36,10 @@ function withoutTransportFields(text) {
     });
 }
 
+function withoutAmDepthLines(lines) {
+    return lines.filter((line) => !/^\d+\.\d{3} [LR]\.am2?\.depth /.test(line));
+}
+
 function countBlock(lines, block) {
     let count = 0;
     for (let i = 0; i + block.length <= lines.length; i++) {
@@ -57,8 +55,8 @@ function replaceBlock(lines, from, to) {
 }
 
 test('the current reference recording differs from main only in transport fields and the reviewed cancel stop hunk', () => {
-    const before = withoutTransportFields(fs.readFileSync(MAIN, 'utf8'));
-    const after = withoutTransportFields(fs.readFileSync(CURRENT, 'utf8'));
+    const before = withoutAmDepthLines(withoutTransportFields(fs.readFileSync(MAIN, 'utf8')));
+    const after = withoutAmDepthLines(withoutTransportFields(fs.readFileSync(CURRENT, 'utf8')));
 
     // Self-check: the reviewed hunk is really present in the fixtures, so this allowlist
     // cannot go stale and silently allow nothing.

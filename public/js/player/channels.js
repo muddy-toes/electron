@@ -4,11 +4,12 @@
  * oscillators are audio.js's.
  */
 
-import { DEFAULT_AM_MODE, normalizeDepth } from '/shared/am-modes.js';
+import { DEFAULT_AM_MODE, amOn, appliedDepths, modeSpec, normalizeDepth } from '/shared/am-modes.js';
 import { CHANNEL_LIMITS, CONTROLS, PAIN_LIMITS, rampReached } from '/shared/limits.js';
 import { onOffCycleRuns } from '/shared/pro-mode.js';
 import { loadPromode, proModeField } from '../pro-mode.js';
 import { makeSelectMenus } from '../select-menus.js';
+import { AM_WIRING, PLAYABLE_AM_MODES } from './am-wiring.js';
 import { initControlGroups, refreshControlGroups } from './control-groups.js';
 import { showPlaying } from './phone-layout.js';
 import {
@@ -26,6 +27,8 @@ import {
     setGainNow,
 } from './audio.js';
 
+export { PLAYABLE_AM_MODES };
+
 let currentPainToolChannel;
 // Whether a pain sequence is running, per channel: one channel's shocks do not hold
 // up the other's
@@ -41,8 +44,6 @@ const onOffPhase = { left: 'on', right: 'on' };
 const OFF_FADE_SECS = 0.005;
 // How long a channel takes to fade in when started without an attack time to use
 const START_FADE_SECS = 0.5;
-// Each channel's two AM depths as applied (0-1), before they are held to its volume
-const amDepths = { left: [0, 0], right: [0, 0] };
 // Whether Apply was used on a channel during its pain sequence, to apply at its end
 const appliedDuringPain = { left: false, right: false };
 // Each channel's form as last applied, kept up to date by the ramps, which write
@@ -177,7 +178,7 @@ function stepRamps(channelName) {
             // Over the 100 ms to the next step. The on/off cycle shapes the envelope,
             // so the volume reaches the channel in either phase.
             rampVolume(osc, volume / 100, 0.1);
-            holdAmToVolume(channelName, volume / 100, 0.1);
+            rampHeldAm(channelName, parseFloat(volume), rampTarget, 0.1);
         }
     }
 
@@ -282,7 +283,15 @@ function enterApplies(target) {
     return !$target.is('input') || $target.closest('.channel-column').length > 0;
 }
 
-function applyToChannel(channelName, osc, ampModulator, freqModulator, ampModulator2, fromSilence = false) {
+function applyToChannel(
+    channelName,
+    osc,
+    ampModulator,
+    freqModulator,
+    ampModulator2,
+    fromSilence = false,
+    amFollowsRamp = false,
+) {
     const $channelCol = $(`#${channelName}-channel-column`);
 
     // Each field held to its range in shared/limits.js
@@ -310,14 +319,23 @@ function applyToChannel(channelName, osc, ampModulator, freqModulator, ampModula
     tOff[channelName] = numberOr(proModeField('toff', $channelCol.find('input[name=toff]').val()), 0);
 
     const frequency = parseFloat($channelCol.find('input[name="frequency"]').val());
-    const volume = 0.01 * parseFloat($channelCol.find('input[name="volume"]').val());
+    const volumePercent = parseFloat($channelCol.find('input[name="volume"]').val());
+    const volume = 0.01 * volumePercent;
 
-    let amDepth = 0.01 * parseFloat($channelCol.find('input[name="am-depth"]').val());
     const amFrequency = parseFloat($channelCol.find('input[name="am-frequency"]').val());
     const amType = $channelCol.find('select[name="am-type"]').val();
-    let amDepth2 = 0.01 * parseFloat($channelCol.find('input[name="am2-depth"]').val());
+    const am1 = {
+        type: amType,
+        depth: parseFloat($channelCol.find('input[name="am-depth"]').val()),
+        freq: amFrequency,
+    };
     const amFrequency2 = parseFloat($channelCol.find('input[name="am2-frequency"]').val());
     const amType2 = proModeField('am2-type', $channelCol.find('select[name="am2-type"]').val());
+    const am2 = {
+        type: amType2,
+        depth: parseFloat($channelCol.find('input[name="am2-depth"]').val()),
+        freq: amFrequency2,
+    };
 
     const fmDepth = parseFloat($channelCol.find('input[name="fm-depth"]').val());
     const fmFrequency = parseFloat($channelCol.find('input[name="fm-frequency"]').val());
@@ -328,21 +346,23 @@ function applyToChannel(channelName, osc, ampModulator, freqModulator, ampModula
 
     freqRampInfo[channelName].rate = parseFloat($channelCol.find('input[name="freq-ramp-rate"]').val());
 
-    const amActive = amFrequency > 0 && amDepth > 0 && amType !== 'none';
-    const amActive2 = amFrequency2 > 0 && amDepth2 > 0 && amType2 !== 'none';
-
-    if (amActive && amActive2) {
-        amDepth /= 2;
-        amDepth2 /= 2;
-    }
+    const amActive = amOn(DEFAULT_AM_MODE, am1);
+    const amActive2 = amOn(DEFAULT_AM_MODE, am2);
+    const [d1, d2] = appliedDepths(DEFAULT_AM_MODE, am1, am2);
 
     // A channel starting from stopped is silent until its envelope's attack, which
     // fades it in: its volume and AM are set at once. A playing one ramps to them.
     const starting = !osc.started || fromSilence;
     const volumeSecs = starting ? 0 : START_FADE_SECS;
     rampVolume(osc, volume, volumeSecs);
-    amDepths[channelName] = [amActive ? amDepth : 0, amActive2 ? amDepth2 : 0];
-    holdAmToVolume(channelName, volume, volumeSecs);
+    const applied = lastApplied[channelName];
+    if (applied) applied.appliedAmDepths = [d1, d2];
+    const targetPercent = rampInfo[channelName].target;
+    const amSecs = amFollowsRamp ? 0 : volumeSecs;
+    const gain1 = amFollowsRamp ? amGainAlongRamp(d1, volumePercent, targetPercent) : d1;
+    const gain2 = amFollowsRamp ? amGainAlongRamp(d2, volumePercent, targetPercent) : d2;
+    rampGain(ampModulator.output.gain, gain1, amSecs);
+    rampGain(ampModulator2.output.gain, gain2, amSecs);
 
     // handle A.M.
     if (amActive) {
@@ -354,7 +374,6 @@ function applyToChannel(channelName, osc, ampModulator, freqModulator, ampModula
         // This restart allows the driver to reset the phase by clicking Apply, even if no changes were made.
         // If Apply button is eventually removed, it would still be nice to have phase reset button(s) for amplitude and frequency modulators.
         ampModulator.start();
-        osc.amp(ampModulator);
     }
 
     // second A.M.
@@ -367,8 +386,9 @@ function applyToChannel(channelName, osc, ampModulator, freqModulator, ampModula
         // This restart allows the driver to reset the phase by clicking Apply, even if no changes were made.
         // If Apply button is eventually removed, it would still be nice to have phase reset button(s) for amplitude and frequency modulators.
         ampModulator2.start();
-        osc.amp(ampModulator2);
     }
+    const wiring = AM_WIRING.get(DEFAULT_AM_MODE);
+    if (wiring) wiring.connectModulators(channelName, [amActive, amActive2]);
 
     // handle F.M.
     if (fmFrequency > 0 && fmDepth > 0 && fmType !== 'none') {
@@ -423,17 +443,29 @@ function noOnOffCycle(ch) {
     return !onOffCycleRuns(tOn[ch], tOff[ch]);
 }
 
-// Sets a channel's AM depths for its volume (0-1), over seconds: as applied, unless
-// together they are deeper than the volume, then scaled down to it. The modulators
-// are added to the volume, so a deeper AM took the gain below zero, and at volume 0
-// the AM alone still played: a pause or a script's end faded out to the AM.
-function holdAmToVolume(ch, volume, seconds) {
-    const [depth, depth2] = amDepths[ch];
-    const total = depth + depth2;
-    const scale = total > volume ? Math.max(0, volume) / total : 1;
-    const [mod, mod2] = ch === 'left' ? [modL, modL2] : [modR, modR2];
-    rampGain(mod.output.gain, depth * scale, seconds);
-    rampGain(mod2.output.gain, depth2 * scale, seconds);
+// A modulator gain alongside a resume's fade: the depth scales with the volume, and at
+// target 0 or once the target is reached it is the full depth, always finite.
+function amGainAlongRamp(depth, volumePercent, targetPercent) {
+    if (!Number.isFinite(depth)) return 0;
+    if (
+        !Number.isFinite(volumePercent) || !Number.isFinite(targetPercent) ||
+        targetPercent <= 0 || rampReached(volumePercent, targetPercent)
+    ) return depth;
+    return depth * Math.max(0, volumePercent) / targetPercent;
+}
+
+// While a resume fade runs, the modulators follow its volume at every tick. Fixed's AM
+// does not follow volume on its own; Relative's does, so only a mode whose AM does not
+// follow volume gets ticked here.
+function rampHeldAm(channelName, volumePercent, targetPercent, seconds) {
+    const applied = lastApplied[channelName];
+    if (applied?.amFollowsRamp !== true) return;
+    const spec = modeSpec(DEFAULT_AM_MODE);
+    if (!spec || spec.amFollowsVolume) return;
+    const [d1, d2] = applied.appliedAmDepths || [0, 0];
+    const [mod, mod2] = channelName === 'left' ? [modL, modL2] : [modR, modR2];
+    rampGain(mod.output.gain, amGainAlongRamp(d1, volumePercent, targetPercent), seconds);
+    rampGain(mod2.output.gain, amGainAlongRamp(d2, volumePercent, targetPercent), seconds);
 }
 
 function numberOr(value, fallback) {
@@ -593,9 +625,9 @@ export function applyChanges(
         return;
     }
     if (channelName === 'left') {
-        applyToChannel('left', leftOsc, modL, fModL, modL2, fromSilence === true);
+        applyToChannel('left', leftOsc, modL, fModL, modL2, fromSilence === true, amFollowsRamp === true);
     } else if (channelName === 'right') {
-        applyToChannel('right', rightOsc, modR, fModR, modR2, fromSilence === true);
+        applyToChannel('right', rightOsc, modR, fModR, modR2, fromSilence === true, amFollowsRamp === true);
     }
 }
 
