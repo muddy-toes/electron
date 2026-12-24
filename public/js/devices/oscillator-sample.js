@@ -3,9 +3,14 @@
 // AM and FM modulation applied, the way the VU meter does, on a clock that keeps running
 // in a hidden tab.
 
-import { DEFAULT_AM_MODE, deviceLevel } from '/shared/am-modes.js';
+import { DEFAULT_AM_MODE, deviceLevel, knownModes } from '/shared/am-modes.js';
 import * as channels from '../player/channels.js';
 import * as audio from '../player/audio.js';
+
+// The modes this sampler's level math plays: deviceLevel's, every known mode. A page
+// declares only these, so a sampler cached from before modes, which has no such list
+// and applies Fixed's math to every channel, keeps the page to Fixed.
+const SAMPLES_AM_MODES = Object.freeze(knownModes());
 
 // How often the device loop takes a sample: 40 per second, a Coyote V3 slot each.
 const DEVICE_SAMPLE_MS = 25;
@@ -194,4 +199,11 @@ function frequencyBandsOf(settings, sample) {
     };
 }
 
-export { frequencyBandsOf, isAudioRunning, isPausedWhilePlaying, sampleOscillators, startDeviceClock };
+export {
+    frequencyBandsOf,
+    isAudioRunning,
+    isPausedWhilePlaying,
+    sampleOscillators,
+    SAMPLES_AM_MODES,
+    startDeviceClock,
+};

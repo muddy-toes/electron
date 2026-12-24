@@ -297,81 +297,241 @@ test("a mode change's stop and fade in reach the device", async (t) => {
     }
 });
 
-test('a stop in either mode never raises the device level through the 50 ms fade', async (t) => {
-    for (const mode of ['fixed', 'relative']) {
-        for (const depth of [100, -100]) {
-            const label = `${mode} depth ${depth}`;
+// The device level, from the formula, for a channel whose audio graph is at `graph`
+function deviceFromGraph(mode, graph) {
+    return mode === 'fixed' ? Math.min(Math.abs(graph), 1) : Math.min(Math.max(graph, 0), 1);
+}
+
+// leftAmp at w1, w2, checked against the device formula on the audio graph at the same instant
+function checkedAmp(page, mode, w1, w2, label) {
+    const graph = channelLevelFromGraph(page, 'left', { w1, w2 });
+    const amp = deviceAmp(page, 'left');
+    const expected = deviceFromGraph(mode, graph);
+    // The analysers read the AM as 32-bit floats, and a depth of 40 is not exact in them
+    assert.ok(
+        Math.abs(amp - expected) < 1e-6,
+        `${label} w=(${w1},${w2}): leftAmp ${amp} against ${expected} from the graph's ${graph}`,
+    );
+    return amp;
+}
+
+// The stop cases: Fixed holds a depth of -100 to 0, so that case plays no AM
+const STOP_CASES = [
+    { mode: 'fixed', depth: 100, label: 'fixed depth 100' },
+    { mode: 'fixed', depth: -100, label: 'fixed depth -100, held to 0: no AM' },
+    { mode: 'relative', depth: 100, label: 'relative depth 100' },
+    { mode: 'relative', depth: -100, label: 'relative depth -100' },
+];
+
+// The device reads a stopped oscillator as silence, and a stop counts it stopped from the
+// click, so through the 50 ms stop fade leftAmp is 0 whatever the level math gives
+function assertSilentThroughStop(page, label) {
+    const { clock } = page;
+    const audio = page.module('/js/player/audio.js');
+    const t0 = clock.now;
+    for (let ms = 0; ms <= 60; ms++) {
+        assert.equal(audio.leftOsc.started, false, `${label} ${clock.now - t0} ms into the stop: stopped`);
+        for (const [w1, w2] of W_COMBOS) {
+            assert.equal(
+                ampAt(page, 'left', w1, w2),
+                0,
+                `${label} ${clock.now - t0} ms into the stop w=(${w1},${w2}): leftAmp is silence`,
+            );
+        }
+        clock.advance(1);
+    }
+}
+
+function assertSoundingAtClick(page, c) {
+    const atClick = W_COMBOS.map(([w1, w2]) => ampAt(page, 'left', w1, w2));
+    assert.ok(Math.max(...atClick) > 0, `${c.label}: the channel sounds at the click`);
+    if (c.mode === 'fixed' && c.depth < 0) {
+        assert.equal(atClick[0], atClick[1], `${c.label}: the AM plays nothing, the level is the same at every w`);
+    } else {
+        assert.notEqual(atClick[0], atClick[1], `${c.label}: the AM plays`);
+    }
+}
+
+test('a stop in either mode takes the device to silence from the click on', async (t) => {
+    for (const c of STOP_CASES) {
+        await t.test(c.label, async (t2) => {
+            const page = await openPage(c.label);
+            t2.after(() => page.close());
+            const { socket, clock } = page;
+            socket.receive(
+                'left',
+                channel({ amMode: c.mode, volume: 60, amType: 'sine', amDepth: c.depth, amFreq: 2 }),
+            );
+            clock.advance(1000);
+            assertSoundingAtClick(page, c);
+            socket.receive('left', { active: false, amMode: c.mode });
+            assertSilentThroughStop(page, c.label);
+            assert.deepEqual(page.errors, []);
+        });
+    }
+});
+
+test('a stop part way into a mode fade takes the device to silence from the click on', async (t) => {
+    for (const c of STOP_CASES) {
+        const other = c.mode === 'fixed' ? 'relative' : 'fixed';
+        const label = `${c.label}, stopped 17 ms into the mode fade`;
+        await t.test(label, async (t2) => {
+            const page = await openPage(label);
+            t2.after(() => page.close());
+            const { socket, clock } = page;
+            socket.receive(
+                'left',
+                channel({ amMode: other, volume: 60, amType: 'sine', amDepth: 30, amFreq: 2 }),
+            );
+            clock.advance(1000);
+            socket.receive(
+                'left',
+                channel({ amMode: c.mode, volume: 60, amType: 'sine', amDepth: c.depth, amFreq: 2 }),
+            );
+            clock.advance(17);
+            const modeFade = page.module('/js/player/audio.js').leftOsc.modeFade.gain.value;
+            assert.ok(
+                modeFade > 0 && modeFade < 1,
+                `${label}: the mode fade is part way at the click: ${modeFade}`,
+            );
+            assertSoundingAtClick(page, { ...c, label });
+            socket.receive('left', { active: false, amMode: c.mode });
+            assertSilentThroughStop(page, label);
+            assert.deepEqual(page.errors, []);
+        });
+    }
+});
+
+// The cases where the oscillator plays on while its level falls or changes
+const PLAYING_CASES = [
+    { mode: 'fixed', depth: 40 },
+    { mode: 'fixed', depth: 100 },
+    { mode: 'relative', depth: 100 },
+    { mode: 'relative', depth: -100 },
+];
+
+test("the on/off cycle's off phase: the device follows the graph every 1 ms and never rises", async (t) => {
+    const cycle = { tOn: 0.2, tOff: 0.1, tAtt: 0.05 };
+    for (const c of PLAYING_CASES) {
+        for (const inModeFade of [false, true]) {
+            const label = `${c.mode} depth ${c.depth}${inModeFade ? ', in a mode fade' : ''}`;
             await t.test(label, async (t2) => {
                 const page = await openPage(label);
                 t2.after(() => page.close());
                 const { socket, clock } = page;
-                socket.receive(
-                    'left',
-                    channel({ amMode: mode, volume: 60, amType: 'sine', amDepth: depth, amFreq: 2 }),
-                );
-                clock.advance(1000);
-                const atClick = W_COMBOS.map(([w1, w2]) => ampAt(page, 'left', w1, w2));
-                assert.ok(Math.max(...atClick) > 0, `${label}: the channel sounds at the click`);
-                socket.receive('left', { active: false, amMode: mode });
-                const t0 = clock.now;
-                for (let ms = 0; ms <= 50; ms++) {
-                    W_COMBOS.forEach(([w1, w2], i) => {
-                        const amp = ampAt(page, 'left', w1, w2);
-                        assert.ok(
-                            amp <= atClick[i] + 1e-9,
-                            `${label} ${clock.now - t0} ms into the stop w=(${w1},${w2}): ` +
-                                `${amp} above ${atClick[i]} at the click`,
-                        );
-                    });
+                const audio = page.module('/js/player/audio.js');
+                const message = channel({
+                    amMode: c.mode,
+                    volume: 40,
+                    amType: 'sine',
+                    amDepth: c.depth,
+                    amFreq: 2,
+                    ...cycle,
+                });
+                let fallAt;
+                if (inModeFade) {
+                    const other = c.mode === 'fixed' ? 'relative' : 'fixed';
+                    socket.receive('left', { ...message, amMode: other, amDepth: 30 });
+                    clock.advance(1000);
+                    // The mode change starts the cycle again: its first off phase, 200 ms on
+                    socket.receive('left', message);
+                    fallAt = clock.now + 200;
+                } else {
+                    // The fourth off phase: on for 200 ms of every 300
+                    socket.receive('left', message);
+                    fallAt = clock.now + 1100;
+                }
+                clock.advance(fallAt - 20 - clock.now);
+
+                let atFall = null;
+                while (clock.now <= fallAt + 150) {
+                    const elapsed = clock.now - fallAt;
+                    const at = `${label} ${elapsed} ms from the off phase`;
+                    assert.equal(audio.leftOsc.started, true, `${at}: the oscillator plays on`);
+                    const amps = W_COMBOS.map(([w1, w2]) => checkedAmp(page, c.mode, w1, w2, at));
+                    if (elapsed === 0) {
+                        assert.equal(audio.leftOsc.envelope.gain.value, 1, `${at}: the envelope is open`);
+                        const modeFade = audio.leftOsc.modeFade.gain.value;
+                        if (inModeFade) {
+                            assert.ok(modeFade > 0 && modeFade < 1, `${at}: the mode fade is part way: ${modeFade}`);
+                        } else {
+                            assert.equal(modeFade, 1, `${at}: no mode fade`);
+                        }
+                        assert.ok(Math.max(...amps) > 0, `${at}: the channel sounds as the fall begins`);
+                        atFall = amps;
+                    }
+                    if (elapsed === 5) {
+                        assert.equal(audio.leftOsc.envelope.gain.value, 0, `${at}: the envelope is closed`);
+                    }
+                    if (elapsed >= 0 && elapsed < cycle.tOff * 1000) {
+                        amps.forEach((amp, i) => {
+                            assert.ok(
+                                amp <= atFall[i] + 1e-9,
+                                `${at} w=(${W_COMBOS[i]}): ${amp} above ${atFall[i]} as the fall began`,
+                            );
+                        });
+                    }
+                    if (elapsed >= 5 && elapsed < cycle.tOff * 1000) {
+                        amps.forEach((amp) => assert.equal(amp, 0, `${at}: silence in the off phase`));
+                    }
                     clock.advance(1);
                 }
+                assert.ok(atFall, 'the fall was sampled');
                 assert.deepEqual(page.errors, []);
             });
         }
     }
 });
 
-test('a stop part way into a mode fade never raises the device level through the 50 ms fade', async (t) => {
-    for (const mode of ['fixed', 'relative']) {
-        for (const depth of [100, -100]) {
-            const other = mode === 'fixed' ? 'relative' : 'fixed';
-            const label = `${mode} depth ${depth}, stopped 17 ms into the mode fade`;
-            await t.test(label, async (t2) => {
-                const page = await openPage(label);
-                t2.after(() => page.close());
-                const { socket, clock } = page;
-                socket.receive(
-                    'left',
-                    channel({ amMode: other, volume: 60, amType: 'sine', amDepth: 30, amFreq: 2 }),
-                );
-                clock.advance(1000);
-                socket.receive(
-                    'left',
-                    channel({ amMode: mode, volume: 60, amType: 'sine', amDepth: depth, amFreq: 2 }),
-                );
-                clock.advance(17);
-                const modeFade = page.module('/js/player/audio.js').leftOsc.modeFade.gain.value;
-                assert.ok(
-                    modeFade > 0 && modeFade < 1,
-                    `${label}: the mode fade is part way at the click: ${modeFade}`,
-                );
-                const atClick = W_COMBOS.map(([w1, w2]) => ampAt(page, 'left', w1, w2));
-                assert.ok(Math.max(...atClick) > 0, `${label}: the channel sounds at the click`);
-                socket.receive('left', { active: false, amMode: mode });
-                const t0 = clock.now;
-                for (let ms = 0; ms <= 50; ms++) {
-                    W_COMBOS.forEach(([w1, w2], i) => {
-                        const amp = ampAt(page, 'left', w1, w2);
-                        assert.ok(
-                            amp <= atClick[i] + 1e-9,
-                            `${label} ${clock.now - t0} ms into the stop w=(${w1},${w2}): ` +
-                                `${amp} above ${atClick[i]} at the click`,
-                        );
-                    });
-                    clock.advance(1);
-                }
-                assert.deepEqual(page.errors, []);
+test("a pain sequence's end restore: the device follows the graph every 1 ms and never rises above the shock", async (t) => {
+    const painVolume = 0.95;
+    for (const c of PLAYING_CASES) {
+        const label = `${c.mode} depth ${c.depth}`;
+        await t.test(label, async (t2) => {
+            const page = await openPage(label);
+            t2.after(() => page.close());
+            const { socket, clock } = page;
+            const audio = page.module('/js/player/audio.js');
+            const message = channel({ amMode: c.mode, volume: 20, amType: 'sine', amDepth: c.depth, amFreq: 2 });
+            socket.receive('left', message);
+            clock.advance(1000);
+            // Below the shock at every w, so the bound is the shock's level
+            const steady = deviceFormulaPeak(c.mode, message);
+            assert.ok(steady > 0 && steady < painVolume, `${label}: the restored peak ${steady} is under the shock`);
+
+            page.module('/js/player/channels.js').executePain('left', {
+                volume: painVolume,
+                frequency: 600,
+                timeBetweenShocks: 0.1,
+                shockDuration: 0.1,
+                numberOfShocks: 1,
             });
-        }
+            // The shock ends, and the channel is restored, 200 ms on
+            const fallAt = clock.now + 200;
+            clock.advance(190);
+
+            let sawRestore = false;
+            while (clock.now <= fallAt + 400) {
+                const elapsed = clock.now - fallAt;
+                const at = `${label} ${elapsed} ms from the shock's end`;
+                assert.equal(audio.leftOsc.started, true, `${at}: the oscillator plays on`);
+                const amps = W_COMBOS.map(([w1, w2]) => checkedAmp(page, c.mode, w1, w2, at));
+                if (elapsed < 0) {
+                    amps.forEach((amp) => assert.ok(Math.abs(amp - painVolume) < 1e-9, `${at}: in the shock`));
+                } else {
+                    amps.forEach((amp) => {
+                        assert.ok(amp <= painVolume + 1e-9, `${at}: ${amp} above the shock's ${painVolume}`);
+                        assert.ok(amp <= steady + 1e-6, `${at}: ${amp} above the restored peak ${steady}`);
+                    });
+                    if (elapsed === 0) {
+                        amps.forEach((amp) => assert.equal(amp, 0, `${at}: the restore starts from silence`));
+                    }
+                    if (elapsed >= 300 && amps.some((amp) => amp > 0)) sawRestore = true;
+                }
+                clock.advance(1);
+            }
+            assert.ok(sawRestore, `${label}: the restored channel plays`);
+            assert.deepEqual(page.errors, []);
+        });
     }
 });

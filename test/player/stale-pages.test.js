@@ -135,6 +135,14 @@ test('a page holding only old channels.js with the new channel-updates.js links,
     });
 });
 
+// An old sampler applies Fixed's level math to every channel: given Relative depths it
+// drove the device louder than the audio
+test('a page holding only old oscillator-sample.js with the new modules links, declares Fixed only, and still stops', async (t) => {
+    await checkStaleMix(t, 'legacysmp1', {
+        '/js/devices/oscillator-sample.js': legacy('oscillator-sample'),
+    });
+});
+
 test('a page with new oscillator-sample.js and legacy channels.js links and gives today Fixed device level', async (t) => {
     t.mock.method(console, 'log', () => {});
     const page = await loadPlayer({

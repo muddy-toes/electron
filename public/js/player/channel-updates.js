@@ -6,9 +6,15 @@
 
 import { MODE_DEPENDENT_FIELDS, modeDefaults, modeOf, normalizeDepth } from '/shared/am-modes.js';
 import { CHANNEL_LIMITS } from '/shared/limits.js';
+import * as sampler from '../devices/oscillator-sample.js';
 import * as channels from './channels.js';
 
-export const PLAYS_AM_MODES = Object.freeze([...(channels.PLAYABLE_AM_MODES ?? ['fixed'])]);
+// The modes this page plays: those both its channels and its device sampler play. Either
+// cached from before modes has no list and plays Fixed alone.
+const SAMPLED_AM_MODES = sampler.SAMPLES_AM_MODES ?? ['fixed'];
+export const PLAYS_AM_MODES = Object.freeze(
+    (channels.PLAYABLE_AM_MODES ?? ['fixed']).filter((mode) => SAMPLED_AM_MODES.includes(mode)),
+);
 
 function setSelect($channelCol, name, value) {
     const $select = $channelCol.find(`select[name="${name}"]`);
