@@ -227,7 +227,7 @@ export function readScript(input) {
         }
         const firstStamp = firstStep === Infinity ? 0 : firstStep > 1000 ? firstStep - 1000 : 0;
         const duration = firstStep === Infinity ? 0 : lastStep;
-        if (duration > 2 ** 31 - 1) return fail('script is longer than 24 hours');
+        if (duration > 2 ** 31 - 1) return fail('script is longer than 24 days');
 
         return {
             ok: true,

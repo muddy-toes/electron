@@ -160,13 +160,15 @@ test('a rollback mid-session stops both channels and leaves the page Fixed', asy
     socket.receive('driverToken', 'token-rb');
     clock.advance(100);
 
+    // The stops carry the mode the forms were in, which an old server refuses and
+    // replaces with a plain stop; the resend after them is Fixed and stamps nothing
     const after = channelEmits(page, before);
     for (const ch of ['left', 'right']) {
-        const stops = after.filter((e) => e.event === ch && e.data.active === false);
-        assert.ok(stops.length >= 1, `${ch} stopped`);
-        for (const stop of stops) {
-            assert.equal(Object.hasOwn(stop.data, 'amMode'), false, `${ch} stop carries no amMode`);
-        }
+        const sent = after.filter((e) => e.event === ch);
+        assert.ok(sent.length >= 1, `${ch} stopped`);
+        for (const { data } of sent) assert.equal(data.active, false, `${ch} sends only stops`);
+        assert.equal(sent[0].data.amMode, 'relative', `${ch} stop carries its Relative mode`);
+        assert.equal(Object.hasOwn(sent.at(-1).data, 'amMode'), false, `${ch} resend carries no amMode`);
     }
 
     const channels = page.module('/js/player/channels.js');
@@ -243,11 +245,13 @@ test('the advertisement is re-read before the reconnect resend', async (t) => {
     socket.receive('connect');
     socket.receive('driverToken', 'token-read');
     clock.advance(100);
-    const resent = channelEmits(page, before);
-    assert.ok(resent.length >= 1, 'a resend went out');
-    for (const { event, data } of resent) {
-        assert.equal(Object.hasOwn(data, 'amMode'), false, `${event} resend carries no amMode`);
-    }
+    // The lost advertisement stops the Relative channels, stamped with their mode; the
+    // resend after it reads the advertisement again and carries no amMode
+    const resent = channelEmits(page, before).filter((e) => e.event === 'left');
+    assert.ok(resent.length >= 2, 'a stop and a resend went out');
+    assert.deepEqual(resent.map((e) => e.data.active), resent.map(() => false), 'only stops go out');
+    assert.equal(resent[0].data.amMode, 'relative', 'the stop carries its Relative mode');
+    assert.equal(Object.hasOwn(resent.at(-1).data, 'amMode'), false, 'the resend carries no amMode');
     assert.deepEqual(page.errors, []);
 });
 
@@ -274,3 +278,118 @@ test('on a solo page an SS4 file plays in Relative', async (t) => {
     assert.ok(Number.isFinite(channelLevelFromGraph(page, 'left', { w1: 1 })));
     assert.deepEqual(page.errors, []);
 });
+
+function relativeFile() {
+    const steps = Array.from({ length: 40 }, (_, i) => ({
+        stamp: i * 500,
+        message: channel({ volume: 20 + i, amType: 'sine', amDepth: 60, amFreq: 2 }),
+    }));
+    return JSON.stringify({ meta: { version: 3, amMode: 'relative' }, left: steps, right: steps });
+}
+
+function startPain(page, ch) {
+    const { $ } = page;
+    $(`#${ch}-channel-column .pain-btn`).trigger('click');
+    $('input[name="pain-volume"]').val('60');
+    $('input[name="pain-frequency"]').val('600');
+    $('input[name="pain-duration"]').val('0.2');
+    $('input[name="pain-time-between"]').val('0.3');
+    $('input[name="pain-number"]').val('3');
+    const startShocks = $('.ui-dialog-buttonpane button').filter((_, b) => $(b).text() === 'Start Shocks');
+    assert.equal(startShocks.length, 1, 'the pain dialog has its Start Shocks button');
+    startShocks.trigger('click');
+}
+
+async function playingRelativeFile(t, instance, sessId) {
+    t.mock.method(console, 'log', () => {});
+    const page = await loadPlayer({ mode: 'drive', sessId, amMode: instance });
+    t.after(() => page.close());
+    page.socket.receive('amModes', { instance, supported: ['fixed', 'relative'] });
+    page.socket.receive('driverToken', 'tok');
+    page.clock.advance(0);
+    await loadInto(page, relativeFile(), 'relative.json');
+    page.clock.advance(2000);
+    const channels = page.module('/js/player/channels.js');
+    for (const ch of ['left', 'right']) {
+        assert.equal(channels.formMode(ch), 'relative', `${ch} plays the file in Relative`);
+        assert.equal(channels.soundingMode(ch), 'relative', `${ch} sounds Relative`);
+    }
+    return { page, channels };
+}
+
+for (const instance of ['fixed', 'relative']) {
+    test(`${instance} instance: between a reconnect and its driverToken no channel message goes out unstamped`, async (t) => {
+        const { page, channels } = await playingRelativeFile(t, instance, `window${instance[0]}01`);
+        const { socket, clock } = page;
+        const from = socket.emitted.length;
+        socket.receive('connect');
+        // File steps, an Apply, and a pain sequence with an Apply in it, all before the reply
+        clock.advance(1000);
+        page.$('#left-channel-column .apply-btn').trigger('click');
+        clock.advance(100);
+        startPain(page, 'right');
+        clock.advance(200);
+        page.$('#right-channel-column .apply-btn').trigger('click');
+        clock.advance(2500);
+        assert.equal(channels.painRunning('right'), false, 'the pain sequence ended inside the window');
+        for (const ch of ['left', 'right']) {
+            assert.equal(channels.formMode(ch), 'relative', `${ch} form is still Relative in the window`);
+        }
+        const inWindow = channelEmits(page, from);
+        assert.deepEqual(
+            inWindow.filter((e) => e.data.amMode !== 'relative'),
+            [],
+            'no left or right message in the window goes out without its Relative mode',
+        );
+        assert.deepEqual(inWindow, [], 'channel messages are held until the server replies');
+
+        const replyAt = socket.emitted.length;
+        socket.receive('amModes', { instance, supported: ['fixed', 'relative'] });
+        socket.receive('driverToken', 'tok');
+        clock.advance(0);
+        const resent = channelEmits(page, replyAt);
+        for (const ch of ['left', 'right']) {
+            const first = resent.find((e) => e.event === ch);
+            assert.ok(first, `${ch} was resent`);
+            assert.equal(first.data.amMode, 'relative', `${ch} resend carries its Relative mode`);
+            assert.equal(first.data.active, true, `${ch} resend plays`);
+        }
+        assert.deepEqual(page.errors, []);
+    });
+
+    test(`${instance} instance: an advertisement without Relative while a Relative file plays is a rollback`, async (t) => {
+        const { page, channels } = await playingRelativeFile(t, instance, `nofrel${instance[0]}01`);
+        const { socket, clock } = page;
+        const from = socket.emitted.length;
+        socket.receive('connect');
+        socket.receive('amModes', { instance, supported: ['fixed'] });
+        socket.receive('driverToken', 'tok');
+        clock.advance(0);
+
+        const sent = channelEmits(page, from);
+        for (const ch of ['left', 'right']) {
+            const own = sent.filter((e) => e.event === ch);
+            assert.ok(own.length >= 1, `${ch} stopped`);
+            for (const { data } of own) assert.equal(data.active, false, `${ch} sends only stops`);
+            assert.equal(own[0].data.amMode, 'relative', `${ch} stop carries the mode it played in`);
+            assert.equal(own.at(-1).data.amMode, 'fixed', `${ch} resend is a Fixed stop`);
+            assert.equal(channels.formMode(ch), 'fixed', `${ch} form is Fixed`);
+            assert.equal(page.$('#controls').attr(`data-${ch}-playing`), 'false', `${ch} shown stopped`);
+        }
+        assert.equal(page.module('/js/player/live-mode.js').liveMode(), 'fixed');
+        assert.notEqual(page.$('.show-not-playing').css('display'), 'none', 'the script bar shows no file');
+        const unloaded = socket.emitted.slice(from).filter((e) => e.event === 'setFilePlaying');
+        assert.equal(unloaded.at(-1)?.data.filePlaying, '', 'riders are told no file plays');
+
+        // The file is gone: nothing more plays, and an Apply now is Fixed
+        const afterAt = socket.emitted.length;
+        clock.advance(5000);
+        assert.deepEqual(channelEmits(page, afterAt), [], 'no file step goes out after the rollback');
+        page.$('#left-channel-column .apply-btn').trigger('click');
+        clock.advance(600);
+        const after = channelEmits(page, afterAt);
+        assert.ok(after.length >= 1, 'the Apply went out');
+        assert.deepEqual(after.filter((e) => e.data.amMode !== 'fixed'), [], 'nothing after the rollback is Relative');
+        assert.deepEqual(page.errors, []);
+    });
+}

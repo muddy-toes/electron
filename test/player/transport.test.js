@@ -9,6 +9,8 @@ const assert = require('node:assert/strict');
 const { joinServer } = require('../helpers/page-server.js');
 const { loadPlayer } = require('../helpers/player-harness.js');
 const { channelLevelFromGraph } = require('../helpers/graph-level.js');
+const bounds = require('../helpers/mode-bounds.js');
+const { assertUnderFadeLine } = bounds;
 const { channelMessageAfter, cleanChannelMessage } = require('../../server/message-limits.js');
 const { appliedDepths, channelLevel } = require('../../shared/am-modes.js');
 
@@ -693,16 +695,13 @@ test("Fixed resume: at V = 0 after a pause, AM 100, the level never exceeds the 
             driver.$('#playPauseButton').trigger('click');
             const checkLine = (elapsedMs) => {
                 const volumePercent = Math.min(60, 10 * elapsedMs / 1000);
-                for (const [who, page] of [['driver', driver], ['rider', rider]]) {
-                    for (const [index, [w1, w2]] of W_COMBOS.entries()) {
-                        const level = channelLevelFromGraph(page, 'left', { w1, w2 });
-                        const line = Math.abs(targetLevels[index]) * volumePercent / 60 + 1e-6;
-                        assert.ok(
-                            Math.abs(level) <= line,
-                            `${who} at ${elapsedMs} ms w=(${w1},${w2}): ${level} exceeds ${line}`,
-                        );
-                    }
-                }
+                assertUnderFadeLine(
+                    [['driver', driver], ['rider', rider]],
+                    targetLevels,
+                    volumePercent / 60,
+                    `at ${elapsedMs} ms`,
+                    { channels: ['left'], combos: W_COMBOS },
+                );
             };
             checkLine(0);
             while (driver.clock.now < t0 + 6200) {
@@ -761,18 +760,13 @@ test('Play from a pause rises no faster than its fade, AM included', async (t) =
     driver.$('#playPauseButton').trigger('click');
     const checkLine = (elapsedMs) => {
         const volumePercent = Math.min(30, 10 * elapsedMs / 1000);
-        for (const [who, page] of [['driver', driver], ['rider', rider]]) {
-            for (const ch of ['left', 'right']) {
-                for (const [index, [w1, w2]] of W_COMBOS.entries()) {
-                    const level = channelLevelFromGraph(page, ch, { w1, w2 });
-                    const line = Math.abs(targetLevels[index]) * volumePercent / 30 + 1e-6;
-                    assert.ok(
-                        Math.abs(level) <= line,
-                        `${who} ${ch} at ${elapsedMs} ms w=(${w1},${w2}): ${level} exceeds ${line}`,
-                    );
-                }
-            }
-        }
+        assertUnderFadeLine(
+            [['driver', driver], ['rider', rider]],
+            targetLevels,
+            volumePercent / 30,
+            `at ${elapsedMs} ms`,
+            { combos: W_COMBOS },
+        );
     };
     checkLine(0);
     while (driver.clock.now < t0 + 3200) {
@@ -805,7 +799,7 @@ const BOTH_AM_STEP = channel({
 });
 
 function levelsAt(page, ch = 'left') {
-    return W_COMBOS.map(([w1, w2]) => channelLevelFromGraph(page, ch, { w1, w2 }));
+    return bounds.levelsAt(page, ch, W_COMBOS);
 }
 
 // A script holding one step, paused to a stop or part way down its fade, then played:
@@ -845,15 +839,13 @@ test('Pause or Cancel inside a resume fade never takes the level above its value
             const t0 = driver.clock.now;
             while (driver.clock.now < t0 + 8000) {
                 for (const [who, page] of pages) {
-                    levelsAt(page).forEach((level, i) => {
-                        const bound = Math.abs(atClick.get(who)[i]) + 1e-6;
-                        const [w1, w2] = W_COMBOS[i];
-                        assert.ok(
-                            Math.abs(level) <= bound,
-                            `${who} ${driver.clock.now - t0} ms after the ${action} w=(${w1},${w2}): ` +
-                                `${level} exceeds ${bound}`,
-                        );
-                    });
+                    bounds.assertWithinClick(
+                        page,
+                        atClick.get(who),
+                        `${who} ${driver.clock.now - t0} ms after the ${action}`,
+                        'left',
+                        W_COMBOS,
+                    );
                 }
                 advance(10);
             }
@@ -1078,14 +1070,13 @@ test('Relative resume: the level never exceeds the resume fade line', async (t) 
             page.$('#playPauseButton').trigger('click');
             const checkLine = (elapsedMs) => {
                 const volumePercent = Math.min(60, 10 * elapsedMs / 1000);
-                W_COMBOS.forEach(([w1, w2], index) => {
-                    const level = channelLevelFromGraph(page, 'left', { w1, w2 });
-                    const line = Math.abs(targetLevels[index]) * volumePercent / 60 + 1e-6;
-                    assert.ok(
-                        Math.abs(level) <= line,
-                        `at ${elapsedMs} ms w=(${w1},${w2}): ${level} exceeds ${line}`,
-                    );
-                });
+                assertUnderFadeLine(
+                    [['page', page]],
+                    targetLevels,
+                    volumePercent / 60,
+                    `at ${elapsedMs} ms`,
+                    { channels: ['left'], combos: W_COMBOS },
+                );
             };
             checkLine(0);
             assert.equal(channels.soundingMode('left'), 'relative', 'the resume sounds in Relative');

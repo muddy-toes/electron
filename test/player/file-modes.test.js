@@ -14,7 +14,14 @@ const { appliedDepths, channelLevel, convertDepths } = require('../../shared/am-
 const { readScript } = require('../../shared/script-reader.js');
 const { convertSS4 } = require('../../shared/ss4.js');
 const { channelLevelFromGraph } = require('../helpers/graph-level.js');
-const { W_COMBOS, amPair, assertModeFadeBound, formulaPeak, graphPeak } = require('../helpers/mode-bounds.js');
+const {
+    W_COMBOS,
+    amPair,
+    assertModeFadeBound,
+    assertUnderFadeLine,
+    formulaPeak,
+    graphPeak,
+} = require('../helpers/mode-bounds.js');
 const { joinServer } = require('../helpers/page-server.js');
 const { loadPlayer } = require('../helpers/player-harness.js');
 
@@ -401,18 +408,12 @@ test('Play from a pause rises no faster than its fade for a Relative file on a d
     driver.$('#playPauseButton').trigger('click');
     const checkLine = (elapsedMs) => {
         const volumePercent = Math.min(step.volume, 10 * elapsedMs / 1000);
-        for (const [who, page] of [['driver', driver], ['rider', rider]]) {
-            for (const ch of ['left', 'right']) {
-                W_COMBOS.forEach(([w1, w2], index) => {
-                    const level = channelLevelFromGraph(page, ch, { w1, w2 });
-                    const line = Math.abs(targetLevels[index]) * volumePercent / step.volume + 1e-6;
-                    assert.ok(
-                        Math.abs(level) <= line,
-                        `${who} ${ch} at ${elapsedMs} ms w=(${w1},${w2}): ${level} exceeds ${line}`,
-                    );
-                });
-            }
-        }
+        assertUnderFadeLine(
+            [['driver', driver], ['rider', rider]],
+            targetLevels,
+            volumePercent / step.volume,
+            `at ${elapsedMs} ms`,
+        );
     };
     checkLine(0);
     while (driver.clock.now < t0 + 3200) {
@@ -442,13 +443,13 @@ test('a script longer than the longest timer delay is refused by the reader and 
     });
     const read = readScript(longJson);
     assert.equal(read.ok, false);
-    assert.equal(read.reason, 'script is longer than 24 hours');
+    assert.equal(read.reason, 'script is longer than 24 days');
 
     const dom = new JSDOM();
     try {
         const converted = convertSS4(LONG_SS4, dom.window.DOMParser);
         assert.equal(converted.ok, false);
-        assert.equal(converted.reason, 'script is longer than 24 hours');
+        assert.equal(converted.reason, 'script is longer than 24 days');
     } finally {
         dom.window.close();
     }
@@ -462,7 +463,7 @@ test('a script longer than the longest timer delay is refused by the reader and 
         Object.defineProperty(picker, 'files', { value: [file], configurable: true });
         page.$(picker).trigger('change');
         for (let i = 0; i < 20; i++) await settle();
-        assert.ok(page.$('#status-message').text().includes('script is longer than 24 hours'));
+        assert.ok(page.$('#status-message').text().includes('script is longer than 24 days'));
         for (const timer of page.clock.timers.values()) {
             assert.ok(timer.every === null || timer.every <= 2 ** 31 - 1, `interval ${timer.every}`);
             assert.ok(timer.at - page.clock.now <= 2 ** 31 - 1, `timeout at ${timer.at}`);

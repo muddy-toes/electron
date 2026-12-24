@@ -90,20 +90,43 @@ function assertModeFadeBound(page, t0, steadyPeakAfter, { label = '', reach = tr
     if (reach && duration >= 600) assert.ok(reached, 'the steady peak check ran');
 }
 
-function levelsAt(page, ch = 'left') {
-    return W_COMBOS.map(([w1, w2]) => channelLevelFromGraph(page, ch, { w1, w2 }));
+function levelsAt(page, ch = 'left', combos = W_COMBOS) {
+    return combos.map(([w1, w2]) => channelLevelFromGraph(page, ch, { w1, w2 }));
 }
 
 // A fade to stop or a mode change never raises the level above what it was at the click
-function assertWithinClick(page, atClick, label, ch = 'left') {
-    levelsAt(page, ch).forEach((level, i) => {
+function assertWithinClick(page, atClick, label, ch = 'left', combos = W_COMBOS) {
+    levelsAt(page, ch, combos).forEach((level, i) => {
         const bound = Math.abs(atClick[i]) + 1e-6;
-        const [w1, w2] = W_COMBOS[i];
+        const [w1, w2] = combos[i];
         assert.ok(
             Math.abs(level) <= bound,
             `${label} w=(${w1},${w2}): ${level} exceeds ${bound}`,
         );
     });
+}
+
+// A resume fade's level stays under its line: the level each w combination has at the
+// step, scaled by the share of the fade done
+function assertUnderFadeLine(
+    pages,
+    targetLevels,
+    share,
+    label,
+    { channels = ['left', 'right'], combos = W_COMBOS } = {},
+) {
+    for (const [who, page] of pages) {
+        for (const ch of channels) {
+            combos.forEach(([w1, w2], index) => {
+                const level = channelLevelFromGraph(page, ch, { w1, w2 });
+                const line = Math.abs(targetLevels[index]) * share + 1e-6;
+                assert.ok(
+                    Math.abs(level) <= line,
+                    `${who} ${ch} ${label} w=(${w1},${w2}): ${level} exceeds ${line}`,
+                );
+            });
+        }
+    }
 }
 
 module.exports = {
@@ -116,4 +139,5 @@ module.exports = {
     assertModeFadeBound,
     levelsAt,
     assertWithinClick,
+    assertUnderFadeLine,
 };

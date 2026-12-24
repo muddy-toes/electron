@@ -294,6 +294,18 @@ export class ScriptPlayer {
         return this.#scriptLoaded && Array.isArray(this.#script[channel]) && this.#script[channel].length > 0;
     }
 
+    /** The modes a loaded file's channel steps play in */
+    stepModes() {
+        if (!this.#scriptLoaded) return [];
+        const modes = new Set();
+        for (const ch of ['left', 'right']) {
+            for (const step of this.#script[ch] ?? []) {
+                if (step?.amMode !== undefined) modes.add(step.amMode);
+            }
+        }
+        return [...modes];
+    }
+
     /** Whether a file is loaded */
     hasLoaded() {
         return this.#scriptLoaded;
@@ -343,6 +355,23 @@ export class ScriptPlayer {
             });
         }
         this.#clearScript();
+    }
+
+    /** Unloads the file the server can no longer play: the script bar and riders show none */
+    drop() {
+        if (!this.#scriptLoaded) return;
+        this.unload();
+        $('.show-not-playing').show();
+        $('.show-playing').hide();
+        $('#progressBar').css('width', '0%');
+        $('#progressHandle').css('left', '0%');
+        this.#session.socket.emit('setFilePlaying', {
+            sessId: this.#session.sessId,
+            driverToken: this.#session.driverToken,
+            filePlaying: '',
+            fileDriver: '',
+            duration: 0,
+        });
     }
 
     // Ends or cancels the loaded file: cross-mode channels stop at once and take the
@@ -699,6 +728,9 @@ export class ScriptPlayer {
                 const stepMode = first.amMode;
                 const formBefore = typeof channels.formMode === 'function' ? channels.formMode(ch) : stepMode;
                 if (formBefore !== stepMode) this.#stopChannelNow(ch);
+                // Each channel's form starts in its first step's mode, so the fade up to that
+                // step plays in it: in the page's mode, it played there until the first tick,
+                // then stopped and faded into the step's
                 if (typeof channels.setFormMode === 'function') channels.setFormMode(ch, stepMode, { convert: false });
                 if (first.message && typeof first.message === 'object') {
                     const defaults = modeDefaults(stepMode);

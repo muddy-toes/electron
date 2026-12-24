@@ -5,12 +5,12 @@
  * the driver's too.
  */
 
-import { modeDefaults } from '/shared/am-modes.js';
+import { DEFAULT_AM_MODE, modeDefaults } from '/shared/am-modes.js';
 import { proModeField } from '../pro-mode.js';
 import { highlightDriveInfo } from './bottle.js';
 import { transientMessage } from './session.js';
 import { camUrlList, features } from '../page-settings.js';
-import { advertise, advertised, liveMode, noteRegistration } from './live-mode.js';
+import { advertise, advertised, advertisedModes, liveMode, noteRegistration } from './live-mode.js';
 import * as updates from './channel-updates.js';
 import * as channels from './channels.js';
 import { showPromode } from '../pro-mode.js';
@@ -32,6 +32,12 @@ export class Driver {
     // The page's live mode and whether the server had advertised, at the last driverToken
     #liveMode = null;
     #advertised = false;
+    // Between a registerDriver and its driverToken the page has not heard which modes
+    // the server plays: channel messages are held as if offline, and the resend after
+    // the driverToken sends the latest
+    #registering = false;
+    // Each channel's settings as its form shows them now, for a message
+    #dataFor = {};
 
     constructor(session, { scriptPlayer, bottle, autoBottle }) {
         this.#session = session;
@@ -67,6 +73,7 @@ export class Driver {
             );
         }
         noteRegistration();
+        this.#registering = true;
         socket.emit('registerDriver', {
             sessId,
             driverToken: localStorage.getItem(tokenKey) || undefined,
@@ -78,6 +85,7 @@ export class Driver {
         socket.on('driverToken', (token) => {
             session.driverToken = token;
             localStorage.setItem(tokenKey, token);
+            this.#registering = false;
             this.#syncLiveMode();
             // The session's ID and the riders' link, each to copy, atop the driver's box;
             // the status line empties, and shows again for the next message
@@ -133,12 +141,18 @@ export class Driver {
     }
 
     // Reads the advertisement since the latest registration: a rollback stops both
-    // channels and unloads the file; a changed live mode settles every channel no file owns
+    // channels and unloads the file; a changed live mode settles every channel no file owns.
+    // A rollback is an advertisement lost, or one that lacks a mode the loaded file's
+    // steps or either form uses.
     #syncLiveMode() {
         const session = this.#session;
         const now = liveMode();
         const nowAdvertised = advertised();
-        const rollback = this.#advertised && !nowAdvertised;
+        const supported = advertisedModes();
+        const inUse = [...this.#scriptPlayer.stepModes()];
+        if (typeof channels.formMode === 'function') inUse.push(channels.formMode('left'), channels.formMode('right'));
+        const unplayable = inUse.some((mode) => !supported.includes(mode));
+        const rollback = (this.#advertised && !nowAdvertised) || unplayable;
         const changed = this.#liveMode !== null && this.#liveMode !== now;
         if (rollback) {
             ['left', 'right'].forEach((ch) => {
@@ -149,9 +163,10 @@ export class Driver {
                 ['left', 'right'].forEach((ch) => {
                     channels.setFormMode(ch, now, { convert: true });
                     if (typeof channels.refreshControls === 'function') channels.refreshControls(ch);
+                    this.#recordStopped(ch);
                 });
             }
-            if (typeof this.#scriptPlayer.unload === 'function') this.#scriptPlayer.unload();
+            this.#scriptPlayer.drop();
         } else if (changed) {
             ['left', 'right'].forEach((ch) => {
                 if (this.#scriptPlayer.owns(ch)) return;
@@ -172,10 +187,34 @@ export class Driver {
                     channels.setFormMode(ch, now, { convert: true });
                 }
                 if (typeof channels.refreshControls === 'function') channels.refreshControls(ch);
+                this.#recordStopped(ch);
             });
         }
         this.#liveMode = now;
         this.#advertised = nowAdvertised;
+    }
+
+    // A channel whose form took another mode: the resend carries a stop in its new mode,
+    // not the values it last sent in the old one
+    #recordStopped(ch) {
+        if (!this.#lastSent[ch] || !this.#dataFor[ch]) return;
+        this.#lastSent[ch] = { ...this.#dataFor[ch](), active: false };
+    }
+
+    // A channel message's mode: always its form's when that is not Fixed, so its numbers
+    // are never played as Fixed; a Fixed one is stamped only once the server advertised
+    #stampMode(channel) {
+        if (typeof channels.formMode !== 'function') return undefined;
+        const mode = channels.formMode(channel);
+        if (mode !== DEFAULT_AM_MODE || advertised()) return mode;
+        return undefined;
+    }
+
+    // Sends a channel message, or holds it as if offline until the server has replied to
+    // the latest registration
+    #emitChannel(channel, data, notSent) {
+        if (this.#registering) return;
+        this.#session.emitNow(channel, data, notSent);
     }
 
     // The session's settings, the bottle prompt, the rider count and the script bar,
@@ -265,6 +304,7 @@ export class Driver {
         socket.on('connect', () => {
             if (window.console) console.log('Reconnected, registering again as driver');
             noteRegistration();
+            this.#registering = true;
             socket.emit('registerDriver', {
                 sessId,
                 driverToken: session.driverToken,
@@ -341,6 +381,8 @@ export class Driver {
         const session = this.#session;
         const lastSent = this.#lastSent;
         const $channelCol = $(`#${channel}-channel-column`);
+        const stampMode = (ch) => this.#stampMode(ch);
+        const emitChannel = (ch, data, notSent) => this.#emitChannel(ch, data, notSent);
 
         // helper function to assemble the data we want to send to the server,
         // including all signal generation parameters
@@ -367,7 +409,8 @@ export class Driver {
                 tOff: parseFloat(proModeField('toff', $channelCol.find('input[name="toff"]').val())),
                 tAtt: parseFloat(proModeField('tatt', $channelCol.find('input[name="tatt"]').val())),
             };
-            if (advertised() && typeof channels.formMode === 'function') data.amMode = channels.formMode(channel);
+            const amMode = stampMode(channel);
+            if (amMode !== undefined) data.amMode = amMode;
             if (options?.stopAtTarget === true) data.stopAtTarget = true;
             if (options?.amFollowsRamp === true) data.amFollowsRamp = true;
             return data;
@@ -386,6 +429,8 @@ export class Driver {
             };
         };
 
+        this.#dataFor[channel] = getDataToSend;
+
         // register event listeners for applying changes, stopping a channel and using
         // the pain tool (total 6 events, 3 per channel)
         const channelNotSent = 'riders get these settings once it is back';
@@ -393,7 +438,7 @@ export class Driver {
             const data = getDataToSend(options);
             data.active = true;
             lastSent[channel] = data;
-            session.emitNow(channel, data, channelNotSent);
+            emitChannel(channel, data, channelNotSent);
             return false;
         });
 
@@ -401,7 +446,7 @@ export class Driver {
             const data = getDataToSend();
             data.active = false;
             lastSent[channel] = data;
-            session.emitNow(channel, data, channelNotSent);
+            emitChannel(channel, data, channelNotSent);
             return false;
         });
 
@@ -424,12 +469,13 @@ export class Driver {
         $(window).on(`resend-${channel}`, () => {
             if (!lastSent[channel]) return false;
             const data = { ...lastSent[channel], active: session.playing[channel] };
-            if (advertised() && typeof channels.formMode === 'function') {
-                data.amMode = channels.formMode(channel);
+            const amMode = stampMode(channel);
+            if (amMode !== undefined) {
+                data.amMode = amMode;
             } else {
                 delete data.amMode;
             }
-            session.emitNow(channel, data, channelNotSent);
+            emitChannel(channel, data, channelNotSent);
             return false;
         });
 
