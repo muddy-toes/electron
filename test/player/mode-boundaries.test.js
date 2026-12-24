@@ -135,7 +135,11 @@ function comboLabel({ tAtt, cycle, pageMode }) {
     return `tAtt ${tAtt} ${cycle ? 'cycle' : 'no cycle'} ${pageMode}`;
 }
 
-test('a cross-mode message while playing rises through the 0.5 s mode fade', async (t) => {
+// Each samples 8 page setups for a second or more: seconds alone, several times that beside the
+// rest of the suite, past its 10 s default
+const SLOW = { timeout: 60000 };
+
+test('a cross-mode message while playing rises through the 0.5 s mode fade', SLOW, async (t) => {
     for (const combo of combos()) {
         await t.test(comboLabel(combo), async (t2) => {
             const { tAtt, cycle, pageMode } = combo;
@@ -154,7 +158,7 @@ test('a cross-mode message while playing rises through the 0.5 s mode fade', asy
     }
 });
 
-test('a cross-mode start after a stop rises through the 0.5 s mode fade', async (t) => {
+test('a cross-mode start after a stop rises through the 0.5 s mode fade', SLOW, async (t) => {
     for (const combo of combos()) {
         await t.test(comboLabel(combo), async (t2) => {
             const { tAtt, cycle, pageMode } = combo;
@@ -177,7 +181,7 @@ test('a cross-mode start after a stop rises through the 0.5 s mode fade', async 
     }
 });
 
-test('a cross-mode start followed by a same-mode step 100 ms later does not shorten the fade', async (t) => {
+test('a cross-mode start followed by a same-mode step 100 ms later does not shorten the fade', SLOW, async (t) => {
     for (const combo of combos()) {
         await t.test(comboLabel(combo), async (t2) => {
             const { tAtt, cycle, pageMode } = combo;
@@ -333,6 +337,21 @@ test('a Relative message omitting amDepth on a Fixed form takes the Relative def
             },
             expected: [25, 0],
         },
+        // Unparseable counts as omitted: repairFields would fill it from the Fixed depth
+        ...['abc', '', ' ', true, {}, []].map((value) => ({
+            name: `amDepth ${JSON.stringify(value)}`,
+            mutate: (message) => {
+                message.amDepth = value;
+            },
+            expected: [0, 35],
+        })),
+        ...['abc', false].map((value) => ({
+            name: `amDepth2 ${JSON.stringify(value)}`,
+            mutate: (message) => {
+                message.amDepth2 = value;
+            },
+            expected: [25, 0],
+        })),
     ];
     for (const c of cases) {
         await t.test(c.name, async (t2) => {
@@ -393,6 +412,52 @@ test('a Relative message omitting amDepth on a Fixed form takes the Relative def
                     `${c.name} w=(${w1},${w2}): graph ${actual} against formula ${expected}`,
                 );
             }
+            assert.deepEqual(page.errors, []);
+        });
+    }
+});
+
+test('a Fixed fade to stop the AM follows, after Relative at -60, starts with no AM and holds it in [0, depth]', async (t) => {
+    for (const pageMode of ['play', 'drive']) {
+        await t.test(pageMode, async (t2) => {
+            const page = await openPage(pageMode, pageMode);
+            t2.after(() => page.close());
+            const { socket, clock } = page;
+            const audio = page.module('/js/player/audio.js');
+            socket.receive(
+                'left',
+                channel({ amMode: 'relative', volume: 60, amType: 'sine', amDepth: -60, amFreq: 2 }),
+            );
+            clock.advance(1000);
+            assert.ok(Math.abs(audio.modL.output.gain.value + 0.6) < 1e-12, 'Relative plays its -60 depth');
+            const fade = channel({
+                amMode: 'fixed',
+                volume: 60,
+                amType: 'sine',
+                amDepth: 30,
+                amFreq: 2,
+                rampRate: 10,
+                rampTarget: 0,
+                amFollowsRamp: true,
+                stopAtTarget: true,
+            });
+            socket.receive('left', fade);
+            const [d1] = appliedDepths('fixed', ...amPair(fade));
+            const t0 = clock.now;
+            const steadyPeak = formulaPeak('fixed', fade);
+            while (audio.leftOsc.started && clock.now < t0 + 8000) {
+                const elapsed = clock.now - t0;
+                for (const [name, mod, depth] of [['AM 1', audio.modL, d1], ['AM 2', audio.modL2, 0]]) {
+                    const gain = mod.output.gain.value;
+                    assert.ok(
+                        gain >= -1e-12 && gain <= depth + 1e-12,
+                        `${pageMode} ${name} at ${elapsed} ms: ${gain} outside [0, ${depth}]`,
+                    );
+                }
+                checkBoundAt(page, t0, steadyPeak, pageMode);
+                clock.advance(10);
+            }
+            assert.equal(Boolean(audio.leftOsc.started), false, 'the fade stopped the channel');
             assert.deepEqual(page.errors, []);
         });
     }

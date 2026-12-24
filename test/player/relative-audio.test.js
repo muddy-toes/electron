@@ -302,3 +302,75 @@ test('a thousand alternating messages leave one Relative stage per channel', asy
         page.close();
     }
 });
+
+test('a Relative stop never raises the level: the AM is held through the 50 ms fade, then zeroed', async (t) => {
+    const cases = [];
+    for (const depth of [100, -100]) {
+        cases.push({ name: `single ${depth}`, fields: { amDepth: depth }, ws: [[-1, 0], [1, 0]] });
+        for (const depth2 of [100, -100]) {
+            cases.push({
+                name: `both ${depth}/${depth2}`,
+                fields: { amDepth: depth, amType2: 'sine', amDepth2: depth2, amFreq2: 3 },
+                ws: [[-1, -1], [-1, 1], [1, -1], [1, 1]],
+            });
+        }
+    }
+    for (const [index, c] of cases.entries()) {
+        await t.test(c.name, async () => {
+            const page = await loadRidingPage(`relstop${index.toString(36).padStart(3, '0')}`);
+            try {
+                const { socket, clock } = page;
+                const audio = page.module('/js/player/audio.js');
+                const step = channel({ amMode: 'relative', volume: 60, amType: 'sine', amFreq: 2, ...c.fields });
+                socket.receive('left', step);
+                clock.advance(1000);
+                const [d1, d2] = appliedDepths('relative', ...amPair(step));
+                const atClick = c.ws.map(([w1, w2]) => channelLevelFromGraph(page, 'left', { w1, w2 }));
+                c.ws.forEach(([w1, w2], i) => {
+                    const expected = channelLevel('relative', { volume: 0.6, envelope: 1, am: [d1 * w1, d2 * w2] });
+                    assert.ok(Math.abs(atClick[i] - expected) < 1e-6, `at the click w=(${w1},${w2}): ${atClick[i]}`);
+                });
+                socket.receive('left', { active: false, amMode: 'relative' });
+                const t0 = clock.now;
+                for (let ms = 0; ms <= 50; ms++) {
+                    c.ws.forEach(([w1, w2], i) => {
+                        const level = channelLevelFromGraph(page, 'left', { w1, w2 });
+                        assert.ok(
+                            level <= atClick[i] + 1e-9,
+                            `${c.name} ${clock.now - t0} ms into the stop w=(${w1},${w2}): ` +
+                                `${level} above ${atClick[i]} at the click`,
+                        );
+                    });
+                    clock.advance(1);
+                }
+                clock.advance(10);
+                assert.equal(Boolean(audio.leftOsc.started), false, 'the channel stopped');
+                assert.equal(audio.modL.output.gain.value, 0, 'AM 1 is zeroed at the stop end');
+                assert.equal(audio.modL2.output.gain.value, 0, 'AM 2 is zeroed at the stop end');
+                assert.deepEqual(page.errors, []);
+            } finally {
+                page.close();
+            }
+        });
+    }
+});
+
+test('a Fixed stop still fades its AM to 0 with the volume over 50 ms', async () => {
+    const page = await loadRidingPage('fixstop001');
+    try {
+        const { socket, clock } = page;
+        const audio = page.module('/js/player/audio.js');
+        socket.receive('left', channel({ amMode: 'fixed', volume: 60, amType: 'sine', amDepth: 40, amFreq: 2 }));
+        clock.advance(1000);
+        assert.ok(Math.abs(audio.modL.output.gain.value - 0.4) < 1e-12, 'AM 1 plays its depth');
+        socket.receive('left', { active: false });
+        clock.advance(25);
+        const gain = audio.modL.output.gain.value;
+        assert.ok(Math.abs(gain - 0.2) < 1e-9, `AM 1 halfway down the stop fade: ${gain}`);
+        clock.advance(30);
+        assert.equal(audio.modL.output.gain.value, 0, 'AM 1 at 0 after the stop fade');
+        assert.deepEqual(page.errors, []);
+    } finally {
+        page.close();
+    }
+});

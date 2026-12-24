@@ -72,9 +72,11 @@ export function startModeFade(osc) {
 }
 
 // Stops a channel at once: its gains zeroed and its oscillator stopped now, without the stop fade
-export function stopNow(osc) {
+// The modulators given are zeroed too, so a channel started in another mode starts with no AM
+export function stopNow(osc, modulators = []) {
     setGainNow(osc.output.gain, 0);
     setGainNow(osc.envelope.gain, 0);
+    modulators.forEach((mod) => setGainNow(mod.output.gain, 0));
     osc.stop(0);
 }
 
@@ -84,10 +86,19 @@ export function stopNow(osc) {
 // device sampling the channel between the start and its first sound reads silence.
 // The AM modulators given fade with the volume: held while the volume fell, an AM as
 // deep as the volume swung the level further from 0 on the way out.
-export function fadeOutAndStop(osc, modulators = []) {
+// holdModulators is for a mode whose AM follows the volume: there the AM going to 0
+// takes the level up to the volume, so it is held through the fade and zeroed at its end.
+export function fadeOutAndStop(osc, modulators = [], { holdModulators = false } = {}) {
     if (!osc.started) return;
     rampVolume(osc, 0, STOP_FADE_SECS);
-    modulators.forEach((mod) => rampGain(mod.output.gain, 0, STOP_FADE_SECS));
+    modulators.forEach((mod) => {
+        if (holdModulators) {
+            setGainNow(mod.output.gain, mod.output.gain.value);
+            mod.output.gain.setValueAtTime(0, audioContext.currentTime + STOP_FADE_SECS);
+        } else {
+            rampGain(mod.output.gain, 0, STOP_FADE_SECS);
+        }
+    });
     rampGain(osc.envelope.gain, 0, STOP_FADE_SECS);
     osc.stop(STOP_FADE_SECS);
 }

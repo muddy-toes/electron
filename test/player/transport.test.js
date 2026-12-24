@@ -1119,3 +1119,88 @@ test('Relative pause during a resume never takes the level above its value at th
         });
     }
 });
+
+async function openFixedScript(t, step) {
+    const page = await loadPlayer({ mode: 'play', sessId: 'solo' });
+    t.after(() => page.close());
+    const script = {
+        left: [
+            { stamp: 0, message: step },
+            { stamp: 300000, message: step },
+        ],
+    };
+    const picker = page.window.document.getElementById('load-file-picker');
+    const file = new page.window.File([JSON.stringify(script)], 'fixed.json', { type: 'application/json' });
+    Object.defineProperty(picker, 'files', { value: [file], configurable: true });
+    page.$(picker).trigger('change');
+    for (let i = 0; i < 20; i++) await settle();
+    page.clock.advance(1000);
+    return page;
+}
+
+test("a Fixed resume's ticks follow the sounding mode, not the form's: setFormMode mid-resume changes nothing", async (t) => {
+    for (const convert of [true, false]) {
+        await t.test(`convert ${convert}`, async (t2) => {
+            const step = channel({
+                volume: 60,
+                amType: 'sine',
+                amDepth: 80,
+                amFreq: 2,
+                amType2: 'square',
+                amDepth2: 40,
+                amFreq2: 1,
+            });
+            const control = await openFixedScript(t2, step);
+            const switched = await openFixedScript(t2, step);
+            const pages = [control, switched];
+            for (const page of pages) {
+                page.$('#playPauseButton').trigger('click');
+                page.clock.advance(6200);
+                assert.equal(Boolean(oscillator(page, 'left').started), false, 'the channel paused to a stop');
+                page.$('#playPauseButton').trigger('click');
+                page.clock.advance(1000);
+            }
+            const channels = switched.module('/js/player/channels.js');
+            assert.equal(channels.soundingMode('left'), 'fixed', 'the channel sounds in Fixed');
+            channels.setFormMode('left', 'relative', { convert });
+            assert.equal(channels.formMode('left'), 'relative', 'the form is in Relative');
+            assert.equal(channels.soundingMode('left'), 'fixed', 'the audio still sounds in Fixed');
+
+            const [d1, d2] = appliedDepths(
+                'fixed',
+                { type: step.amType, depth: step.amDepth, freq: step.amFreq },
+                { type: step.amType2, depth: step.amDepth2, freq: step.amFreq2 },
+            );
+            const targetLevels = fixedTargetLevelsAt(step);
+            const t0 = control.clock.now - 1000;
+            let grew = false;
+            while (control.clock.now < t0 + 6500) {
+                for (const page of pages) page.clock.advance(10);
+                const elapsed = control.clock.now - t0;
+                const [a, b] = pages.map((page) => page.module('/js/player/audio.js'));
+                for (const [mod, depth] of [['modL', d1], ['modL2', d2]]) {
+                    const want = a[mod].output.gain.value;
+                    const got = b[mod].output.gain.value;
+                    assert.ok(
+                        Math.abs(got - want) < 1e-9,
+                        `${elapsed} ms: ${mod} ${got} after setFormMode against ${want} without`,
+                    );
+                    assert.ok(
+                        got >= -1e-12 && got <= depth + 1e-12,
+                        `${elapsed} ms: ${mod} ${got} outside [0, ${depth}]`,
+                    );
+                }
+                if (b.modL.output.gain.value > 0.9 * d1) grew = true;
+                const volumePercent = Math.min(60, 10 * elapsed / 1000);
+                W_COMBOS.forEach(([w1, w2], i) => {
+                    const level = channelLevelFromGraph(switched, 'left', { w1, w2 });
+                    const line = Math.abs(targetLevels[i]) * volumePercent / 60 + 1e-6;
+                    assert.ok(Math.abs(level) <= line, `${elapsed} ms w=(${w1},${w2}): ${level} exceeds ${line}`);
+                });
+            }
+            assert.ok(grew, 'the AM followed the resume up to its depth');
+            assert.deepEqual(control.errors, []);
+            assert.deepEqual(switched.errors, []);
+        });
+    }
+});

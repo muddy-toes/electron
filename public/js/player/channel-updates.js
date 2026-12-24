@@ -61,12 +61,14 @@ export function followChannelUpdates(session, mayPlay) {
             const defaults = modeChanged ? modeDefaults(mode) : null;
             const depthField = (key) => {
                 const value = message[key];
-                if (modeChanged && (!Object.hasOwn(message, key) || value === null)) {
+                const normalized = value === null || value === undefined ? null : normalizeDepth(mode, value);
+                // On a mode change, a depth that is not a number is as one left out: repairFields
+                // would fill it from the old mode's live value
+                if (modeChanged && (!Object.hasOwn(message, key) || normalized === null)) {
                     return defaults[key];
                 }
                 if (value === null) return 0;
                 if (value === undefined) return NaN;
-                const normalized = normalizeDepth(mode, value);
                 return normalized === null ? NaN : normalized;
             };
             $channelCol.find('input[name="volume"]').val(clamp(message.volume, CHANNEL_LIMITS.volume));

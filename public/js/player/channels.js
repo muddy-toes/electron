@@ -372,6 +372,7 @@ function enterApplies(target) {
 // when the channel has sounded before in another mode.
 function enterMode(channelName, id) {
     const osc = channelName === 'left' ? leftOsc : rightOsc;
+    const mods = channelName === 'left' ? [modL, modL2] : [modR, modR2];
     if (wiredModes[channelName] !== id) {
         const fromWiring = AM_WIRING.get(wiredModes[channelName]);
         if (fromWiring) fromWiring.leave(channelName);
@@ -381,7 +382,7 @@ function enterMode(channelName, id) {
     }
     const previous = soundingModes[channelName];
     if (previous !== null && previous !== id) {
-        if (osc.started) stopNow(osc);
+        if (osc.started) stopNow(osc, mods);
         startModeFade(osc);
     }
     soundingModes[channelName] = id;
@@ -480,7 +481,7 @@ function applyToChannel(
     } else if (fadeOutFollowing) {
         // A fade to stop that interrupts one the AM follows: the AM is held where it is,
         // and the ramp's ticks take it down with the volume. It never rises.
-        const held = amGains.map((gain, i) => (starting ? Math.min(gain.value, depths[i]) : gain.value));
+        const held = amGains.map((gain, i) => (starting ? heldFromStart(gain.value, depths[i]) : gain.value));
         amFollow = { scaleFrom: held, volumeAtStart: startVolume * 100 };
         amGains.forEach((gain, i) => setGainNow(gain, held[i]));
     } else if (amFollowsRamp) {
@@ -593,6 +594,14 @@ function amGainAlongRamp(depth, volumePercent, targetPercent) {
     return depth * Math.min(1, Math.max(0, volumePercent) / targetPercent);
 }
 
+// The AM a fade to stop starts a silent channel with: what the modulator has, between 0
+// and the depth. A gain left by another mode, such as Relative's negative depths, is no
+// AM this mode plays.
+function heldFromStart(gain, depth) {
+    if (!Number.isFinite(gain) || !Number.isFinite(depth)) return 0;
+    return Math.min(Math.max(gain, Math.min(0, depth)), Math.max(0, depth));
+}
+
 // A modulator gain during a fade to stop that interrupted a fade the AM followed: the
 // gain it had then, scaled down with the volume.
 function amGainAlongFadeOut(gain, volumePercent, volumeAtStart) {
@@ -607,7 +616,7 @@ function amGainAlongFadeOut(gain, volumePercent, volumeAtStart) {
 function rampHeldAm(channelName, volumePercent, targetPercent, seconds) {
     const applied = lastApplied[channelName];
     if (applied?.amFollowsRamp !== true) return;
-    const spec = modeSpec(formMode(channelName));
+    const spec = modeSpec(soundingMode(channelName));
     if (!spec || spec.amFollowsVolume) return;
     const depths = applied.appliedAmDepths || [0, 0];
     const follow = applied.amFollow || {};
@@ -865,13 +874,16 @@ export function painRunning(channelName) {
 export function stopChannel(channelName) {
     cancelPain(channelName);
     showPlaying(channelName, false);
+    // A mode whose AM follows the volume holds it through the stop: taken to 0 there, it
+    // took the level up to the volume at an AM trough
+    const holdModulators = modeSpec(soundingMode(channelName))?.amFollowsVolume === true;
     if (channelName === 'left') {
-        fadeOutAndStop(leftOsc, [modL, modL2]);
+        fadeOutAndStop(leftOsc, [modL, modL2], { holdModulators });
         clearTimeout(onOffTimeouts['left']);
         rampInfo.left.rate = 0;
         freqRampInfo.left.rate = 0;
     } else if (channelName === 'right') {
-        fadeOutAndStop(rightOsc, [modR, modR2]);
+        fadeOutAndStop(rightOsc, [modR, modR2], { holdModulators });
         clearTimeout(onOffTimeouts['right']);
         rampInfo.right.rate = 0;
         freqRampInfo.right.rate = 0;
