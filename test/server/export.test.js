@@ -186,3 +186,106 @@ test('a Relative-stamped stop alone keeps a Fixed session at version 1', (t) => 
     assert.equal(read.meta.version, 1);
     assert.deepEqual(read.script.left.map((step) => step.amMode), ['fixed', 'fixed']);
 });
+
+test('a version 3 export floors a negative stored delta, so the reader loads its stamps in order', (t) => {
+    t.mock.method(console, 'log', () => {});
+    const state = newState(t);
+    const sessId = 'negdelta01';
+    state.initSessionData(sessId);
+
+    // A recording made across a backward wall-clock step stores a negative delta
+    insertStored(state, sessId, 'left', 0, { sessId, active: true, volume: 30 });
+    insertStored(state, sessId, 'left', 5000, { sessId, active: true, volume: 40, amMode: 'relative' });
+    insertStored(state, sessId, 'left', -3000, { sessId, active: true, volume: 50 });
+    insertStored(state, sessId, 'right', 0, { sessId, active: true, volume: 20 });
+    insertStored(state, sessId, 'right', -250, { sessId, active: true, volume: 25 });
+    insertStored(state, sessId, 'right', 750, { sessId, active: true, volume: 35 });
+
+    const exported = state.getSessionMessages(sessId);
+    const out = JSON.parse(exported);
+    assert.equal(out.meta.version, 3);
+    assert.deepEqual(out.left.map((row) => row.stamp), [0, 5000, 5000]);
+    assert.deepEqual(out.right.map((row) => row.stamp), [0, 0, 750]);
+
+    const read = readScript(exported);
+    assert.equal(read.ok, true, read.reason);
+    assert.deepEqual(read.script.left.map((step) => step.stamp), [0, 5000, 5000]);
+    assert.deepEqual(read.script.left.map((step) => step.amMode), ['fixed', 'relative', 'fixed']);
+    assert.deepEqual(read.script.right.map((step) => step.stamp), [0, 0, 750]);
+});
+
+test('a row whose stored amMode is unknown counts as Fixed, so an otherwise Fixed session stays version 1', (t) => {
+    t.mock.method(console, 'log', () => {});
+    for (const instanceMode of ['fixed', 'relative']) {
+        const state = newState(t, { amMode: instanceMode });
+        const sessId = `bogus${instanceMode.slice(0, 3)}01`;
+        state.initSessionData(sessId);
+        insertStored(state, sessId, 'left', 0, { sessId, active: true, volume: 30, amMode: 'fixed' });
+        insertStored(state, sessId, 'left', 300, { sessId, active: true, volume: 40, amMode: 'bogus' });
+        insertStored(state, sessId, 'right', 0, { sessId, active: true, volume: 20 });
+
+        const exported = state.getSessionMessages(sessId);
+        const out = JSON.parse(exported);
+        assert.equal(out.meta.version, 1);
+        assert.equal(Object.hasOwn(out.meta, 'amMode'), false);
+        assert.deepEqual(out.left.map((row) => row.stamp), [0, 300]);
+
+        const read = readScript(exported);
+        assert.equal(read.ok, true, read.reason);
+        assert.deepEqual(read.script.left.map((step) => step.amMode), ['fixed', 'fixed']);
+        assert.deepEqual(read.script.left.map((step) => step.message.volume), [30, 40]);
+    }
+});
+
+test('a row whose stored amMode is unknown is written as Fixed in a version 3 export', (t) => {
+    t.mock.method(console, 'log', () => {});
+    const state = newState(t, { amMode: 'relative' });
+    const sessId = 'bogusv3001';
+    state.initSessionData(sessId);
+    insertStored(state, sessId, 'left', 0, { sessId, active: true, volume: 30, amMode: 'relative' });
+    insertStored(state, sessId, 'left', 300, { sessId, active: true, volume: 40, amMode: 'bogus' });
+
+    const exported = state.getSessionMessages(sessId);
+    const out = JSON.parse(exported);
+    assert.equal(out.meta.version, 3);
+    assert.equal(out.left[1].message.amMode, 'fixed');
+
+    const read = readScript(exported);
+    assert.equal(read.ok, true, read.reason);
+    assert.deepEqual(read.script.left.map((step) => step.amMode), ['relative', 'fixed']);
+});
+
+test('on a Relative instance, pain and bottle steps in a version 3 export carry no amMode, exactly as stored', (t) => {
+    t.mock.method(console, 'log', () => {});
+    const state = newState(t, { amMode: 'relative' });
+    const sessId = 'painbtl001';
+    state.initSessionData(sessId);
+    const pain = { volume: 10, numberOfShocks: 2 };
+    const bottle = { bottleDuration: 5 };
+    insertStored(state, sessId, 'left', 0, { sessId, active: true, volume: 30 });
+    insertStored(state, sessId, 'left', 400, { sessId, active: true, volume: 40, amMode: 'relative' });
+    insertStored(state, sessId, 'pain-left', 0, { sessId, ...pain });
+    insertStored(state, sessId, 'pain-right', 0, { sessId, ...pain });
+    insertStored(state, sessId, 'pain-right', 700, { sessId, ...pain, volume: 12 });
+    insertStored(state, sessId, 'bottle', 0, { sessId, ...bottle });
+    insertStored(state, sessId, 'bottle', 1200, { sessId, bottleDuration: 6 });
+
+    const exported = state.getSessionMessages(sessId);
+    const out = JSON.parse(exported);
+    assert.equal(out.meta.version, 3);
+    assert.equal(out.meta.amMode, 'relative');
+    assert.equal(out.left[0].message.amMode, 'fixed');
+
+    assert.deepEqual(out['pain-left'], [{ stamp: 0, message: pain }]);
+    assert.deepEqual(out['pain-right'], [
+        { stamp: 0, message: pain },
+        { stamp: 700, message: { ...pain, volume: 12 } },
+    ]);
+    assert.deepEqual(out.bottle, [{ stamp: 0, message: bottle }, { stamp: 1200, message: { bottleDuration: 6 } }]);
+    for (const channel of ['pain-left', 'pain-right', 'bottle']) {
+        for (const row of out[channel]) assert.equal(Object.hasOwn(row.message, 'amMode'), false);
+    }
+
+    const read = readScript(exported);
+    assert.equal(read.ok, true, read.reason);
+});

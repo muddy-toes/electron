@@ -620,10 +620,12 @@ class ElectronState {
 
         // A session that played another mode needs absolute stamps and per-step modes;
         // stops do not count as playing a mode.
+        // A row whose stored amMode is unknown is judged, and written, as Fixed.
+        const effectiveMode = (message) => modeOf(message.amMode) ?? 'fixed';
+        const hasMode = (channel) => channel === 'left' || channel === 'right';
         const instanceMode = modeOf(this.config?.amMode) ?? 'fixed';
         const usesOtherMode = parsed.some(({ channel, message }) =>
-            (channel === 'left' || channel === 'right') && message.active === true &&
-            modeOf(message.amMode) !== 'fixed'
+            hasMode(channel) && message.active === true && effectiveMode(message) !== 'fixed'
         );
 
         const meta = {
@@ -648,10 +650,14 @@ class ElectronState {
                         promodeKeys.forEach(key => delete msg[key]);
                     }
                     if (usesOtherMode) {
-                        sum += stamp;
-                        const storedMode = modeOf(msg.amMode) ?? 'fixed';
-                        if (storedMode === instanceMode) delete msg.amMode;
-                        else msg.amMode = storedMode;
+                        // A negative delta (a backward clock step) counts as 0, as the reader
+                        // floors one in a version 1 file, so the absolute stamps never decrease.
+                        sum += stamp > 0 ? stamp : 0;
+                        if (hasMode(channel)) {
+                            const storedMode = effectiveMode(msg);
+                            if (storedMode === instanceMode) delete msg.amMode;
+                            else msg.amMode = storedMode;
+                        }
                         return { stamp: sum, message: msg };
                     }
                     if (msg.amMode === 'fixed') delete msg.amMode;
