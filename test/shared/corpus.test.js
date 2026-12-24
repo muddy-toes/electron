@@ -8,7 +8,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { JSDOM } = require('jsdom');
 const { readScript } = require('../../shared/script-reader.js');
+const { convertSS4 } = require('../../shared/ss4.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CORPORA = [
@@ -54,3 +56,44 @@ for (const { label, dir } of CORPORA) {
         },
     );
 }
+
+test(
+    'every SmartStim 4 file in session_files converts and passes readScript, counted against the directory',
+    { timeout: 120000 },
+    (t) => {
+        const dir = path.join(ROOT, 'session_files');
+        if (!fs.existsSync(dir)) {
+            t.skip(`SKIPPED, NOT PASSED: ${dir} does not exist`);
+            return;
+        }
+        const files = fs.readdirSync(dir).filter((name) => /\.SmrtStm4$/i.test(name));
+        if (files.length === 0) {
+            t.skip(`SKIPPED, NOT PASSED: ${dir} has no .SmrtStm4 files`);
+            return;
+        }
+        const dom = new JSDOM('');
+        t.after(() => dom.window.close());
+        let converted = 0;
+        let read = 0;
+        const refusals = [];
+        for (const name of files) {
+            const text = fs.readFileSync(path.join(dir, name), 'utf8');
+            const result = convertSS4(text, dom.window.DOMParser);
+            if (!result.ok) {
+                refusals.push({ name, reason: result.reason });
+                continue;
+            }
+            converted++;
+            const readResult = readScript(result.script);
+            if (!readResult.ok) {
+                refusals.push({ name, reason: readResult.reason });
+                continue;
+            }
+            read++;
+        }
+        assert.deepEqual(refusals, [], `${refusals.length} of ${files.length} SmartStim 4 files refused`);
+        assert.equal(converted, files.length);
+        assert.equal(read, files.length);
+        console.log(`session_files: ${converted} SmartStim 4 files converted, ${read} accepted by readScript`);
+    },
+);

@@ -37,8 +37,8 @@ const SOLO_MODE_REASON = "this page does not play this file's AM mode";
 
 /**
  * A step's channel as it stands ms after the step: its volume and frequency moved along
- * its ramps as a player moves them, a tenth of the rate 10 times a second, the frequency
- * kept to 0.1 Hz, and a ramp that has ended stopped. The server catches a rider who joins
+ * its ramps as a player moves them, a tenth of the rate 10 times a second at full
+ * precision, and a ramp that has ended stopped. The server catches a rider who joins
  * late up the same way.
  */
 export function stepAfter(message, ms) {
@@ -59,8 +59,7 @@ export function stepAfter(message, ms) {
     const freq = parseFloat(out['freq']);
     const freqRate = clamp(parseFloat(out['freqRampRate']) || 0, CHANNEL_LIMITS.freqRampRate);
     if (freqRate !== 0 && Number.isFinite(freq)) {
-        const tenths = (value) => Math.round(value * 10) / 10;
-        const unbounded = tenths(tenths(freq + freqRate) + tenths(freqRate) * (steps - 1));
+        const unbounded = freq + freqRate * steps;
         out['freq'] = clamp(unbounded, CHANNEL_LIMITS.freq);
         if (out['freq'] !== unbounded) out['freqRampRate'] = 0;
     }

@@ -118,8 +118,8 @@ const { rampRate: RAMP_RATE, freqRampRate: FREQ_RAMP_RATE, freq: FREQUENCY } = C
 // silence started it again from the volume the fade began at.
 // Only a playing channel ramps: a player stops a channel's ramps with the channel, but
 // keeps the ramp's fields, which are stored with the STOP.
-// A player steps once every 100 ms, and keeps the frequency to 0.1 Hz at every step, so
-// it moves by the ramp rate rounded to 0.1: a rate under 0.05 does not move it at all.
+// A player steps once every 100 ms, keeping the true frequency and volume at full
+// precision and rounding only the displayed fields, so the ramps sum their rates.
 // A playlist's steps are stored as its file has them, numbers as text and out of range
 // included: they are clamped here, as a rider clamps them.
 function channelMessageAfter(msg, ms) {
@@ -146,8 +146,7 @@ function channelMessageAfter(msg, ms) {
     const freq = toNumber(out.freq);
     const freqRate = clamp(toNumber(out.freqRampRate) ?? 0, FREQ_RAMP_RATE);
     if (freqRate !== 0 && freq !== null) {
-        const tenths = (value) => Math.round(value * 10) / 10;
-        const unbounded = tenths(tenths(freq + freqRate) + tenths(freqRate) * (steps - 1));
+        const unbounded = freq + freqRate * steps;
         out.freq = clamp(unbounded, FREQUENCY);
         if (out.freq !== unbounded) out.freqRampRate = 0;
     }

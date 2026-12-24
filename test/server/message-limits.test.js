@@ -15,12 +15,13 @@ test("a stopped channel's ramps stay where the STOP left them", () => {
     assert.deepEqual(channelMessageAfter(stopped, 120000), stopped);
 });
 
-test("a frequency ramp moves as a player's does, 0.1 Hz at a time, every 100 ms", () => {
+test("a frequency ramp moves as a player's does, at full precision every 100 ms", () => {
     const at = (freqRampRate) => channelMessageAfter({ active: true, freq: 100, freqRampRate }, 60000).freq;
-    assert.equal(at(0.04), 100);
-    assert.equal(at(0.06), 160);
-    assert.equal(at(-0.03), 100);
+    assert.equal(at(0.04), 124);
+    assert.equal(at(0.06), 136);
+    assert.equal(at(-0.03), 82);
     assert.equal(at(-5), 10);
+    assert.equal(channelMessageAfter({ active: true, freq: 600, freqRampRate: 0.03 }, 1000).freq, 600.3);
 });
 
 test('a fade with stopAtTarget is stopped once it reaches its target, and not before', () => {
