@@ -421,3 +421,20 @@ test('the progress bar of a late-starting script is 50% halfway and shows 100% o
     assert.deepEqual(page.errors, []);
     page.close();
 });
+
+test('halfway through a script whose first step is not on a whole second, elapsed and remaining add up to its length', async () => {
+    const page = await drive('halfsec001');
+    const { $, clock } = page;
+    await page.loadScript({
+        meta: { version: 2 },
+        left: [
+            { stamp: 60500, message: channel({ volume: 10 }) },
+            { stamp: 121500, message: channel({ volume: 20 }) },
+        ],
+    });
+    assert.equal(page.sent('setFilePlaying').at(-1).duration, 62000);
+    clock.advance(31000); // timer 90500, 31 s into the 62 s playing length
+    assert.equal($('#time-info').text(), '0:31 / 0:31');
+    assert.deepEqual(page.errors, []);
+    page.close();
+});

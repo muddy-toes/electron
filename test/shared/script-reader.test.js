@@ -463,6 +463,64 @@ test('the 24-day bound applies to the playing length, not the last absolute stam
     });
 });
 
+test('a stamp past Number.MAX_SAFE_INTEGER is refused, since a player timer stepping from it would not move', () => {
+    const shapes = [
+        [2 ** 53, 2 ** 53 + 60000],
+        [1e20, 1e20 + 60000],
+        [1e300, 1e300],
+        [2 ** 53 - 60000, 2 ** 53],
+    ];
+    for (const [first, last] of shapes) {
+        const result = refused({
+            meta: { version: 2 },
+            left: [
+                { stamp: first, message: {} },
+                { stamp: last, message: {} },
+            ],
+        });
+        assert.match(result.reason, /too large/, `steps at ${first} and ${last}`);
+    }
+
+    // A version 1 file whose deltas sum past the bound is refused the same way
+    const summed = refused({
+        meta: { version: 1 },
+        left: [
+            { stamp: Number.MAX_SAFE_INTEGER, message: {} },
+            { stamp: 60000, message: {} },
+        ],
+    });
+    assert.match(summed.reason, /too large/);
+
+    // So is a version 1 bottle channel whose stamps were never summed
+    const bottle = refused({
+        meta: { version: 1 },
+        left: [{ stamp: 0, message: {} }],
+        bottle: [{ message: {} }, { stamp: 1e20, message: {} }],
+    });
+    assert.match(bottle.reason, /too large/);
+});
+
+test('a large but safe stamp with a short playing length still loads', () => {
+    const result = ok({
+        meta: { version: 2 },
+        left: [
+            { stamp: 1e12, message: {} },
+            { stamp: 1e12 + 60000, message: {} },
+        ],
+    });
+    assert.equal(result.firstStamp, 1e12 - 1000);
+    assert.equal(result.duration, 61000);
+
+    const edge = ok({
+        meta: { version: 2 },
+        left: [
+            { stamp: Number.MAX_SAFE_INTEGER - 60000, message: {} },
+            { stamp: Number.MAX_SAFE_INTEGER, message: {} },
+        ],
+    });
+    assert.equal(edge.duration, 61000);
+});
+
 test('a driverName or driverComments that is not text is dropped from meta, never a refusal', () => {
     const steps = { left: [{ stamp: 0, message: { active: true } }] };
     for (const value of [5, false, 0, {}, null]) {

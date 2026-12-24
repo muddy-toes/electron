@@ -395,11 +395,12 @@ export class ScriptPlayer {
 
     #updateScriptTimes() {
         // Held at the end while steps held for the fade up wait to be applied
-        const currentTime = Math.min(
-            this.#scriptDuration / 1000,
-            parseInt(this.#scriptTimer / 1000) - this.#firstStepStamp / 1000,
+        const totalTime = Math.floor(this.#scriptDuration / 1000);
+        const currentTime = Math.max(
+            0,
+            Math.min(totalTime, Math.floor((this.#scriptTimer - this.#firstStepStamp) / 1000)),
         );
-        const remainingTime = Math.max(0, this.#scriptDuration / 1000 - currentTime);
+        const remainingTime = totalTime - currentTime;
         $('#time-info').text(`${formatTime(currentTime)} / ${formatTime(remainingTime)}`);
     }
 

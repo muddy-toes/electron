@@ -110,6 +110,7 @@ function readMessage(rawMessage) {
  * Reads a script's text (or a plain object) into a complete script or a refusal.
  * Returns `{ ok: true, script, meta, firstStamp, duration, notes: { flooredDeltas } }`
  * or `{ ok: false, reason }`.
+ * `duration` is the playing length in ms, from firstStamp to the last step.
  */
 export function readScript(input) {
     try {
@@ -134,6 +135,7 @@ export function readScript(input) {
 
         const script = {};
         let flooredDeltas = 0;
+        let tooLarge;
         for (const channel of CHANNELS) {
             if (!Object.hasOwn(raw, channel)) continue;
             const rawSteps = raw[channel];
@@ -183,6 +185,12 @@ export function readScript(input) {
                         previous = rawStamp;
                         stamp = rawStamp;
                     }
+                }
+                // Past this a player's timer, stepping by 250 ms, rounds back to where it was.
+                // Refused after the length check, so a file that is also too long says so
+                if (hasStamp && tooLarge === undefined && Math.abs(stamp) > Number.MAX_SAFE_INTEGER) {
+                    tooLarge =
+                        `${channel} step ${index} stamp is too large to count from exactly (over ${Number.MAX_SAFE_INTEGER} ms)`;
                 }
 
                 const rawMessage = rawStep.message;
@@ -245,6 +253,7 @@ export function readScript(input) {
         const firstStamp = firstStep === Infinity ? 0 : firstStep > 1000 ? firstStep - 1000 : 0;
         const duration = firstStep === Infinity ? 0 : lastStep - firstStamp;
         if (duration > 2 ** 31 - 1) return fail('script is longer than 24 days');
+        if (tooLarge !== undefined) return fail(tooLarge);
 
         return {
             ok: true,
