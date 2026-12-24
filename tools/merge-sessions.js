@@ -24,6 +24,14 @@ async function mergeJsonFiles() {
             const content = await fs.readFile(filePath, 'utf8');
             const data = JSON.parse(content);
 
+            const version = data && typeof data === 'object' && data.meta && typeof data.meta === 'object'
+                ? data.meta.version
+                : undefined;
+            if (version !== undefined && version !== 1) {
+                console.error(`merge-sessions handles version 1 files only: ${filePath} is version ${version}`);
+                process.exit(1);
+            }
+
             if (i === 0) {
                 // First file: use as base, keeping meta block
                 mergedData = data;

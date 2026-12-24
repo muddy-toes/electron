@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 const fs = require('fs').promises;
+const { readScript } = require('../shared/script-reader.js');
 
 function formatDuration(ms) {
     const seconds = Math.floor(ms / 1000);
@@ -37,30 +38,13 @@ async function analyzeDuration() {
         console.log(`Reading ${inputFile}...`);
 
         const content = await fs.readFile(inputFile, 'utf8');
-        const data = JSON.parse(content);
-
-        const durations = {};
-        let maxDuration = 0;
-        let maxKey = null;
-
-        for (const key in data) {
-            if (key === 'meta') continue;
-
-            if (Array.isArray(data[key])) {
-                const totalMs = data[key].reduce((sum, item) => sum + (item.stamp || 0), 0);
-                durations[key] = totalMs;
-
-                if (totalMs > maxDuration) {
-                    maxDuration = totalMs;
-                    maxKey = key;
-                }
-            }
+        const result = readScript(content);
+        if (!result.ok) {
+            console.error(result.reason);
+            process.exit(1);
         }
 
-        // Print the longest
-        if (maxKey) {
-            console.log(`\nDuration: ${formatDuration(maxDuration)}`);
-        }
+        console.log(`\nDuration: ${formatDuration(result.duration)}`);
     } catch (error) {
         console.error('Error:', error.message);
         process.exit(1);

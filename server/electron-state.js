@@ -602,39 +602,60 @@ class ElectronState {
             return 'No messages stored';
         }
 
+        const parsed = messages.map(m => ({
+            channel: m.channel,
+            stamp: m.stamp,
+            message: JSON.parse(m.message),
+        }));
+
         // Detect if promode was used in any message
         const promodeKeys = this.config?.promodeKeys || ['amType2', 'amDepth2', 'amFreq2', 'tOn', 'tOff', 'tAtt'];
         let usesPromode = false;
-        for (const m of messages) {
-            const msg = JSON.parse(m.message);
-            if (usesProMode(msg)) {
+        for (const { message } of parsed) {
+            if (usesProMode(message)) {
                 usesPromode = true;
                 break;
             }
         }
 
-        const data_to_return = {
-            'meta': {
-                driverName: sessionFlags['driverName'],
-                driverComments: sessionFlags['driverComments'],
-                version: 1,
-                fileType: 'e l e c t r o n script',
-            },
+        // A session that played another mode needs absolute stamps and per-step modes;
+        // stops do not count as playing a mode.
+        const instanceMode = modeOf(this.config?.amMode) ?? 'fixed';
+        const usesOtherMode = parsed.some(({ channel, message }) =>
+            (channel === 'left' || channel === 'right') && message.active === true &&
+            modeOf(message.amMode) !== 'fixed'
+        );
+
+        const meta = {
+            driverName: sessionFlags['driverName'],
+            driverComments: sessionFlags['driverComments'],
+            version: usesOtherMode ? 3 : 1,
+            ...(usesOtherMode ? { amMode: instanceMode } : {}),
+            fileType: 'e l e c t r o n script',
         };
+        const data_to_return = { meta };
 
         // Group messages by channel
         for (const channel of channels) {
-            const channelMessages = messages
-                .filter(m => m.channel === channel)
-                .map(m => {
-                    const msg = JSON.parse(m.message);
+            let sum = 0;
+            const channelMessages = parsed
+                .filter((entry) => entry.channel === channel)
+                .map(({ stamp, message: msg }) => {
                     delete msg.sessId;
                     delete msg.driverToken;
                     // Filter promode keys if not used
                     if (!usesPromode) {
                         promodeKeys.forEach(key => delete msg[key]);
                     }
-                    return { stamp: m.stamp, message: msg };
+                    if (usesOtherMode) {
+                        sum += stamp;
+                        const storedMode = modeOf(msg.amMode) ?? 'fixed';
+                        if (storedMode === instanceMode) delete msg.amMode;
+                        else msg.amMode = storedMode;
+                        return { stamp: sum, message: msg };
+                    }
+                    if (msg.amMode === 'fixed') delete msg.amMode;
+                    return { stamp, message: msg };
                 });
 
             if (channelMessages.length > 0) {
