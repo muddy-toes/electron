@@ -315,8 +315,34 @@ export function setFormMode(channelName, id, { convert = true } = {}) {
     applyDepthControls(channelName, to);
 }
 
-// Sets the depth controls' range for the mode; the controls stay as they were until Task 12
-function applyDepthControls() {}
+function depthSpinnerOptions(id) {
+    const { min, max, step } = modeSpec(id).depthControl;
+    return { min, max, step };
+}
+
+function depthSliderOptions(id) {
+    const { min, max, sliderStep } = modeSpec(id).depthControl;
+    return { min, max, step: sliderStep };
+}
+
+// Sets the depth controls' range and tooltips for the mode
+function applyDepthControls(channelName, id) {
+    const spec = modeSpec(id);
+    if (!spec) return;
+    const control = spec.depthControl;
+    const $col = $(`#${channelName}-channel-column`);
+    for (const field of ['am-depth', 'am2-depth']) {
+        const $input = $col.find(`input[name="${field}"]`);
+        if ($input.spinner('instance')) {
+            $input.spinner('option', { min: control.min, max: control.max, step: control.step });
+        }
+        const $slider = $col.find(`.slider-wrapper[data-target-field="${field}"]`);
+        if ($slider.slider('instance')) {
+            $slider.slider('option', { min: control.min, max: control.max, step: control.sliderStep });
+        }
+        $col.find(`label[for="${channelName}-${field}"]`).attr('title', spec.depthTooltip);
+    }
+}
 
 // A field left empty, or holding what is not a number, takes its last applied value,
 // or its first. As NaN it reached Web Audio, which throws: Apply stopped part way,
@@ -673,6 +699,7 @@ function initSpinners() {
     $('.spinner-volume').spinner(CONTROLS['volume']);
     $('.spinner-frequency').spinner(CONTROLS['frequency']);
     $('.spinner-change-rate').spinner(CONTROLS['change-rate']);
+    $('.spinner-am-depth').spinner(depthSpinnerOptions(DEFAULT_AM_MODE));
     // The volume ramp shares the AM and FM fields' spinner, up to 100, but is held to
     // 10 on the driver's page and every rider's: its spinner stops there too
     $('input[name=ramp-rate]').spinner('option', 'max', CHANNEL_LIMITS.rampRate[1]);
@@ -704,9 +731,12 @@ function initSliders() {
     $('.slider-wrapper').each(function () {
         const sliderType = $(this).data('slider-type');
         const targetField = sliderField(this);
+        const baseOptions = sliderType === 'am-depth'
+            ? depthSliderOptions(DEFAULT_AM_MODE)
+            : CONTROLS[sliderType];
         const sliderOptions = jQuery.extend(
             {},
-            CONTROLS[sliderType],
+            baseOptions,
             // A small slider moves in coarser steps than its field's spinner
             $(this).data('slider-step') ? { step: $(this).data('slider-step') } : {},
             {

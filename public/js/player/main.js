@@ -10,8 +10,9 @@ import { initPromodeToggler } from '../pro-mode.js';
 import { initTrafficLight } from '../traffic-light.js';
 import { followChannelUpdates } from './channel-updates.js';
 import { AutoBottle, BottleCountdown } from './bottle.js';
-import { initChannels } from './channels.js';
+import * as channels from './channels.js';
 import { Driver } from './driver.js';
+import { liveMode } from './live-mode.js';
 import { initPhoneLayout } from './phone-layout.js';
 import { Rider } from './rider.js';
 import { ScriptPlayer } from './script-player.js';
@@ -21,7 +22,12 @@ import { initVisualizationTabs } from './sketch.js';
 $(() => {
     initVisualizationTabs();
     initPromodeToggler();
-    initChannels();
+    channels.initChannels();
+    if (typeof channels.setFormMode === 'function') {
+        for (const ch of ['left', 'right']) {
+            channels.setFormMode(ch, liveMode(), { convert: false });
+        }
+    }
     initFolds();
     initCopyButtons();
     initPhoneLayout();

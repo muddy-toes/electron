@@ -330,7 +330,7 @@ export class ScriptPlayer {
                 ) {
                     const step = script[ch][ch_pos];
                     this.#channelPos[ch]++;
-                    this.#applyStep(ch, step['message'], transportOptions(step['message']));
+                    this.#applyStep(ch, step['message'], transportOptions(step['message']), step['amMode']);
                 }
             });
         }
@@ -370,7 +370,7 @@ export class ScriptPlayer {
         });
     }
 
-    #applyStep(channel, step, options) {
+    #applyStep(channel, step, options, amMode) {
         const { sessId, driverToken } = this.#session;
         if (window.console) console.log('Step %s: %o', channel, step);
         const chmatch = channel.match(/^pain-(left|right)/);
@@ -390,6 +390,9 @@ export class ScriptPlayer {
             if (step['tOff'] === undefined) step['tOff'] = 0;
             if (step['freqRampRate'] === undefined) step['freqRampRate'] = 0;
 
+            if (amMode !== undefined && typeof channels.setFormMode === 'function') {
+                channels.setFormMode(channel, amMode, { convert: false });
+            }
             const $channelCol = $(`#${channel}-channel-column`);
             if (step['volume'] !== undefined) $channelCol.find('input[name="volume"]').val(step['volume']);
             if (step['freq'] !== undefined) $channelCol.find('input[name="frequency"]').val(step['freq']);

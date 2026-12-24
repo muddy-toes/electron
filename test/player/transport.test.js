@@ -1014,7 +1014,6 @@ test('only exactly true counts', async (t) => {
 async function openRelativeScript(t, { tAtt = 0.1 } = {}) {
     const page = await loadPlayer({ mode: 'play', sessId: 'solo' });
     t.after(() => page.close());
-    page.module('/js/player/channels.js').setFormMode('left', 'relative', { convert: false });
     const step = channel({ volume: 60, amType: 'sine', amDepth: 50, amFreq: 2, tAtt });
     const script = {
         left: [
@@ -1027,6 +1026,11 @@ async function openRelativeScript(t, { tAtt = 0.1 } = {}) {
     Object.defineProperty(picker, 'files', { value: [file], configurable: true });
     page.$(picker).trigger('change');
     for (let i = 0; i < 20; i++) await settle();
+    page.clock.advance(1000);
+    // Until file-owned modes (Task 15), a v1 step owns Fixed; put this played step in
+    // Relative so the resume tests exercise Relative's audio.
+    page.module('/js/player/channels.js').setFormMode('left', 'relative', { convert: false });
+    page.$('#left-channel-column .apply-btn').trigger('click');
     page.clock.advance(1000);
     return { page, step };
 }

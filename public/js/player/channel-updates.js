@@ -62,8 +62,12 @@ export function followChannelUpdates(session, mayPlay) {
             const previousMode = typeof channels.formMode === 'function'
                 ? channels.formMode(channel)
                 : modeOf($channelCol.find('input[name="am-mode"]').val() ?? undefined) ?? 'fixed';
-            $channelCol.find('input[name="am-mode"]').val(mode);
             const modeChanged = mode !== previousMode;
+            if (typeof channels.setFormMode === 'function') {
+                channels.setFormMode(channel, mode, { convert: false });
+            } else {
+                $channelCol.find('input[name="am-mode"]').val(mode);
+            }
             const defaults = modeChanged ? modeDefaults(mode) : null;
             const depthField = (key) => {
                 const value = message[key];

@@ -2,11 +2,12 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { knownModes } = require('../shared/am-modes.js');
+const { appliedDepths, channelLevel, knownModes } = require('../shared/am-modes.js');
 const { SERVER_PLAYS_AM_MODES, cleanChannelMessage } = require('../server/message-limits.js');
 const { FakeSocket } = require('./helpers/fake-socket.js');
 const { joinServer } = require('./helpers/page-server.js');
 const { loadPlayer } = require('./helpers/player-harness.js');
+const { channelLevelFromGraph } = require('./helpers/graph-level.js');
 
 test('the server never advertises or accepts a mode the page cannot play', async (t) => {
     const page = await loadPlayer({ mode: 'drive', sessId: 'ordering01' });
@@ -89,5 +90,75 @@ test('a driver page and a solo page loading a v3 file with Relative steps either
         } finally {
             page.close();
         }
+    }
+});
+
+test('a Relative-instance solo page plays a v1 file in Fixed, and its form and graph say Fixed', async () => {
+    const page = await loadPlayer({ mode: 'play', sessId: 'solo', amMode: 'relative' });
+    try {
+        const channels = page.module('/js/player/channels.js');
+        assert.equal(channels.formMode('left'), 'relative', 'the solo page starts in the instance mode');
+        assert.equal(channels.formMode('right'), 'relative', 'the solo page starts in the instance mode');
+
+        const message = {
+            active: true,
+            volume: 60,
+            freq: 500,
+            amType: 'sine',
+            amDepth: 40,
+            amFreq: 2,
+            amType2: 'none',
+            amDepth2: 10,
+            amFreq2: 0,
+            fmType: 'none',
+            fmDepth: 10,
+            fmFreq: 0,
+            rampRate: 0,
+            rampTarget: 50,
+            freqRampRate: 0,
+            tOn: 0.1,
+            tOff: 0,
+            tAtt: 0.1,
+        };
+        const script = {
+            meta: { version: 1 },
+            left: [{ stamp: 0, message }, { stamp: 300000, message }],
+            right: [{ stamp: 0, message }, { stamp: 300000, message }],
+        };
+        const picker = page.window.document.getElementById('load-file-picker');
+        const file = new page.window.File([JSON.stringify(script)], 'v1-fixed.json', {
+            type: 'application/json',
+        });
+        Object.defineProperty(picker, 'files', { value: [file], configurable: true });
+        page.$(picker).trigger('change');
+        for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+        page.clock.advance(1500);
+
+        const audio = page.module('/js/player/audio.js');
+        const [d1, d2] = appliedDepths(
+            'fixed',
+            { type: message.amType, depth: message.amDepth, freq: message.amFreq },
+            { type: message.amType2, depth: message.amDepth2, freq: message.amFreq2 },
+        );
+        for (const ch of ['left', 'right']) {
+            assert.equal(channels.formMode(ch), 'fixed', `${ch}: the v1 step sets the form to Fixed`);
+            assert.equal(channels.soundingMode(ch), 'fixed', `${ch}: the channel sounds in Fixed`);
+            const osc = ch === 'left' ? audio.leftOsc : audio.rightOsc;
+            for (const w1 of [-1, 1]) {
+                const actual = channelLevelFromGraph(page, ch, { w1 });
+                const expected = channelLevel('fixed', {
+                    volume: osc.output.gain.value,
+                    envelope: osc.envelope.gain.value * osc.modeFade.gain.value,
+                    am: [d1 * w1, d2 * 0],
+                });
+                assert.ok(
+                    Math.abs(actual - expected) < 1e-6,
+                    `${ch} w1=${w1}: graph ${actual} against Fixed formula ${expected}`,
+                );
+            }
+        }
+        assert.deepEqual(page.errors, []);
+    } finally {
+        page.close();
     }
 });
