@@ -254,3 +254,108 @@ test("a slow ramp keeps the driver's fields, what it sends and a rider's fields 
         rider.close();
     }
 });
+
+// A channel a page plays: its oscillator started and the page showing it playing
+function pagePlays(page, ch = 'left') {
+    const osc = page.module('/js/player/audio.js')[`${ch}Osc`];
+    return Boolean(osc.started) && page.$('#controls').attr(`data-${ch}-playing`) === 'true';
+}
+
+async function riderPage(sessId) {
+    const rider = await loadPlayer({ mode: 'play', sessId });
+    rider.$('#initialize-audio a').trigger('click');
+    rider.clock.advance(0);
+    return rider;
+}
+
+test('a fade to stop with nothing left to fade stops the channel on the page, as the server says', async (t) => {
+    const atTarget = [
+        ['rampRate 0', { active: true, volume: 30, rampTarget: 30, rampRate: 0, stopAtTarget: true }],
+        ['no rampRate', { active: true, volume: 30, rampTarget: 30, stopAtTarget: true }],
+        ['a running rate', { active: true, volume: 30, rampTarget: 30, rampRate: 1, stopAtTarget: true }],
+    ];
+    for (const [label, message] of atTarget) {
+        await t.test(label, async () => {
+            assert.equal(channelMessageAfter(message, 100).active, false, 'the server reports it stopped');
+            const rider = await riderPage('rampstop01');
+            try {
+                rider.socket.receive('left', { sessId: 'rampstop01', ...message });
+                rider.clock.advance(1000);
+                assert.equal(pagePlays(rider), false, 'the rider stopped the channel');
+                assert.deepEqual(rider.errors, []);
+            } finally {
+                rider.close();
+            }
+        });
+    }
+
+    await t.test('on the driver page, which sends the stop on its next resend', async () => {
+        const page = await drive('rampstop02');
+        try {
+            let stops = 0;
+            page.$(page.window).on('stopped-at-target-left', () => stops++);
+            page.set({ volume: 30, 'ramp-target': 30, 'ramp-rate': 0 });
+            const channels = page.module('/js/player/channels.js');
+            channels.applyChanges('left', { stopAtTarget: true });
+            page.$(page.window).trigger('applied-left', [{ stopAtTarget: true }]);
+            const sent = page.socket.emitted.filter((e) => e.event === 'left').at(-1).data;
+            assert.equal(sent.stopAtTarget, true);
+            assert.equal(channelMessageAfter(sent, 100).active, false, 'the server reports it stopped');
+            page.clock.advance(1000);
+            assert.equal(pagePlays(page), false, 'the driver stopped the channel');
+            assert.equal(stops, 1, 'it stopped once');
+            const from = page.socket.emitted.length;
+            page.socket.receive('connect');
+            page.socket.receive('driverToken', 'token-rampstop02');
+            page.clock.advance(0);
+            const resent = page.socket.emitted.slice(from).filter((e) => e.event === 'left');
+            assert.equal(resent.length, 1);
+            assert.equal(resent[0].data.active, false, 'the resend carries the stop');
+            assert.deepEqual(page.errors, []);
+        } finally {
+            page.close();
+        }
+    });
+});
+
+test('a channel the server keeps playing is not stopped by stopAtTarget', async (t) => {
+    const playingOn = [
+        ['an Apply without stopAtTarget', { active: true, volume: 30, rampTarget: 30, rampRate: 0 }],
+        ['a fade to stop still running', { active: true, volume: 30, rampTarget: 0, rampRate: 1, stopAtTarget: true }],
+        ['a target it has no rate to reach', {
+            active: true,
+            volume: 30,
+            rampTarget: 50,
+            rampRate: 0,
+            stopAtTarget: true,
+        }],
+    ];
+    for (const [label, message] of playingOn) {
+        await t.test(label, async () => {
+            assert.equal(channelMessageAfter(message, 1000).active, true, 'the server keeps it playing');
+            const rider = await riderPage('rampkeep01');
+            try {
+                rider.socket.receive('left', { sessId: 'rampkeep01', ...message });
+                rider.clock.advance(1000);
+                assert.equal(pagePlays(rider), true, 'the rider plays on');
+                assert.deepEqual(rider.errors, []);
+            } finally {
+                rider.close();
+            }
+        });
+    }
+
+    await t.test('a message that replaces the stop before it lands', async () => {
+        const rider = await riderPage('rampkeep02');
+        try {
+            const stop = { active: true, volume: 30, rampTarget: 30, rampRate: 0, stopAtTarget: true };
+            rider.socket.receive('left', { sessId: 'rampkeep02', ...stop });
+            rider.socket.receive('left', { sessId: 'rampkeep02', ...stop, stopAtTarget: undefined });
+            rider.clock.advance(1000);
+            assert.equal(pagePlays(rider), true, 'the rider plays the later message');
+            assert.deepEqual(rider.errors, []);
+        } finally {
+            rider.close();
+        }
+    });
+});

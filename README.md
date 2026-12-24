@@ -70,7 +70,7 @@ Files play in their own mode on any instance, whatever `amMode` is set to: versi
 
 A session whose left and right playing messages were all Fixed saves as version 1 exactly as before, except that it keeps the transport fields `stopAtTarget` and `amFollowsRamp`.  Any session that played Relative saves as version 3, with absolute stamps, `meta.amMode` set to the instance's mode, and `amMode` on messages in the other mode.
 
-The playlist driver stops both channels it plays between files whose first steps are in different modes, and stops them when a file cannot play.  Pausing, or the end of a script for a channel in the page's live mode, fades the channel to 0 and stops it when the fade ends, on the driver's page and riders' pages alike; a channel left in another mode stops at once.  A recorded STOP step (`active: false`) stops its channel in browser replay too.
+The playlist driver stops a channel between files when the next file's first step on that channel is in a different mode from the one the channel last played, and stops both channels it plays when a file cannot be read, converted or played.  Pausing fades every playing channel to 0 and stops it when the fade ends, on the driver's page and riders' pages alike.  When a script ends, is cancelled or is unloaded, a channel left in a mode other than the page's live mode stops at once; at a script's end or on a cancel, the other playing channels fade to 0 and stop as on a pause.  A recorded STOP step (`active: false`) stops its channel in browser replay too.
 
 ### Rollback
 
@@ -78,7 +78,7 @@ Before rolling back an instance that ran Relative to a version without AM modes,
 
 ## SmartStim4 file support
 
-Electron supports playback of SS4 files in limited fashion.  An SS4 file plays in Relative, at SmartStim's own level.
+Electron now supports playback of SS4 files in limited fashion.  An SS4 file plays in Relative, at SmartStim's own level.
 
 I had to add a second Amplitude Modulation section because SS4 has one.  Rather than only show it while playing an SS4 file, I've just let it be a new part of the interface which can be
 enabled/disabled with the new "pro mode" button at the very top right of the interface.
@@ -87,15 +87,18 @@ If you want to update your electron but don't want to enable SmartStim support o
 
 Based on the > 1000 example files I have from the Stimaddict archive, some SS4 features are mapped to electron's nearest equivalent rather than reproduced exactly:
 
-  - Square, bi-polar and uni-polar patterns play as square waves, Saw as sawtooth, SineSquare50..90 as sine and SineSquare10..40 as square; a pattern with no type or explicit points plays as sine.  AM and FM play only when their `*_Act` flag is true.
+  - Three scripts used a square wave and otherwise it's all sine.  Square, bi-polar and uni-polar patterns play as square waves, Saw as sawtooth, SineSquare50..90 as sine and SineSquare10..40 as square; a pattern with no type or explicit points plays as sine.  AM and FM play only when their `*_Act` flag is true.
 
-  - SmartStim plays its carrier at half scale, so the converter halves the volume to match SmartStim's own level, and halves the volume ramp rate and the ramp target with it.  An SS4 file therefore plays about 6 dB quieter than electron's previous SS4 playback.  A volume ramp ends at 0 for a negative rate and at 50 for a positive one.  Negative AM depths are kept.
+  - SmartStim plays its carrier at half scale, so the converter halves the volume to match SmartStim's own level, and halves the volume ramp rate and the ramp target with it.  An SS4 file therefore plays about 6 dB quieter than electron's previous SS4 playback.  Negative AM depths are kept.
+
+  - Volume ramp is supported, but no one ever sets Max or Min values, so I just set the ramp target to 0 or 50 (100 halved, as above) based on whether the ramp rate is negative or positive.  It seems that it gates how far
+    it ramps based on the length of time that step is playing.
 
   - An omitted tag on a track takes SmartStim's default for that track, not the previous track's value.  Tracks play back to back with no 1 s gap between them, and a final step repeats the last track's state at the end so the last track plays its full length (electron plays a file once rather than looping it).
 
   - Number values may use a decimal comma or point, a leading dot and exponents.  A file is refused, changing nothing, if its XML nests deeper than 16 levels or has any DOCTYPE declaration, if a number or boolean is malformed or a tag lacks its value, if the session's `Channels` is not 2, if a track does not have two subtracks, or if a track's `Time` is missing or unparseable.  A track whose `Time` is 0 or negative is skipped.
 
-  - SS4 supports ramping not only for volume but also for every other setting.  I played with supporting this, as you can see partly done in branch all_the_ramps, but it was way too much UI for a realtime driver, so I abandoned it; AM and FM depth and frequency ramps (`*_MDC`, `*_MFC`) and the phase shift (`*_PS`) are ignored.
+  - SS4 supports ramping not only for volume but also for every other setting.  I played with supporting this, as you can see partly done in branch all_the_ramps, but it was way too much UI for a realtime driver, so I abandoned it.  AM and FM depth and frequency ramps (`*_MDC`, `*_MFC`) and the phase shift (`*_PS`) are ignored.
 
 
 ## Automated Driver Feature
@@ -131,7 +134,7 @@ The configuration parameters are as follows:
 
 ## Playlist Driver feature
 
-This is an always-running drive that plays session files randomly from a specified directory.  Each file plays in its own AM mode.  The playlist stops both channels it plays before a file whose first step is in a different mode from the previous file's, and stops them when a file cannot be read or converted, rather than leaving riders on the last file's last step.
+This is an always-running drive that plays session files randomly from a specified directory.  Each file plays in its own AM mode.  The playlist stops a channel before a file whose first step on that channel is in a different mode from the one the channel last played, and stops both channels it plays when a file cannot be read, converted or played, rather than leaving riders on the last file's last step.
 
 See config.js-dist for config options.
 

@@ -27,7 +27,7 @@ they show the 71% too; in Relative they show the percentage of the volume.
 the 0.71 from `channelLevel` and `deviceLevel` in `shared/am-modes.js`. Every Fixed script
 with AM then plays deeper.
 
-## In Fixed, two AMs at once each play at half their depth
+## Two AMs at once each play at half their depth, in both modes
 
 **What happens.** With both AM and AM 2 on, each depth is halved: two 100% AMs play as
 two 50% ones, on top of the 71% above. Relative does the same: SmartStim 4 averages the

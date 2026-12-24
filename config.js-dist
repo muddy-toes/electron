@@ -46,7 +46,8 @@ module.exports = {
     //   'relative' SmartStim 4's AM.  The depth is a percentage of the channel's volume, -100
     //              to 100; a negative depth inverts the wave, and the AM follows the volume
     //              through ramps.  There is no 71% factor.
-    // An unknown value stops the server at startup.
+    // An unknown value stops the server at startup.  null, or leaving amMode out, means
+    // 'fixed'.
     amMode: 'fixed',
 
     // Emoji picker configuration.  Only relevant if emojiResponses is enabled.

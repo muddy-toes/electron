@@ -67,6 +67,9 @@ const appliedDuringPain = { left: false, right: false };
 // Each channel's form as last applied, kept up to date by the ramps, which write
 // their progress to it: what the channel plays, and what riders were sent
 const lastApplied = { left: null, right: null };
+// A fade to stop applied with its volume already at its target, and no ramp to run: it
+// stops at the next ramp step, as the server's catch-up has it stopped
+const stopAtNextStep = { left: false, right: false };
 // Each channel's mode as it last sounded, and the wiring currently in place
 const soundingModes = { left: null, right: null };
 const wiredModes = { left: DEFAULT_AM_MODE, right: DEFAULT_AM_MODE };
@@ -178,6 +181,12 @@ function rampValue(channelName, key, $field) {
 function stepRamps(channelName) {
     const osc = channelName === 'left' ? leftOsc : rightOsc;
     const $channelCol = $(`#${channelName}-channel-column`);
+
+    if (stopAtNextStep[channelName] && !painInProgress[channelName]) {
+        stopChannel(channelName);
+        $(window).trigger(`stopped-at-target-${channelName}`);
+        return;
+    }
 
     const rampRate = rampInfo[channelName].rate;
     const rampTarget = rampInfo[channelName].target;
@@ -870,6 +879,7 @@ export function applyChanges(
         stopAtTarget: stopAtTarget === true,
         amFollowsRamp: amFollowsRamp === true,
     };
+    stopAtNextStep[channelName] = false;
     // During a pain sequence the oscillator is the sequence's: restarting the on/off
     // cycle and the channel's frequency fought its shocks. The channel's settings are
     // applied once it ends.
@@ -900,6 +910,10 @@ export function applyChanges(
             stopAtTarget === true,
         );
     }
+    // A running ramp stops the channel itself when it reaches its target
+    const $volume = $(`#${channelName}-channel-column input[name="volume"]`);
+    stopAtNextStep[channelName] = stopAtTarget === true && !(rampInfo[channelName].rate > 0) &&
+        rampReached($volume.val(), rampInfo[channelName].target);
 }
 
 /** Fades a channel to 0 at `rate` and stops it when the ramp reaches its target */
@@ -948,6 +962,7 @@ export function painRunning(channelName) {
 }
 
 export function stopChannel(channelName) {
+    stopAtNextStep[channelName] = false;
     cancelPain(channelName);
     showPlaying(channelName, false);
     // A mode whose AM follows the volume holds it through the stop: taken to 0 there, it
