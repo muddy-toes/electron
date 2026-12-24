@@ -24,7 +24,6 @@ import {
     fadeOutAndStop,
     fModL,
     fModR,
-    fullModeFade,
     leftOsc,
     modL,
     modL2,
@@ -32,6 +31,7 @@ import {
     modR2,
     rampGain,
     rampVolume,
+    resumeModeFade,
     rightOsc,
     setGainNow,
     startModeFade,
@@ -465,7 +465,7 @@ function applyToChannel(
     // A channel starting from stopped is silent until its envelope's attack, which
     // fades it in: its volume and AM are set at once. A playing one ramps to them.
     const starting = !osc.started || fromSilence;
-    if (starting && !modeFading) fullModeFade(osc);
+    if (starting && !modeFading) resumeModeFade(osc);
     const volumeSecs = starting ? 0 : START_FADE_SECS;
     // A fade to stop that interrupts a fade the AM follows starts from where the volume
     // is: the field runs a ramp step ahead of it, and ramping up to it rose at the click

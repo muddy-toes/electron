@@ -489,13 +489,14 @@ function modeFadeStopLabel({ mode, am, offset }) {
 }
 
 // The channel playing in the other mode, then switched to `mode` and stopped `offset` ms
-// into the mode fade; returns the message it was switched with
+// into the mode fade; returns the message it was switched with and when
 function stopIntoModeFade(page, { mode, other, fields, ws, offset }, label) {
     const { socket, clock } = page;
     const step = channel({ volume: 60, amType: 'sine', amFreq: 2, ...fields, amMode: mode });
     socket.receive('left', channel({ volume: 60, amType: 'sine', amDepth: 30, amFreq: 2, amMode: other }));
     clock.advance(1000);
     socket.receive('left', step);
+    const boundary = clock.now;
     clock.advance(offset);
     const modeFade = page.module('/js/player/audio.js').leftOsc.modeFade.gain.value;
     assert.ok(modeFade > 0 && modeFade < 1, `${label}: the mode fade is part way at the click: ${modeFade}`);
@@ -515,7 +516,7 @@ function stopIntoModeFade(page, { mode, other, fields, ws, offset }, label) {
     }
     clock.advance(50);
     assert.equal(Boolean(page.module('/js/player/audio.js').leftOsc.started), false, `${label}: stopped`);
-    return step;
+    return { step, boundary };
 }
 
 test('a stop part way into a mode fade never raises the level: the mode fade is held', SLOW, async (t) => {
@@ -535,7 +536,7 @@ test('a same-mode restart after a stop inside a mode fade reaches its full stead
             const label = modeFadeStopLabel(c);
             const page = await openPage('play', label);
             t2.after(() => page.close());
-            const step = stopIntoModeFade(page, c, label);
+            const { step, boundary } = stopIntoModeFade(page, c, label);
             page.socket.receive('left', step);
             const t0 = page.clock.now;
             const steady = formulaPeak(c.mode, step);
@@ -543,6 +544,8 @@ test('a same-mode restart after a stop inside a mode fade reaches its full stead
             for (let ms = 10; ms <= 1000; ms += 10) {
                 page.clock.advance(10);
                 const peak = graphPeak(page);
+                // The restart resumes the mode fade: under the 0.5 s line from the boundary
+                checkBoundAt(page, boundary, steady, `${label} restart at ${ms} ms`);
                 assert.ok(peak <= steady + 1e-6, `${label} restart at ${ms} ms: ${peak} over steady ${steady}`);
                 if (page.clock.now - t0 >= 600) {
                     assert.ok(
@@ -569,5 +572,38 @@ test('a cross-mode restart after a stop inside a mode fade fades in over 0.5 s f
             assertModeFadeBound(page, page.clock.now, formulaPeak(c.other, back), { label });
             assert.deepEqual(page.errors, []);
         });
+    }
+});
+
+test('a stop and a same-mode restart inside a mode fade never shorten it', SLOW, async (t) => {
+    for (const mode of ['relative', 'fixed']) {
+        const other = mode === 'fixed' ? 'relative' : 'fixed';
+        for (const tAtt of [0, 0.1]) {
+            for (const stopAt of [20, 100]) {
+                for (const gap of [10, 50]) {
+                    const label = `${mode} tAtt ${tAtt}, stop at ${stopAt} ms, restart ${gap} ms later`;
+                    await t.test(label, async (t2) => {
+                        const page = await openPage('play', label);
+                        t2.after(() => page.close());
+                        const { socket, clock } = page;
+                        socket.receive(
+                            'left',
+                            channel({ ...stepFields({ tAtt, cycle: false, amDepth: 30 }), amMode: other }),
+                        );
+                        clock.advance(1000);
+                        const step = channel({ ...stepFields({ tAtt, cycle: false, amDepth: 50 }), amMode: mode });
+                        socket.receive('left', step);
+                        assertModeFadeBound(page, clock.now, formulaPeak(mode, step), {
+                            label,
+                            onTick: (elapsed) => {
+                                if (elapsed === stopAt) socket.receive('left', { active: false, amMode: mode });
+                                if (elapsed === stopAt + gap) socket.receive('left', step);
+                            },
+                        });
+                        assert.deepEqual(page.errors, []);
+                    });
+                }
+            }
+        }
     }
 });

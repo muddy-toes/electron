@@ -87,10 +87,13 @@ function holdModeFade(osc) {
     setGainNow(osc.modeFade.gain, osc.modeFade.gain.value);
 }
 
-// Sets a channel's mode fade full at once, for a start with no mode fade: its envelope's
-// attack fades it in, and a mode fade held by a stop would leave it quiet
-export function fullModeFade(osc) {
-    setGainNow(osc.modeFade.gain, 1);
+// Resumes a channel's mode fade for a start with no new mode fade: from where a stop held
+// it, at the mode fade's own rate, so a restart never shortens it. Left held, it kept the
+// channel quiet; set full, the restart skipped the rest of the fade. Already full, nothing.
+export function resumeModeFade(osc) {
+    const value = osc.modeFade.gain.value;
+    const held = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+    rampGain(osc.modeFade.gain, 1, (1 - held) * MODE_FADE_SECS, held);
 }
 
 // Stops a channel's oscillator after fading it out. The oscillator counts as stopped at
