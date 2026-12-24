@@ -634,3 +634,35 @@ test('property: every left or right step that starts its channel or changes its 
         }
     }
 });
+
+test('a depth that is not a number, on a step that starts its channel or changes its mode, takes that mode default', () => {
+    const junk = ['abc', '', ' ', 'NaN', 'Infinity', true, false, {}, [], ['5']];
+    for (const bad of junk) {
+        const label = JSON.stringify(bad);
+        const result = ok({
+            meta: { version: 3, amMode: 'relative' },
+            left: [
+                { stamp: 0, message: { active: true, volume: 10, amType: 'sine', amDepth: bad, amDepth2: bad } },
+                { stamp: 1000, message: { active: true, volume: 10, amDepth: 80, amDepth2: -30 } },
+                { stamp: 2000, message: { active: true, volume: 10, amDepth: bad, amDepth2: bad } },
+                { stamp: 3000, amMode: 'fixed', message: { active: true, volume: 10, amDepth: bad, amDepth2: bad } },
+                { stamp: 4000, amMode: 'fixed', message: { active: true, volume: 10, amDepth: bad, amDepth2: 5 } },
+                {
+                    stamp: 5000,
+                    amMode: 'relative',
+                    message: { active: true, volume: 10, amDepth: '35', amDepth2: bad },
+                },
+            ],
+            right: [{ stamp: 0, amMode: 'fixed', message: { active: true, volume: 30, amDepth: bad, amDepth2: 7 } }],
+        });
+        const depths = (step) => [step.message.amDepth, step.message.amDepth2];
+        const left = result.script.left;
+        assert.deepEqual(depths(left[0]), [0, 0], `${label}: a Relative first step takes Relative defaults`);
+        assert.deepEqual(depths(left[1]), [80, -30], `${label}: numbers in the same mode stay`);
+        assert.deepEqual(depths(left[2]), [bad, bad], `${label}: a step in the same mode keeps what it wrote`);
+        assert.deepEqual(depths(left[3]), [10, 10], `${label}: Relative to Fixed takes Fixed defaults`);
+        assert.deepEqual(depths(left[4]), [bad, 5], `${label}: the next Fixed step keeps what it wrote`);
+        assert.deepEqual(depths(left[5]), ['35', 0], `${label}: Fixed to Relative keeps numeric text, fills the junk`);
+        assert.deepEqual(depths(result.script.right[0]), [10, 7], `${label}: a Fixed first step takes Fixed defaults`);
+    }
+});

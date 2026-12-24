@@ -5,7 +5,7 @@
  * /shared/script-reader.js; the server require()s it.
  */
 
-import { MODE_DEPENDENT_FIELDS, modeDefaults, modeOf } from './am-modes.js';
+import { MODE_DEPENDENT_FIELDS, modeDefaults, modeOf, normalizeDepth } from './am-modes.js';
 
 const CHANNELS = ['left', 'right', 'pain-left', 'pain-right', 'bottle'];
 const STAMP_REQUIRED = new Set(['left', 'right', 'pain-left', 'pain-right']);
@@ -214,7 +214,10 @@ export function readScript(input) {
                 if (MODE_CHANNELS.has(channel) && (index === 0 || mode !== previousMode)) {
                     const defaults = modeDefaults(mode);
                     for (const field of MODE_DEPENDENT_FIELDS) {
-                        if (message[field] === undefined || message[field] === null) {
+                        // A depth that is not a number is as one left out: the player would
+                        // otherwise fill it from the old mode's live value
+                        const value = message[field];
+                        if (value === undefined || value === null || normalizeDepth(mode, value) === null) {
                             setOwn(message, field, defaults[field]);
                         }
                     }

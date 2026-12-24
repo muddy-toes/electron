@@ -256,3 +256,27 @@ test('a mid-file mode change that omits its AM depth plays the new mode default,
     assertNotLouder(before, after, 'mid-file mode change');
     assert.deepEqual(page.errors, []);
 });
+
+for (const bad of ['abc', '', 'NaN', true, {}]) {
+    test(`a mid-file mode change with AM depth ${JSON.stringify(bad)} plays the new mode default, keeping the peak`, async (t) => {
+        const page = await openSolo(t);
+        const script = midFileModeChange();
+        script.left[1].message.amDepth = bad;
+        script.left[1].message.amDepth2 = bad;
+        await loadInto(page, script, 'junk.json');
+        page.clock.advance(2500);
+        const channels = page.module('/js/player/channels.js');
+        assert.equal(channels.soundingMode('left'), 'relative');
+        const before = graphPeak(page, 'left');
+        let after = 0;
+        for (let ms = 0; ms < 3000; ms += 50) {
+            page.clock.advance(50);
+            after = Math.max(after, graphPeak(page, 'left'));
+        }
+        assert.equal(channels.soundingMode('left'), 'fixed');
+        assert.equal(Number(page.$('#left-channel-column input[name="am-depth"]').val()), 10, "Fixed's default depth");
+        assert.equal(Number(page.$('#left-channel-column input[name="am2-depth"]').val()), 10);
+        assertNotLouder(before, after, `mid-file mode change, depth ${JSON.stringify(bad)}`);
+        assert.deepEqual(page.errors, []);
+    });
+}

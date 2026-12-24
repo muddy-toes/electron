@@ -438,11 +438,13 @@ test('relative instance: a file that ends between a reconnect and its driverToke
 test('relative instance: a driver page with a cached script-player.js from before modes sets up and stays Fixed', async (t) => {
     t.mock.method(console, 'log', () => {});
     const legacyPlayer = fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'legacy', 'script-player.js'), 'utf8');
+    // The old player imports ./ss4.js, which is gone from public/: serve the converter it shipped with
+    const legacySs4 = fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'legacy', 'ss4.js'), 'utf8');
     const page = await loadPlayer({
         mode: 'drive',
         sessId: 'oldplayer2',
         amMode: 'relative',
-        moduleOverrides: { '/js/player/script-player.js': legacyPlayer },
+        moduleOverrides: { '/js/player/script-player.js': legacyPlayer, '/js/player/ss4.js': legacySs4 },
     });
     t.after(() => page.close());
     const { socket, clock } = page;
