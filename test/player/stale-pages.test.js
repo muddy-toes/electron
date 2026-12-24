@@ -135,6 +135,42 @@ test('a page holding only old channels.js with the new channel-updates.js links,
     });
 });
 
+test('a page with new oscillator-sample.js and legacy channels.js links and gives today Fixed device level', async (t) => {
+    t.mock.method(console, 'log', () => {});
+    const page = await loadPlayer({
+        mode: 'play',
+        sessId: 'legacydvc1',
+        moduleOverrides: { '/js/player/channels.js': legacy('channels') },
+    });
+    t.after(() => page.close());
+    // As in the other browsers: jsdom's HTMLElement source has p5 think it is Safari
+    page.window.p5.prototype._isSafari = () => false;
+    page.$('#initialize-audio a').trigger('click');
+    page.clock.advance(0);
+    page.socket.receive(
+        'left',
+        channel({ volume: 50, freq: 500, amType: 'sine', amDepth: 40, amFreq: 2 }),
+    );
+    page.clock.advance(1000);
+
+    const audio = page.module('/js/player/audio.js');
+    const sample = page.module('/js/devices/oscillator-sample.js');
+    const context = page.audio();
+    assert.equal(Boolean(audio.leftOsc.started), true, 'the Fixed left channel is playing');
+    for (const w of [-1, 1]) {
+        context.sourceValues.set(audio.leftOsc.oscillator, 1);
+        context.sourceValues.set(audio.modL.oscillator, w);
+        context.sourceValues.set(audio.modL2.oscillator, 0);
+        const actual = sample.sampleOscillators().leftAmp;
+        const expected = Math.min(Math.abs(0.5 + Math.SQRT1_2 * 0.4 * w), 1);
+        assert.ok(
+            Math.abs(actual - expected) < 1e-6,
+            `legacy channels device level w=${w}: ${actual} against today's Fixed ${expected}`,
+        );
+    }
+    assert.deepEqual(page.errors, []);
+});
+
 test('a driver page holding old channels.js plays a script and fades it out on Pause and Cancel, as before', async (t) => {
     const settle = () => new Promise((resolve) => setImmediate(resolve));
     for (const control of ['#playPauseButton', '#cancel-script']) {

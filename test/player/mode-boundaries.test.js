@@ -69,8 +69,27 @@ function graphPeak(page, ch = 'left') {
     return peak;
 }
 
+function devicePeak(page, ch = 'left') {
+    const audio = page.module('/js/player/audio.js');
+    const sample = page.module('/js/devices/oscillator-sample.js');
+    const osc = ch === 'left' ? audio.leftOsc : audio.rightOsc;
+    const mods = ch === 'left' ? [audio.modL, audio.modL2] : [audio.modR, audio.modR2];
+    const context = page.audio();
+    let peak = 0;
+    for (const [w1, w2] of W_COMBOS) {
+        context.sourceValues.set(osc.oscillator, 1);
+        context.sourceValues.set(mods[0].oscillator, w1);
+        context.sourceValues.set(mods[1].oscillator, w2);
+        peak = Math.max(peak, sample.sampleOscillators()[ch === 'left' ? 'leftAmp' : 'rightAmp']);
+    }
+    return peak;
+}
+
 async function openPage(mode, label) {
     const page = await loadPlayer({ mode, sessId: freshId() });
+    // jsdom's HTMLElement source has p5 think it is Safari, which takes its byte
+    // waveform path; the page's floats are read as in the other browsers
+    page.window.p5.prototype._isSafari = () => false;
     if (mode === 'play') {
         page.$('#initialize-audio a').trigger('click');
         page.clock.advance(0);
@@ -96,6 +115,8 @@ function checkBoundAt(page, t0, steadyPeakAfter, label) {
     const peak = graphPeak(page);
     const bound = steadyPeakAfter * Math.max(0, elapsed / 500) + 1e-6;
     assert.ok(peak <= bound, `${label} at ${elapsed} ms: peak ${peak} exceeds ${bound}`);
+    const device = devicePeak(page);
+    assert.ok(device <= bound, `${label} at ${elapsed} ms: device peak ${device} exceeds ${bound}`);
     return peak;
 }
 
@@ -112,6 +133,11 @@ function assertModeFadeBound(page, t0, steadyPeakAfter, { label = '', reach = tr
             assert.ok(
                 Math.abs(peak - steadyPeakAfter) <= 1e-3,
                 `${label} at ${elapsed} ms: ${peak} against steady peak ${steadyPeakAfter}`,
+            );
+            const device = devicePeak(page);
+            assert.ok(
+                Math.abs(device - steadyPeakAfter) <= 1e-3,
+                `${label} at ${elapsed} ms: device peak ${device} against steady peak ${steadyPeakAfter}`,
             );
             reached = true;
         }

@@ -1,8 +1,20 @@
-import { fModL, fModR, leftOsc, rightOsc, wavL, wavLa, wavLa2, wavLf, wavR, wavRa, wavRa2, wavRf } from '../audio.js';
+import { DEFAULT_AM_MODE, channelLevel } from '/shared/am-modes.js';
+import * as audio from '../audio.js';
+import * as channels from '../channels.js';
 import { leftColor, lissajousColor, rightColor, textColor } from './palette.js';
+
+function modeOf(channel) {
+    return (typeof channels.soundingMode === 'function' ? channels.soundingMode(channel) : null) ?? DEFAULT_AM_MODE;
+}
+
+function envelopeOf(osc) {
+    const envelope = osc.envelope ? osc.envelope.gain.value : 1;
+    return envelope * (osc.modeFade ? osc.modeFade.gain.value : 1);
+}
 
 // Utility function for determining common frequency plot limits for left and right channels
 function getFrequencyLimits() {
+    const { fModL, fModR, leftOsc, rightOsc } = audio;
     let leftMin = leftOsc.getFreq();
     let leftMax = leftOsc.getFreq();
     let rightMin = rightOsc.getFreq();
@@ -26,6 +38,7 @@ function getFrequencyLimits() {
 }
 
 export function drawLissajous() {
+    const { leftOsc, rightOsc, wavL, wavLa, wavLa2, wavLf, wavR, wavRa, wavRa2, wavRf } = audio;
     strokeWeight(4);
     noFill();
 
@@ -57,10 +70,10 @@ export function drawLissajous() {
     /*************/
     /* Amplitude */
     /*************/
-    const amplL = wavLa.waveform();
-    const amplL2 = wavLa2.waveform();
-    const amplR = wavRa.waveform();
-    const amplR2 = wavRa2.waveform();
+    const amplL = wavLa.waveform('float');
+    const amplL2 = wavLa2.waveform('float');
+    const amplR = wavRa.waveform('float');
+    const amplR2 = wavRa2.waveform('float');
 
     // vertical line at left channel volume
     const xA = map(leftOsc.getAmp(), 0, 1, (width - height) / 2, (width + height) / 2);
@@ -75,9 +88,21 @@ export function drawLissajous() {
     // Lissajous
     plotLength = Math.min(amplL.length, amplL2.length, amplR.length, amplR2.length);
     beginShape();
+    const modeL = modeOf('left');
+    const modeR = modeOf('right');
+    const envL = envelopeOf(leftOsc);
+    const envR = envelopeOf(rightOsc);
     for (let iLR = 0; iLR < plotLength; iLR++) {
-        const ml = Math.abs(leftOsc.getAmp() + amplL[iLR] + amplL2[iLR]) * leftOsc.envelope.gain.value;
-        const mr = Math.abs(rightOsc.getAmp() + amplR[iLR] + amplR2[iLR]) * rightOsc.envelope.gain.value;
+        const ml = Math.abs(channelLevel(modeL, {
+            volume: leftOsc.getAmp(),
+            envelope: envL,
+            am: [amplL[iLR], amplL2[iLR]],
+        }));
+        const mr = Math.abs(channelLevel(modeR, {
+            volume: rightOsc.getAmp(),
+            envelope: envR,
+            am: [amplR[iLR], amplR2[iLR]],
+        }));
         let al = Math.min(ml, 1);
         let ar = Math.min(mr, 1);
         if (ml > 1 || mr > 1) {

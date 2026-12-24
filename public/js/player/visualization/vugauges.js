@@ -1,4 +1,15 @@
-import { leftOsc, rightOsc, wavLa, wavLa2, wavRa, wavRa2 } from '../audio.js';
+import { DEFAULT_AM_MODE, channelLevel } from '/shared/am-modes.js';
+import * as audio from '../audio.js';
+import * as channels from '../channels.js';
+
+function modeOf(channel) {
+    return (typeof channels.soundingMode === 'function' ? channels.soundingMode(channel) : null) ?? DEFAULT_AM_MODE;
+}
+
+function envelopeOf(osc) {
+    const envelope = osc.envelope ? osc.envelope.gain.value : 1;
+    return envelope * (osc.modeFade ? osc.modeFade.gain.value : 1);
+}
 
 let targetLevelL = 50;
 let targetLevelR = 30;
@@ -11,6 +22,7 @@ const METERS_CENTRE = [455, 100];
 const METERS_SCALE = 0.84;
 
 export function drawVuGauges() {
+    const { leftOsc, rightOsc, wavLa, wavLa2, wavRa, wavRa2 } = audio;
     // The card's own dark, as the other visualizations: no backdrop of its own
     background(30);
     angleMode(RADIANS);
@@ -19,18 +31,26 @@ export function drawVuGauges() {
     let rightMax = 0;
 
     if (leftOsc.started) {
-        const amplL = wavLa.waveform();
-        const amplL2 = wavLa2.waveform();
+        const amplL = wavLa.waveform('float');
+        const amplL2 = wavLa2.waveform('float');
         // NOTE: Total amplitude (volume + AM depth) can be greater than 1,
         // resulting in clipping and distortion of the tone.
         // However, we clamp the VU Meter to a maximum of 1.
-        leftMax = Math.abs(leftOsc.getAmp() + amplL[0] + amplL2[0]) * leftOsc.envelope.gain.value;
+        leftMax = Math.abs(channelLevel(modeOf('left'), {
+            volume: leftOsc.getAmp(),
+            envelope: envelopeOf(leftOsc),
+            am: [amplL[0], amplL2[0]],
+        }));
     }
 
     if (rightOsc.started) {
-        const amplR = wavRa.waveform();
-        const amplR2 = wavRa2.waveform();
-        rightMax = Math.abs(rightOsc.getAmp() + amplR[0] + amplR2[0]) * rightOsc.envelope.gain.value;
+        const amplR = wavRa.waveform('float');
+        const amplR2 = wavRa2.waveform('float');
+        rightMax = Math.abs(channelLevel(modeOf('right'), {
+            volume: rightOsc.getAmp(),
+            envelope: envelopeOf(rightOsc),
+            am: [amplR[0], amplR2[0]],
+        }));
     }
 
     targetLevelL = map(leftMax, 0, 1, 0, 100);

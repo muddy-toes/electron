@@ -3,7 +3,9 @@
 // AM and FM modulation applied, the way the VU meter does, on a clock that keeps running
 // in a hidden tab.
 
-import { leftOsc, rightOsc, wavLa, wavLa2, wavLf, wavRa, wavRa2, wavRf } from '../player/audio.js';
+import { DEFAULT_AM_MODE, deviceLevel } from '/shared/am-modes.js';
+import * as channels from '../player/channels.js';
+import * as audio from '../player/audio.js';
 
 // How often the device loop takes a sample: 40 per second, a Coyote V3 slot each.
 const DEVICE_SAMPLE_MS = 25;
@@ -88,22 +90,26 @@ function isAudioRunning() {
 // The oscillators are sketch.js's top-level consts, which are not window's properties,
 // so they are named as sampleOscillators names them.
 function isPausedWhilePlaying() {
-    const leftStarted = typeof leftOsc !== 'undefined' && leftOsc.started;
-    const rightStarted = typeof rightOsc !== 'undefined' && rightOsc.started;
+    const leftStarted = typeof audio.leftOsc !== 'undefined' && audio.leftOsc.started;
+    const rightStarted = typeof audio.rightOsc !== 'undefined' && audio.rightOsc.started;
     return !isAudioRunning() && (leftStarted || rightStarted);
 }
-
-// The share of an AM modulator's depth the audio plays. A modulator reaches its
-// channel's gain through its own panner, at the centre, which sends each side 0.71 of
-// it (equal-power panning), so 100% AM moves the audio's level by 71%, as it always
-// has. The analysers read the modulators before that panner, at full depth: the
-// devices are given the audio's depth, so they feel as the audio sounds.
-const AM_IN_AUDIO = Math.SQRT1_2;
 
 // The share of a channel's level its envelope lets through now: the on/off cycle's off
 // phase and a start's fade in. 1 for an oscillator without one.
 function envelopeOf(osc) {
     return osc.envelope ? osc.envelope.gain.value : 1;
+}
+
+// The share a mode change's fade lets through now. 1 for an audio module from before
+// mode fades, whose channels are Fixed only.
+function modeFadeOf(osc) {
+    return osc.modeFade ? osc.modeFade.gain.value : 1;
+}
+
+// The mode a channel sounds in, or null for a channels module from before modes.
+function soundingModeOf(channelName) {
+    return typeof channels.soundingMode === 'function' ? channels.soundingMode(channelName) : null;
 }
 
 // Both channels as they sound now. While the audio is not running nothing sounds, so
@@ -129,27 +135,37 @@ function sampleOscillators() {
         return sample;
     }
 
-    if (typeof leftOsc !== 'undefined' && leftOsc.started) {
-        const amplL = typeof wavLa !== 'undefined' ? wavLa.waveform('float')[0] * AM_IN_AUDIO : 0;
-        const amplL2 = typeof wavLa2 !== 'undefined' ? wavLa2.waveform('float')[0] * AM_IN_AUDIO : 0;
-        const envelopeL = envelopeOf(leftOsc);
-        sample.leftBaseAmp = leftOsc.getAmp() * envelopeL;
-        sample.leftAmp = Math.min(Math.abs(leftOsc.getAmp() + amplL + amplL2) * envelopeL, 1);
+    if (typeof audio.leftOsc !== 'undefined' && audio.leftOsc.started) {
+        const osc = audio.leftOsc;
+        const amplL = typeof audio.wavLa !== 'undefined' ? audio.wavLa.waveform('float')[0] : 0;
+        const amplL2 = typeof audio.wavLa2 !== 'undefined' ? audio.wavLa2.waveform('float')[0] : 0;
+        const envelopeL = envelopeOf(osc);
+        sample.leftBaseAmp = osc.getAmp() * envelopeL;
+        sample.leftAmp = deviceLevel(soundingModeOf('left') ?? DEFAULT_AM_MODE, {
+            volume: osc.getAmp(),
+            envelope: envelopeL * modeFadeOf(osc),
+            am: [amplL, amplL2],
+        });
 
-        const freqL = typeof wavLf !== 'undefined' ? wavLf.waveform('float')[0] : 0;
-        sample.leftBaseFreq = leftOsc.getFreq();
+        const freqL = typeof audio.wavLf !== 'undefined' ? audio.wavLf.waveform('float')[0] : 0;
+        sample.leftBaseFreq = osc.getFreq();
         sample.leftFreq = sample.leftBaseFreq + freqL;
     }
 
-    if (typeof rightOsc !== 'undefined' && rightOsc.started) {
-        const amplR = typeof wavRa !== 'undefined' ? wavRa.waveform('float')[0] * AM_IN_AUDIO : 0;
-        const amplR2 = typeof wavRa2 !== 'undefined' ? wavRa2.waveform('float')[0] * AM_IN_AUDIO : 0;
-        const envelopeR = envelopeOf(rightOsc);
-        sample.rightBaseAmp = rightOsc.getAmp() * envelopeR;
-        sample.rightAmp = Math.min(Math.abs(rightOsc.getAmp() + amplR + amplR2) * envelopeR, 1);
+    if (typeof audio.rightOsc !== 'undefined' && audio.rightOsc.started) {
+        const osc = audio.rightOsc;
+        const amplR = typeof audio.wavRa !== 'undefined' ? audio.wavRa.waveform('float')[0] : 0;
+        const amplR2 = typeof audio.wavRa2 !== 'undefined' ? audio.wavRa2.waveform('float')[0] : 0;
+        const envelopeR = envelopeOf(osc);
+        sample.rightBaseAmp = osc.getAmp() * envelopeR;
+        sample.rightAmp = deviceLevel(soundingModeOf('right') ?? DEFAULT_AM_MODE, {
+            volume: osc.getAmp(),
+            envelope: envelopeR * modeFadeOf(osc),
+            am: [amplR, amplR2],
+        });
 
-        const freqR = typeof wavRf !== 'undefined' ? wavRf.waveform('float')[0] : 0;
-        sample.rightBaseFreq = rightOsc.getFreq();
+        const freqR = typeof audio.wavRf !== 'undefined' ? audio.wavRf.waveform('float')[0] : 0;
+        sample.rightBaseFreq = osc.getFreq();
         sample.rightFreq = sample.rightBaseFreq + freqR;
     }
 
