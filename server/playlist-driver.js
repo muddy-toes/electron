@@ -46,9 +46,24 @@ const ss4DefaultStep = {
     tOff: 0,
 };
 
+// Text from a file (its name, a parse error quoting its content) is logged JSON-escaped
+// and capped, so it cannot break a log line or send codes to a terminal
+function logText(value) {
+    let text;
+    try {
+        text = String(value ?? '');
+    } catch {
+        text = typeof value;
+    }
+    return JSON.stringify(text.slice(0, 200));
+}
+
+function logName(filepath) {
+    return logText(path.basename(String(filepath ?? '')));
+}
+
 function logRefusedFile(sessId, filepath, reason) {
-    const name = path.basename(String(filepath ?? '')).slice(0, 200);
-    logger('[%s] Refusing file %s: %s', sessId, JSON.stringify(name), reason);
+    logger('[%s] Refusing file %s: %s', sessId, logName(filepath), logText(reason));
 }
 
 function scriptUsesPromode(script) {
@@ -90,7 +105,6 @@ class PlaylistDriver {
         this.sessId = sessId;
         this.script = false;
         this.fileDriver = '';
-        this.scriptVersion = 0;
         this.startTime = new Date();
         this.firstStepStamp = 0;
         this.scriptTimer = 0;
@@ -291,10 +305,10 @@ class PlaylistDriver {
                         logRefusedFile(sessId, filepath, result.reason);
                         return;
                     }
-                    const unplayable = result.meta.version === 3 ||
-                        channels.some((ch) =>
-                            (result.script[ch] ?? []).some((step) => !FILE_AM_MODES.includes(step.amMode))
-                        );
+                    // A version 3 file plays only if every step is in a mode this player plays
+                    const unplayable = channels.some((ch) =>
+                        (result.script[ch] ?? []).some((step) => !FILE_AM_MODES.includes(step.amMode))
+                    );
                     if (unplayable) {
                         logRefusedFile(sessId, filepath, PLAYER_MODE_REASON);
                         return;
@@ -307,13 +321,13 @@ class PlaylistDriver {
                         ? result.meta.driverName.replace(/[^A-Za-z0-9' !@.^&-]/g, '')
                         : '';
                 } catch (err) {
-                    logger('[%s] Error parsing file %s: %s', sessId, filepath, err);
+                    logger('[%s] Error parsing file %s: %s', sessId, logName(filepath), logText(err));
                     return;
                 }
                 this.lastNFiles.push(filepath);
                 if (this.lastNFiles.length > this.noRepeatNFiles) this.lastNFiles.splice(0, 1);
 
-                logger('[%s] Now playing: %s', sessId, filepath);
+                logger('[%s] Now playing: %s', sessId, logName(filepath));
 
                 const usesPromode = scriptUsesPromode(script);
                 electronState.setSessionFlag(sessId, 'proMode', usesPromode);
@@ -394,7 +408,7 @@ class PlaylistDriver {
             try {
                 tick();
             } catch (err) {
-                logger('[%s] Error playing file %s, skipping it: %s', sessId, filepath, err);
+                logger('[%s] Error playing file %s, skipping it: %s', sessId, logName(filepath), logText(err));
                 script = false;
             }
         }, 250);
@@ -405,3 +419,4 @@ class PlaylistDriver {
 
 module.exports = PlaylistDriver;
 module.exports.shuffled = shuffled;
+module.exports.logText = logText;

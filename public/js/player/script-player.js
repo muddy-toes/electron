@@ -505,7 +505,6 @@ export class ScriptPlayer {
     #load(filename, filetype, text) {
         const { sessId } = this.#session;
         try {
-            // Each file states its own version, or has none and is a version 1 file
             let input = text;
             switch (filetype) {
                 case 'ss4':

@@ -25,21 +25,31 @@ for (const { label, dir } of CORPORA) {
                 t.skip(`SKIPPED, NOT PASSED: ${dir} does not exist`);
                 return;
             }
-            const files = fs.readdirSync(dir).filter((name) => name.endsWith('.json'));
+            const isJson = (name) => /\.json$/i.test(name);
+            const files = fs.readdirSync(dir).filter(isJson);
             if (files.length === 0) {
                 t.skip(`SKIPPED, NOT PASSED: ${dir} has no .json files`);
                 return;
             }
             let accepted = 0;
             let flooredDeltas = 0;
+            const refusals = [];
             for (const name of files) {
-                const text = fs.readFileSync(path.join(dir, name), 'utf8');
-                const result = readScript(text);
-                assert.equal(result.ok, true, `${name}: ${result.reason}`);
+                let result;
+                try {
+                    result = readScript(fs.readFileSync(path.join(dir, name), 'utf8'));
+                } catch (error) {
+                    result = { ok: false, reason: `could not be read: ${error.message}` };
+                }
+                if (!result.ok) {
+                    refusals.push({ name, reason: result.reason });
+                    continue;
+                }
                 accepted++;
                 flooredDeltas += result.notes.flooredDeltas;
             }
-            assert.equal(accepted, files.length);
+            assert.deepEqual(refusals, [], `${refusals.length} of ${files.length} files refused`);
+            assert.equal(accepted, fs.readdirSync(dir).filter(isJson).length);
             console.log(`${label}: ${accepted} files accepted, ${flooredDeltas} floored deltas`);
         },
     );

@@ -77,9 +77,8 @@ function readMeta(raw) {
     const strings = {};
     for (const key of ['driverName', 'driverComments']) {
         const value = meta ? meta[key] : undefined;
-        if (value === undefined || value === null) strings[key] = undefined;
-        else if (typeof value === 'string') strings[key] = value;
-        else return { ok: false, reason: `meta.${key} is not a string` };
+        // A name or comment that is not text is dropped, never a reason to refuse the file
+        strings[key] = typeof value === 'string' ? value : undefined;
     }
 
     return {
@@ -143,6 +142,10 @@ export function readScript(input) {
             let sum = 0;
             let previous;
             const steps = [];
+            // A version 1 bottle channel whose first step has no stamp was never summed:
+            // its later stamps stayed as they were written
+            const rawStamps = meta.version === 1 && rawSteps.length > 0 && isRecord(rawSteps[0]) &&
+                rawSteps[0].stamp === undefined;
             for (let index = 0; index < rawSteps.length; index++) {
                 const rawStep = rawSteps[index];
                 if (!isRecord(rawStep)) {
@@ -158,7 +161,9 @@ export function readScript(input) {
                     if (typeof rawStamp !== 'number' || !Number.isFinite(rawStamp)) {
                         return fail(`${channel} step ${index} stamp is not a finite number`);
                     }
-                    if (meta.version === 1) {
+                    if (rawStamps) {
+                        stamp = rawStamp;
+                    } else if (meta.version === 1) {
                         let delta = rawStamp;
                         if (delta < 0) {
                             delta = 0;

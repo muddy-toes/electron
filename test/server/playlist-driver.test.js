@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const util = require('util');
 const { shuffled } = require('../../server/playlist-driver.js');
 const ElectronState = require('../../server/electron-state.js');
 const socketHandler = require('../../server/socket-handler.js');
@@ -264,7 +265,6 @@ test('a file that cannot be played is skipped, and the playlist carries on', (t)
         const [name, content] of [
             ['broken.json', '{ not json'],
             ['null.json', 'null'],
-            ['named.json', { meta: { driverName: 42 }, left: [{ stamp: 0, message: { active: true, volume: 5 } }] }],
             ['future.json', { meta: { version: 3 }, left: [{ stamp: 0, message: { active: true, volume: 5 } }] }],
         ]
     ) {
@@ -276,6 +276,131 @@ test('a file that cannot be played is skipped, and the playlist carries on', (t)
         assert.deepEqual(session.steps(), [], name);
         clearInterval(driver.intervalId);
     }
+});
+
+test('a file whose driver name or comments are not text plays, with no driver shown', (t) => {
+    for (const value of [5, false, 0, {}, null]) {
+        t.mock.timers.reset();
+        const driver = playlistWith(t, 'named.json', {
+            meta: { driverName: value, driverComments: value },
+            left: [{ stamp: 0, message: { active: true, volume: 5 } }],
+        });
+        const session = fakeSession();
+        driver.run(session.state);
+        t.mock.timers.tick(500);
+        const label = JSON.stringify(value);
+        assert.equal(session.flags.filePlaying, 'named.json', label);
+        assert.equal(session.flags.fileDriver, '', label);
+        assert.deepEqual(session.steps().map((s) => [s.event, s.data]), [['left', { active: true, volume: 5 }]], label);
+        clearInterval(driver.intervalId);
+    }
+});
+
+// What the playlist logged, as it would be printed
+function logged() {
+    return console.log.mock.calls.map((call) => util.format(...call.arguments));
+}
+
+test('until file-owned mode, a Relative file or a file with a Relative step is refused by the playlist', (t) => {
+    const steps = [
+        { stamp: 0, message: { active: true, volume: 40 } },
+        { stamp: 500, message: { active: true, volume: 50 } },
+    ];
+    for (
+        const [name, content] of [
+            ['relative.json', { meta: { version: 3, amMode: 'relative' }, left: steps }],
+            ['one-relative.json', {
+                meta: { version: 3, amMode: 'fixed' },
+                left: [steps[0], { ...steps[1], amMode: 'relative' }],
+            }],
+        ]
+    ) {
+        t.mock.timers.reset();
+        const driver = playlistWith(t, name, content);
+        const session = fakeSession();
+        driver.run(session.state);
+        t.mock.timers.tick(2000);
+        assert.deepEqual(session.sent, [], `${name}: nothing reaches the riders`);
+        assert.equal(session.flags.filePlaying, undefined, `${name}: not shown as playing`);
+        const refusals = logged().filter((line) => line.includes(`Refusing file "${name}"`));
+        assert.ok(refusals.length > 0, `${name}: the refusal is logged`);
+        for (const line of refusals) {
+            assert.ok(line.includes('"this player does not play Relative files yet"'), line);
+        }
+        clearInterval(driver.intervalId);
+    }
+});
+
+test('a version 3 file whose steps are all Fixed plays as a version 2 file does', (t) => {
+    const driver = playlistWith(t, 'fixed-v3.json', {
+        meta: { version: 3, amMode: 'fixed' },
+        left: [
+            { stamp: 0, message: { active: true, volume: 40 } },
+            { stamp: 500, message: { active: true, volume: 50 }, amMode: 'fixed' },
+        ],
+    });
+    const session = fakeSession();
+    driver.run(session.state);
+    t.mock.timers.tick(250); // loads the file
+    assert.equal(session.flags.filePlaying, 'fixed-v3.json');
+    t.mock.timers.tick(500);
+    assert.deepEqual(session.steps().map((s) => [s.event, s.data]), [
+        ['left', { active: true, volume: 40 }],
+        ['left', { active: true, volume: 50 }],
+    ]);
+    assert.ok(!logged().some((line) => line.includes('Refusing file')));
+});
+
+test("a refused or unreadable file's name and reason are logged escaped, with no raw newline or escape code", (t) => {
+    t.mock.method(console, 'log', () => {});
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'electron-playlist-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    // A parse error quotes the file's content, newline and escape code included
+    fs.writeFileSync(path.join(dir, 'bad\n\u001b[31m.json'), '{"a":\n\u001b[31m}');
+    // A folder cannot be read as a file, so its name reaches the error path
+    fs.mkdirSync(path.join(dir, 'folder\n\u001b[31m.json'));
+    t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
+    const driver = new PlaylistDriver('jukebox001', { directory: dir, channels: ['left', 'right'] });
+    t.after(() => clearInterval(driver.intervalId));
+    driver.run(fakeSession().state);
+    t.mock.timers.tick(1000);
+
+    const lines = logged();
+    const refused = lines.filter((line) => line.includes('Refusing file'));
+    const failed = lines.filter((line) => line.includes('Error parsing file'));
+    assert.ok(refused.length > 0, 'the bad file was refused');
+    assert.ok(failed.length > 0, 'the folder failed to read');
+    assert.ok(
+        refused.some((line) => line.includes('invalid JSON') && line.includes('\\n') && line.includes('\\u001b')),
+    );
+    for (const line of lines) {
+        assert.ok(!line.includes('\n'), `a raw newline in ${JSON.stringify(line)}`);
+        assert.ok(!line.includes('\u001b'), `a raw escape in ${JSON.stringify(line)}`);
+    }
+});
+
+test("a refusal reason and a file's name are capped at 200 characters in the log", (t) => {
+    const { logText } = require('../../server/playlist-driver.js');
+    const reason = `invalid JSON: ${'x\n'.repeat(500)}`;
+    assert.equal(logText(reason), JSON.stringify(reason.slice(0, 200)));
+    assert.equal(JSON.parse(logText(reason)).length, 200);
+    // Anything at all is logged as text, even a value whose own conversion throws
+    assert.equal(logText(null), '""');
+    assert.equal(
+        logText({
+            toString: () => {
+                throw new Error('no');
+            },
+        }),
+        '"object"',
+    );
+
+    const name = `${'n'.repeat(240)}.json`;
+    const driver = playlistWith(t, name, '{ not json');
+    driver.run(fakeSession().state);
+    t.mock.timers.tick(250);
+    const [line] = logged().filter((l) => l.includes('Refusing file'));
+    assert.ok(line.includes(`Refusing file ${JSON.stringify(name.slice(0, 200))}: "invalid JSON`), line);
 });
 
 test('a step with no message plays as a stopped channel, as any step whose message is not an object', (t) => {

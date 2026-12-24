@@ -61,6 +61,26 @@ test('bottle: v1 stamps are deltas like other channels, unstamped steps are kept
     assert.equal(unstamped.firstStamp, 0);
     assert.equal(unstamped.duration, 0);
 
+    // A v1 bottle channel whose first step has no stamp was never summed: its later stamps
+    // stay as written (28bd7b0's script player and playlist both checked only step 0)
+    const raw = ok({
+        bottle: [
+            { message: { bottleDuration: 5 } },
+            { stamp: 2000, message: { bottleDuration: 3 } },
+            { stamp: 500, message: { bottleDuration: 4 } },
+        ],
+    });
+    assert.deepEqual(raw.script.bottle.map((step) => step.stamp), [undefined, 2000, 500]);
+    assert.equal(raw.notes.flooredDeltas, 0);
+    assert.equal(raw.duration, 0);
+    // Left raw, a negative stamp is not floored either; a stamp must still be a finite number
+    assert.deepEqual(
+        ok({ bottle: [{ message: {} }, { stamp: -250, message: {} }] }).script.bottle.map((step) => step.stamp),
+        [undefined, -250],
+    );
+    assert.equal(ok({ bottle: [{ message: {} }, { stamp: -250, message: {} }] }).notes.flooredDeltas, 0);
+    refused({ bottle: [{ message: {} }, { stamp: 'soon', message: {} }] });
+
     const v2 = ok({
         meta: { version: 2 },
         bottle: [
@@ -395,7 +415,28 @@ test('firstStamp is 1000 ms before the first step, duration is the last stamp, a
     });
     assert.equal(early.firstStamp, 0);
     assert.equal(early.duration, 1200);
-    refused({ meta: { driverName: 42 }, left: [{ stamp: 0, message: {} }] });
+});
+
+test('a driverName or driverComments that is not text is dropped from meta, never a refusal', () => {
+    const steps = { left: [{ stamp: 0, message: { active: true } }] };
+    for (const value of [5, false, 0, {}, null]) {
+        for (const key of ['driverName', 'driverComments']) {
+            const label = `${key}: ${JSON.stringify(value)}`;
+            const result = readScript({ meta: { version: 2, [key]: value }, ...steps });
+            assert.equal(result.ok, true, `${label}: ${result.reason}`);
+            assert.equal(result.meta[key], undefined, label);
+            assert.deepEqual(result.script, ok({ meta: { version: 2 }, ...steps }).script, label);
+            // The other field, given as text, is kept
+            const other = key === 'driverName' ? 'driverComments' : 'driverName';
+            assert.equal(ok({ meta: { [key]: value, [other]: 'kept' }, ...steps }).meta[other], 'kept', label);
+        }
+    }
+    assert.deepEqual(ok({ meta: { driverName: 42, driverComments: [] }, ...steps }).meta, {
+        version: 1,
+        amMode: 'fixed',
+        driverName: undefined,
+        driverComments: undefined,
+    });
 });
 
 test('the input is not mutated, and a refusal is not partial', () => {
