@@ -198,6 +198,7 @@ test("a script's steps reach the riders at their times, with the file and its dr
     assert.equal(session.state.cleared, 1);
 
     t.mock.timers.tick(250);
+    // amDepth and amDepth2 come from modeDefaults('fixed'), filled in for a first step that omits its depths
     assert.deepEqual(session.steps().map((s) => [s.event, s.data]), [
         ['left', { active: true, volume: 40, amDepth: 10, amDepth2: 10 }],
     ]);
@@ -288,7 +289,13 @@ test('a file that cannot be played is skipped, and the playlist carries on', (t)
         const session = fakeSession();
         driver.run(session.state);
         assert.doesNotThrow(() => t.mock.timers.tick(2000), name);
-        assert.deepEqual(session.steps(), [], name);
+        // None of its steps play: each time it is refused, the channels are stopped
+        const steps = session.steps();
+        assert.ok(steps.length > 0, name);
+        for (const step of steps) {
+            assert.ok(['left', 'right'].includes(step.event), name);
+            assert.deepEqual(step.data, { active: false }, name);
+        }
         clearInterval(driver.intervalId);
     }
 });

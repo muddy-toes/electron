@@ -126,6 +126,21 @@ class PlaylistDriver {
         let playing = false;
         let stoppedPlayingAt = 0;
 
+        // A file that cannot play stops the channels, rather than leaving riders on the
+        // last file's last step and giving a rider who joins later nothing at all
+        const stopChannels = () => {
+            ['left', 'right'].forEach((ch) => {
+                if (!channels.includes(ch)) return;
+                const stop = { active: false };
+                const lastMode = this.lastModes[ch];
+                if (lastMode !== null && lastMode !== 'fixed') stop.amMode = lastMode;
+                electronState.storeLastMessage(sessId, ch, stop);
+                const update = electronState.forRiders(stop);
+                this.lastModes[ch] = modeOf(update.amMode) ?? 'fixed';
+                electronState.emitChannel(sessId, ch, update);
+            });
+        };
+
         const tick = () => {
             const riderCount = electronState.getRiderSockets(sessId).length;
             if (riderCount === 0) {
@@ -168,6 +183,7 @@ class PlaylistDriver {
                         }
                         if (!converted.ok) {
                             logRefusedFile(sessId, filepath, converted.reason);
+                            stopChannels();
                             return;
                         }
                         input = converted.script;
@@ -175,6 +191,7 @@ class PlaylistDriver {
                     const result = readScript(input);
                     if (!result.ok) {
                         logRefusedFile(sessId, filepath, result.reason);
+                        stopChannels();
                         return;
                     }
                     script = result.script;
@@ -186,6 +203,7 @@ class PlaylistDriver {
                         : '';
                 } catch (err) {
                     logger('[%s] Error parsing file %s: %s', sessId, logName(filepath), logText(err));
+                    stopChannels();
                     return;
                 }
                 this.lastNFiles.push(filepath);
@@ -302,6 +320,12 @@ class PlaylistDriver {
             } catch (err) {
                 logger('[%s] Error playing file %s, skipping it: %s', sessId, logName(filepath), logText(err));
                 script = false;
+                // Stopping can throw as playing did, and must not end the server either
+                try {
+                    stopChannels();
+                } catch (stopErr) {
+                    logger('[%s] Error stopping the channels: %s', sessId, logText(stopErr));
+                }
             }
         }, 250);
 

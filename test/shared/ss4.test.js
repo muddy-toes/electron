@@ -479,7 +479,7 @@ test(
             assert.equal(script.left[1].message.volume, 30);
             assert.equal(script.left[1].message.freq, 600);
             assert.equal(script.right[1].message.freq, 1000);
-            // Table row 2: an omitted Vol on the second track takes the default 25, not undefined.
+            // Table row 1: an omitted Vol on the second track takes the default 25, not undefined.
             assert.equal(script.right[1].message.volume, 25);
             // Table row 11: the final end step repeats the last track's state at the total time.
             assert.deepEqual(script.left[2].message, script.left[1].message);

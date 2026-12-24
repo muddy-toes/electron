@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const util = require('node:util');
 const { formulaPeak, assertModeFadeBound } = require('../helpers/mode-bounds.js');
 const { joinServer } = require('../helpers/page-server.js');
 const { loadPlayer } = require('../helpers/player-harness.js');
@@ -171,52 +172,99 @@ test('a boundary between a Fixed file and an SS4 file stops the channel between 
     assert.equal(state.getLastMessage(sessId, 'left').message.amMode, 'relative');
 });
 
-test('riders [stale A, new B, new C] in a playlist session: a Relative stop reaches B and C; A is cut off', (t) => {
-    const relativeStopFile = {
+// A Relative file whose left channel plays one step, then stops a second later
+function relativeStopFile() {
+    return {
         meta: { version: 3, amMode: 'relative' },
         left: [
             { stamp: 0, message: channel({ volume: 50, amType: 'sine', amDepth: -40, amFreq: 2 }) },
             { stamp: 1000, message: { active: false } },
         ],
     };
+}
+
+// Watches a rider's disconnect, so a test can tell it was cut off
+function watchDisconnect(rider) {
+    const watched = { dropped: false };
+    const originalDisconnect = rider.disconnect.bind(rider);
+    rider.disconnect = (close) => {
+        watched.dropped = close;
+        originalDisconnect(close);
+    };
+    return watched;
+}
+
+// B and C each got every left message, in order: the Relative active step, then its stop
+function assertKeptRidersGotEverything(B, C) {
+    const lefts = B.rider.sentNamed('left');
+    assert.equal(lefts.length, 2, JSON.stringify(lefts));
+    assert.equal(lefts[0].active, true);
+    assert.equal(lefts[0].amMode, 'relative');
+    assert.equal(lefts[0].volume, 50);
+    assert.equal(lefts[0].amDepth, -40);
+    assert.equal(lefts[1].active, false);
+    assert.equal(lefts[1].amMode, 'relative');
+    assert.deepEqual(C.rider.sentNamed('left'), lefts);
+}
+
+test('riders [stale A, new B, new C] in a playlist session: a Relative stop reaches B and C; A is cut off', (t) => {
     const { state, server, sessId } = startPlaylist(t, {
-        files: { 'relative.json': relativeStopFile },
+        files: { 'relative.json': relativeStopFile() },
+        order: ['relative.json'],
+        channels: ['left'],
+    });
+    const B = joinRider(t, { state, server }, sessId, 'new-B');
+    const C = joinRider(t, { state, server }, sessId, 'new-C');
+    t.mock.timers.tick(500); // loads the file, and its first step reaches B and C
+
+    // A joins after the first step, so the stop is the first Relative message it would get
+    const A = joinRider(t, { state, server }, sessId, 'stale-A', []);
+    const watched = watchDisconnect(A.rider);
+    // A rides ahead of B and C: a cut-off that cost the riders after it the message would show
+    const roster = state.getRiderSockets(sessId);
+    roster.splice(0, roster.length, A.rider, B.rider, C.rider);
+    assert.deepEqual(state.getRiderSockets(sessId), [A.rider, B.rider, C.rider]);
+    assert.equal(watched.dropped, false);
+
+    t.mock.timers.tick(750); // the Relative stop
+
+    assertKeptRidersGotEverything(B, C);
+    assert.deepEqual(A.rider.sentNamed('left'), []);
+    assert.deepEqual(A.rider.sentNamed('riderRejected'), [{ reason: 'outdated' }]);
+    assert.equal(watched.dropped, true, 'the stale rider was cut off by the stop');
+    assert.deepEqual(state.getRiderSockets(sessId), [B.rider, C.rider]);
+});
+
+test("riders [stale A, new B, new C] in a playlist session: A is cut off on the Relative file's first step", (t) => {
+    const { state, server, sessId } = startPlaylist(t, {
+        files: { 'relative.json': relativeStopFile() },
         order: ['relative.json'],
         channels: ['left'],
     });
     const A = joinRider(t, { state, server }, sessId, 'stale-A', []);
     const B = joinRider(t, { state, server }, sessId, 'new-B');
     const C = joinRider(t, { state, server }, sessId, 'new-C');
+    const watched = watchDisconnect(A.rider);
+    assert.deepEqual(state.getRiderSockets(sessId), [A.rider, B.rider, C.rider]);
 
-    let dropped = false;
-    const originalDisconnect = A.rider.disconnect.bind(A.rider);
-    A.rider.disconnect = (close) => {
-        dropped = close;
-        originalDisconnect(close);
-    };
+    t.mock.timers.tick(500); // loads the file, then its first step
+    assert.equal(watched.dropped, true, 'the stale rider was cut off by the first step');
+    assert.deepEqual(state.getRiderSockets(sessId), [B.rider, C.rider]);
 
-    t.mock.timers.tick(1250);
+    t.mock.timers.tick(750); // the Relative stop
 
-    const bStop = B.rider.sentNamed('left').at(-1);
-    const cStop = C.rider.sentNamed('left').at(-1);
-    assert.equal(bStop.active, false);
-    assert.equal(cStop.active, false);
-    assert.equal(bStop.amMode, 'relative');
-    assert.equal(cStop.amMode, 'relative');
+    assertKeptRidersGotEverything(B, C);
     assert.deepEqual(A.rider.sentNamed('left'), []);
     assert.deepEqual(A.rider.sentNamed('riderRejected'), [{ reason: 'outdated' }]);
-    assert.equal(dropped, true, 'the stale rider was cut off');
-    assert.deepEqual(state.getRiderSockets(sessId), [B.rider, C.rider]);
 });
 
 test('a playlist boundary on a rider page stays under the 0.5 s line', async (t) => {
     t.mock.method(console, 'log', () => {});
-    const { join, advance, sessId, state } = startPlaylist(t, {
+    const { join, advance, sessId } = startPlaylist(t, {
         files: { 'fixed.json': fixedFile(), 'relative.json': relativeFile() },
         order: ['fixed.json', 'relative.json'],
         channels: ['left'],
     });
-    assert.ok(state);
     const rider = await loadPlayer({ mode: 'play', sessId });
     t.after(() => rider.close());
     rider.window.p5.prototype._isSafari = () => false;
@@ -310,4 +358,121 @@ test('after a Relative file, a Fixed first step omitting amDepth applies the Fix
     assert.equal(Number(late.$('#left-channel-column input[name="am-depth"]').val()), 10);
     assert.deepEqual(live.errors, []);
     assert.deepEqual(late.errors, []);
+});
+
+test('a file that throws mid-play, then files refused one after another, leave the channels stopped', (t) => {
+    const step = channel({ volume: 60, amType: 'sine', amDepth: -60, amFreq: 2 });
+    const shortRelative = {
+        meta: { version: 3, amMode: 'relative' },
+        left: [{ stamp: 0, message: step }, { stamp: 500, message: step }],
+    };
+    const throwing = {
+        meta: { version: 3, amMode: 'relative' },
+        left: [{ stamp: 0, message: step }, { stamp: 500, message: { ...step, volume: 41 } }],
+    };
+    const { state, server, sessId } = startPlaylist(t, {
+        files: {
+            'relative.json': shortRelative,
+            'throws.json': throwing,
+            'broken.json': '{ not json',
+            'bad.SmrtStm4': '<Session Channels="3"><Tracks/></Session>',
+            'future.json': { meta: { version: 99 }, left: [{ stamp: 0, message: step }] },
+        },
+        order: ['relative.json', 'throws.json', 'broken.json', 'bad.SmrtStm4', 'future.json'],
+    });
+    // Its second step throws as it is played, as a file the playlist cannot play might
+    const store = state.storeLastMessage.bind(state);
+    t.mock.method(state, 'storeLastMessage', (id, ch, message) => {
+        if (message?.volume === 41) throw new Error('boom');
+        return store(id, ch, message);
+    });
+    const { rider } = joinRider(t, { state, server }, sessId, 'rider-bad');
+    const stopLeft = { active: false, amMode: 'relative' };
+    // Nothing played on the right yet, so its stop is Fixed and carries no amMode
+    const stopRight = { active: false };
+
+    t.mock.timers.tick(750); // the Relative file plays both its steps
+    assert.equal(rider.sentNamed('left').at(-1).active, true);
+    t.mock.timers.tick(500); // the next file loads and plays its first step
+    assert.equal(rider.sentNamed('left').at(-1).active, true);
+    const leftsBefore = rider.sentNamed('left').length;
+    const rightsBefore = rider.sentNamed('right').length;
+
+    t.mock.timers.tick(250); // its second step throws
+    assert.ok(
+        console.log.mock.calls.some((call) => String(call.arguments[0]).includes('Error playing file')),
+        'the throw was logged',
+    );
+    assert.deepEqual(rider.sentNamed('left').slice(leftsBefore), [stopLeft], 'left stopped at once');
+    assert.deepEqual(rider.sentNamed('right').slice(rightsBefore), [stopRight], 'right stopped at once');
+
+    for (const name of ['broken.json', 'bad.SmrtStm4', 'future.json']) {
+        t.mock.timers.tick(250); // refused
+        assert.deepEqual(rider.sentNamed('left').at(-1), stopLeft, name);
+        assert.deepEqual(rider.sentNamed('right').at(-1), stopRight, name);
+        assert.deepEqual(state.getLastMessage(sessId, 'left').message, stopLeft, name);
+        assert.deepEqual(state.getLastMessage(sessId, 'right').message, stopRight, name);
+    }
+    assert.ok(
+        rider.sentNamed('left').slice(leftsBefore).every((m) => m.active === false),
+        'no step played after the throw',
+    );
+
+    const late = joinRider(t, { state, server }, sessId, 'rider-late');
+    late.rider.receive('requestLast', { sessId });
+    const lateLeft = late.rider.sentNamed('left');
+    const lateRight = late.rider.sentNamed('right');
+    assert.equal(lateLeft.length, 1);
+    assert.equal(lateLeft[0].active, false, 'the late rider gets a stopped left channel');
+    assert.equal(lateLeft[0].amMode, 'relative');
+    assert.equal(lateRight.length, 1);
+    assert.equal(lateRight[0].active, false, 'the late rider gets a stopped right channel');
+    assert.equal(lateRight[0].amMode ?? 'fixed', 'fixed');
+});
+
+test('an SS4 file that fails to convert is logged and skipped, its window closed, and the next file plays', (t) => {
+    const { JSDOM } = require('jsdom');
+    const windowGetter = Object.getOwnPropertyDescriptor(JSDOM.prototype, 'window').get;
+    const opened = [];
+    const closed = new Set();
+    t.mock.getter(JSDOM.prototype, 'window', function () {
+        const window = windowGetter.call(this);
+        if (!opened.includes(window)) {
+            opened.push(window);
+            const close = window.close.bind(window);
+            window.close = () => {
+                closed.add(window);
+                close();
+            };
+        }
+        return window;
+    });
+
+    const { state, server, sessId } = startPlaylist(t, {
+        files: { 'bad.SmrtStm4': '<Session Channels="3"><Tracks/></Session>', 'good.json': fixedFile() },
+        order: ['bad.SmrtStm4', 'good.json'],
+    });
+    const { rider } = joinRider(t, { state, server }, sessId, 'rider-ss4');
+
+    t.mock.timers.tick(250); // the SS4 file is refused
+    const refusals = console.log.mock.calls
+        .map((call) => util.format(...call.arguments))
+        .filter((line) => line.includes('Refusing file'));
+    assert.equal(refusals.length, 1);
+    assert.ok(refusals[0].includes('Refusing file "bad.SmrtStm4"'), refusals[0]);
+    assert.equal(opened.length, 1, 'the conversion opened one window');
+    assert.equal(closed.has(opened[0]), true, 'and closed it');
+    assert.equal(state.automatedDrivers[sessId].lastNFiles.length, 0, 'the SS4 file was not played');
+
+    t.mock.timers.tick(500); // the good file loads and plays its first step
+    assert.deepEqual(
+        rider.sentNamed('left').filter((m) => m.active === true).map((m) => m.volume),
+        [40],
+    );
+    assert.deepEqual(
+        rider.sentNamed('right').filter((m) => m.active === true).map((m) => m.volume),
+        [30],
+    );
+    assert.equal(state.getSessionFlags(sessId).filePlaying, 'good.json');
+    assert.equal(opened.length, 1, 'a JSON file opens no window');
 });
