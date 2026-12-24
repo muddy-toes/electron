@@ -222,3 +222,37 @@ test('an SS4 first step that omits fields takes Relative defaults, keeping the p
     assertNotLouder(before, after, 'SS4 first step defaults');
     assert.deepEqual(page.errors, []);
 });
+
+// A v3 file whose mid-file step changes mode and omits its AM depth
+function midFileModeChange() {
+    const base = channel({ volume: 10, amType: 'sine', amFreq: 2, rampTarget: 10 });
+    delete base.amDepth;
+    delete base.amDepth2;
+    return {
+        meta: { version: 3, amMode: 'relative' },
+        left: [
+            { stamp: 0, message: { ...base, amDepth: 80 } },
+            { stamp: 3000, amMode: 'fixed', message: { ...base } },
+            { stamp: 60000, amMode: 'fixed', message: { ...base } },
+        ],
+    };
+}
+
+test('a mid-file mode change that omits its AM depth plays the new mode default, keeping the peak', async (t) => {
+    const page = await openSolo(t);
+    await loadInto(page, midFileModeChange(), 'mixed.json');
+    page.clock.advance(2500);
+    const channels = page.module('/js/player/channels.js');
+    assert.equal(channels.soundingMode('left'), 'relative');
+    const before = graphPeak(page, 'left');
+    let after = 0;
+    for (let ms = 0; ms < 3000; ms += 50) {
+        page.clock.advance(50);
+        after = Math.max(after, graphPeak(page, 'left'));
+    }
+    assert.equal(channels.soundingMode('left'), 'fixed');
+    assert.equal(Number(page.$('#left-channel-column input[name="am-depth"]').val()), 10, "Fixed's default depth");
+    assert.equal(Number(page.$('#left-channel-column input[name="am2-depth"]').val()), 10);
+    assertNotLouder(before, after, 'mid-file mode change');
+    assert.deepEqual(page.errors, []);
+});

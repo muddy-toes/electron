@@ -4,7 +4,6 @@
  * plays one the same way, for themselves.
  */
 
-import { MODE_DEPENDENT_FIELDS, modeDefaults } from '/shared/am-modes.js';
 import {
     CHANNEL_LIMITS,
     freqAfterSteps,
@@ -209,7 +208,9 @@ export class ScriptPlayer {
                 rampReached(at['volume'], at['rampTarget'])
             ) return;
             if (at['rampRate'] > 0) this.#resumedRamps[ch] = step;
-            if (playing && Number(at['volume']) === current_vol) {
+            // To the field's 0.001: the field shows the ramp rounded, the step is at full
+            // precision, and a hair between them sent a fade with no stop in it
+            if (playing && rampReached(at['volume'], current_vol)) {
                 // A seek into a step of another mode plays it in its mode now, not at the
                 // next tick
                 const otherMode = step['amMode'] !== undefined && typeof channels.soundingMode === 'function' &&
@@ -733,14 +734,6 @@ export class ScriptPlayer {
                 // step plays in it: in the page's mode, it played there until the first tick,
                 // then stopped and faded into the step's
                 if (typeof channels.setFormMode === 'function') channels.setFormMode(ch, stepMode, { convert: false });
-                if (first.message && typeof first.message === 'object') {
-                    const defaults = modeDefaults(stepMode);
-                    for (const field of MODE_DEPENDENT_FIELDS) {
-                        if (first.message[field] === undefined || first.message[field] === null) {
-                            first.message[field] = defaults[field];
-                        }
-                    }
-                }
             });
 
             // Set the script time to 1000ms prior to the first action, otherwise the thing could sit there for minutes after loading before

@@ -6,7 +6,7 @@ const { cleanChannelMessage, cleanPainMessage, cleanBottleSeconds } = require('.
 const { usesProMode } = require('../shared/pro-mode.js');
 const { readScript } = require('../shared/script-reader.js');
 const { convertSS4 } = require('../shared/ss4.js');
-const { MODE_DEPENDENT_FIELDS, modeDefaults, modeOf } = require('../shared/am-modes.js');
+const { modeOf } = require('../shared/am-modes.js');
 
 // Text from a file (its name, a parse error quoting its content) is logged JSON-escaped
 // and capped, so it cannot break a log line or send codes to a terminal
@@ -73,6 +73,9 @@ class PlaylistDriver {
         this.scriptDuration = 0;
         this.channel_pos = {};
         this.lastModes = { left: null, right: null };
+        // The stop a bad file stored for each channel, while it is the channel's last
+        // stored message: the next bad file stores and sends nothing more
+        this.stoppedWith = { left: null, right: null };
         this.filenames_joined = '';
         this.playlist = [];
         this.playlist_index = 0;
@@ -134,11 +137,23 @@ class PlaylistDriver {
                 const stop = { active: false };
                 const lastMode = this.lastModes[ch];
                 if (lastMode !== null && lastMode !== 'fixed') stop.amMode = lastMode;
+                // A playlist whose files are all bad stored and sent this every 250 ms
+                const stopText = JSON.stringify(stop);
+                if (this.stoppedWith[ch] === stopText) return;
                 electronState.storeLastMessage(sessId, ch, stop);
+                this.stoppedWith[ch] = stopText;
                 const update = electronState.forRiders(stop);
                 this.lastModes[ch] = modeOf(update.amMode) ?? 'fixed';
                 electronState.emitChannel(sessId, ch, update);
             });
+        };
+        const modeChannels = () => ['left', 'right'].filter((ch) => channels.includes(ch));
+        // Whether a bad file's stops are all that is stored for the channels
+        const stoppedByBadFile = () =>
+            modeChannels().length > 0 && modeChannels().every((ch) => this.stoppedWith[ch] !== null);
+        const clearMessages = () => {
+            electronState.clearLastMessages(sessId);
+            this.stoppedWith = { left: null, right: null };
         };
 
         const tick = () => {
@@ -167,7 +182,10 @@ class PlaylistDriver {
             }
 
             if (!script) {
-                electronState.clearLastMessages(sessId);
+                // After a bad file the stored stops stay until a file plays, for riders
+                // who join meanwhile
+                const keptStops = stoppedByBadFile();
+                if (!keptStops) clearMessages();
 
                 try {
                     filepath = this.nextFile();
@@ -194,6 +212,7 @@ class PlaylistDriver {
                         stopChannels();
                         return;
                     }
+                    if (keptStops) clearMessages();
                     script = result.script;
                     firstStepStamp = result.firstStamp;
                     scriptDuration = result.duration;
@@ -228,18 +247,11 @@ class PlaylistDriver {
                     const first = script[ch]?.[0];
                     if (!first) return;
                     const stepMode = modeOf(first.amMode) ?? 'fixed';
-                    if (first.message && typeof first.message === 'object') {
-                        const defaults = modeDefaults(stepMode);
-                        for (const field of MODE_DEPENDENT_FIELDS) {
-                            if (first.message[field] === undefined || first.message[field] === null) {
-                                first.message[field] = defaults[field];
-                            }
-                        }
-                    }
                     const lastMode = this.lastModes[ch];
                     if (lastMode !== null && lastMode !== stepMode) {
                         const stop = { active: false, amMode: lastMode };
                         electronState.storeLastMessage(sessId, ch, stop);
+                        this.stoppedWith[ch] = null;
                         const update = electronState.forRiders(stop);
                         this.lastModes[ch] = modeOf(update.amMode) ?? lastMode;
                         electronState.emitChannel(sessId, ch, update);
@@ -290,6 +302,7 @@ class PlaylistDriver {
                         electronState.storeLastMessage(sessId, ch, cleaned);
                         const update = electronState.forRiders(cleaned);
                         if (ch === 'left' || ch === 'right') {
+                            this.stoppedWith[ch] = null;
                             this.lastModes[ch] = modeOf(update.amMode) ?? 'fixed';
                             electronState.emitChannel(sessId, ch, update);
                         } else {

@@ -515,3 +515,52 @@ test('a stopped channel given a fade to stop already at its target stays stopped
         rider.close();
     }
 });
+
+test('a seek inside a step whose ramp ended a float hair off its shown target sends nothing new', async (t) => {
+    t.mock.method(console, 'log', () => {});
+    const page = await drive('rampseek01');
+    try {
+        const { $, clock } = page;
+        // A script's 0.07 times 100: shown as 7.000 once the ramp has reached it
+        const step = {
+            active: true,
+            volume: 20,
+            freq: 500,
+            amType: 'none',
+            amDepth: 10,
+            amFreq: 0,
+            amType2: 'none',
+            amDepth2: 10,
+            amFreq2: 0,
+            fmType: 'none',
+            fmDepth: 10,
+            fmFreq: 0,
+            rampTarget: 0.07 * 100,
+            rampRate: 10,
+            freqRampRate: 0,
+        };
+        assert.notEqual(step.rampTarget, 7);
+        const script = { left: [{ stamp: 0, message: step }, { stamp: 100000, message: { ...step, volume: 30 } }] };
+        const picker = page.window.document.getElementById('load-file-picker');
+        const file = new page.window.File([JSON.stringify(script)], 'hair.json', { type: 'application/json' });
+        Object.defineProperty(picker, 'files', { value: [file], configurable: true });
+        page.$(picker).trigger('change');
+        for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+        clock.advance(5000);
+        assert.equal(page.field('volume').val(), '7.000', 'the ramp reached its target');
+        assert.equal(Number(page.field('ramp-rate').val()), 0);
+
+        $('.progress-container')[0].getBoundingClientRect = () => ({ left: 0, width: 100, top: 0, height: 10 });
+        const from = page.socket.emitted.length;
+        $('#progressHandle').trigger('mousedown');
+        $(page.window.document).trigger($.Event('mousemove', { clientX: 10 }));
+        $(page.window.document).trigger('mouseup');
+        // The resume itself: a hair's fade, sent with amFollowsRamp and no stop, is gone
+        const sent = page.socket.emitted.slice(from).filter((e) => e.event === 'left').map((e) => ({ ...e.data }));
+        assert.deepEqual(sent, [], 'the channel is already where its step has got to');
+        assert.equal(page.field('volume').val(), '7.000');
+        assert.deepEqual(page.errors, []);
+    } finally {
+        page.close();
+    }
+});

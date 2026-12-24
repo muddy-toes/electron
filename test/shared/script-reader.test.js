@@ -383,7 +383,8 @@ test('stopAtTarget and amFollowsRamp survive only when exactly true', () => {
         if (!follows) assert.equal(Object.hasOwn(out, 'amFollowsRamp'), false);
     }
     const plain = ok({ left: [{ stamp: 0, message: null }] });
-    assert.deepEqual(plain.script.left[0].message, {});
+    // A first step takes its mode's defaults for the depths it omits, and nothing else
+    assert.deepEqual(plain.script.left[0].message, { amDepth: 10, amDepth2: 10 });
     assert.equal(plain.script.left[0].amMode, 'fixed');
 });
 
@@ -555,4 +556,81 @@ test('the same v1 file with and without amMode fields gives the same steps', () 
         bottle: [{ stamp: 500, amMode: 'relative', message: { bottleDuration: 5, amMode: 'relative' } }],
     };
     assert.deepEqual(ok(withModes).script, ok(base).script);
+});
+
+test('a step that changes its channel to another mode takes that mode for any depth it omits', () => {
+    const result = ok({
+        meta: { version: 3, amMode: 'relative' },
+        left: [
+            { stamp: 0, message: { active: true, volume: 10, amType: 'sine', amDepth: 80 } },
+            { stamp: 3000, amMode: 'fixed', message: { active: true, volume: 10 } },
+            { stamp: 4000, amMode: 'fixed', message: { active: true, volume: 20 } },
+            { stamp: 5000, message: { active: true, volume: 30, amDepth: null, amDepth2: -20 } },
+            { stamp: 6000, amMode: 'fixed', message: { active: false } },
+        ],
+        right: [{ stamp: 0, message: { active: true, volume: 30, amDepth2: 5 } }],
+        'pain-left': [{ stamp: 0, message: { volume: 0.5 } }],
+        bottle: [{ stamp: 0, message: { bottleDuration: 5 } }],
+    });
+    const depths = (step) => [step.message.amDepth, step.message.amDepth2];
+    const left = result.script.left;
+    assert.deepEqual(depths(left[0]), [80, 0], 'the first step, Relative: its own depth, then Relative defaults');
+    assert.deepEqual(depths(left[1]), [10, 10], 'Relative to Fixed: Fixed defaults');
+    assert.deepEqual(depths(left[2]), [undefined, undefined], 'a step in the same mode keeps what the form holds');
+    assert.deepEqual(depths(left[3]), [0, -20], 'Fixed to Relative: a null depth takes the default, a given one stays');
+    assert.deepEqual(depths(left[4]), [10, 10], 'a stop into another mode gets the defaults too');
+    assert.deepEqual(depths(result.script.right[0]), [0, 5], 'the right channel is filled the same way');
+    assert.equal(Object.hasOwn(result.script['pain-left'][0].message, 'amDepth'), false, 'pain is not filled');
+    assert.equal(Object.hasOwn(result.script.bottle[0].message, 'amDepth'), false, 'the bottle is not filled');
+
+    const v1 = ok({ left: [{ stamp: 0, message: { active: true } }, { stamp: 10, message: { active: true } }] });
+    assert.deepEqual(depths(v1.script.left[0]), [10, 10], 'a v1 first step takes the Fixed defaults');
+    assert.deepEqual(depths(v1.script.left[1]), [undefined, undefined]);
+});
+
+test('property: every left or right step that starts its channel or changes its mode has both depths set', () => {
+    const random = seededRandom(20261224);
+    const modes = ['fixed', 'relative', undefined];
+    const depthValues = [undefined, null, 0, 35, -40, 100];
+    for (let i = 0; i < 2000; i++) {
+        const script = { meta: { version: 3, amMode: random() < 0.5 ? 'fixed' : 'relative' } };
+        for (const ch of ['left', 'right']) {
+            const count = Math.floor(random() * 6);
+            const steps = [];
+            for (let s = 0; s < count; s++) {
+                const message = { active: random() < 0.85, volume: Math.floor(random() * 100) };
+                for (const field of ['amDepth', 'amDepth2']) {
+                    const value = depthValues[Math.floor(random() * depthValues.length)];
+                    if (value !== undefined) message[field] = value;
+                }
+                const step = { stamp: s * 100, message };
+                const mode = modes[Math.floor(random() * modes.length)];
+                if (mode !== undefined) step.amMode = mode;
+                steps.push(step);
+            }
+            script[ch] = steps;
+        }
+        const snapshot = structuredClone(script);
+        const result = ok(script);
+        assert.deepEqual(script, snapshot, 'the input was mutated');
+        for (const ch of ['left', 'right']) {
+            let previous;
+            result.script[ch].forEach((step, index) => {
+                const raw = snapshot[ch][index].message;
+                const changes = index === 0 || step.amMode !== previous;
+                const defaults = step.amMode === 'fixed' ? [10, 10] : [0, 0];
+                ['amDepth', 'amDepth2'].forEach((field, f) => {
+                    const given = raw[field];
+                    if (given !== undefined && given !== null) {
+                        assert.equal(step.message[field], given, `${ch} ${index} ${field} kept`);
+                    } else if (changes) {
+                        assert.equal(step.message[field], defaults[f], `${ch} ${index} ${field} filled`);
+                    } else {
+                        assert.equal(step.message[field], given, `${ch} ${index} ${field} left as written`);
+                    }
+                });
+                previous = step.amMode;
+            });
+        }
+    }
 });

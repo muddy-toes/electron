@@ -5,10 +5,11 @@
  * /shared/script-reader.js; the server require()s it.
  */
 
-import { modeOf } from './am-modes.js';
+import { MODE_DEPENDENT_FIELDS, modeDefaults, modeOf } from './am-modes.js';
 
 const CHANNELS = ['left', 'right', 'pain-left', 'pain-right', 'bottle'];
 const STAMP_REQUIRED = new Set(['left', 'right', 'pain-left', 'pain-right']);
+const MODE_CHANNELS = new Set(['left', 'right']);
 
 function fail(reason) {
     return { ok: false, reason };
@@ -141,6 +142,7 @@ export function readScript(input) {
 
             let sum = 0;
             let previous;
+            let previousMode;
             const steps = [];
             // A version 1 bottle channel whose first step has no stamp was never summed:
             // its later stamps stayed as they were written
@@ -206,6 +208,18 @@ export function readScript(input) {
                     setOwn(step, key, cloneValue(rawStep[key]));
                 }
                 if (hasStamp) setOwn(step, 'stamp', stamp);
+                // A step that starts its channel, or moves it into another mode, takes that
+                // mode's defaults for any depth it omits: the depths left on the form were
+                // the old mode's numbers, and play louder or softer in the new one
+                if (MODE_CHANNELS.has(channel) && (index === 0 || mode !== previousMode)) {
+                    const defaults = modeDefaults(mode);
+                    for (const field of MODE_DEPENDENT_FIELDS) {
+                        if (message[field] === undefined || message[field] === null) {
+                            setOwn(message, field, defaults[field]);
+                        }
+                    }
+                }
+                previousMode = mode;
                 setOwn(step, 'message', message);
                 setOwn(step, 'amMode', mode);
                 steps.push(step);

@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const util = require('node:util');
-const { formulaPeak, assertModeFadeBound } = require('../helpers/mode-bounds.js');
+const { formulaPeak, assertModeFadeBound, graphPeak } = require('../helpers/mode-bounds.js');
 const { joinServer } = require('../helpers/page-server.js');
 const { loadPlayer } = require('../helpers/player-harness.js');
 const { FakeSocket } = require('../helpers/fake-socket.js');
@@ -475,4 +475,107 @@ test('an SS4 file that fails to convert is logged and skipped, its window closed
     );
     assert.equal(state.getSessionFlags(sessId).filePlaying, 'good.json');
     assert.equal(opened.length, 1, 'a JSON file opens no window');
+});
+
+test('a mid-file mode change that omits its AM depth sends the new mode default, as the script player plays it', async (t) => {
+    const base = channel({ volume: 10, amType: 'sine', amFreq: 2, rampTarget: 10 });
+    delete base.amDepth;
+    delete base.amDepth2;
+    const mixed = {
+        meta: { version: 3, amMode: 'relative' },
+        left: [
+            { stamp: 0, message: { ...base, amDepth: 80 } },
+            { stamp: 3000, amMode: 'fixed', message: { ...base } },
+            { stamp: 300000, amMode: 'fixed', message: { ...base } },
+        ],
+    };
+    const { state, join, advance, sessId } = startPlaylist(t, {
+        files: { 'mixed.json': mixed },
+        order: ['mixed.json'],
+        channels: ['left'],
+    });
+    const rider = await loadPlayer({ mode: 'play', sessId });
+    t.after(() => rider.close());
+    rider.window.p5.prototype._isSafari = () => false;
+    const lefts = [];
+    const receive = rider.socket.receive.bind(rider.socket);
+    rider.socket.receive = (event, data) => {
+        if (event === 'left') lefts.push(structuredClone(data));
+        receive(event, data);
+    };
+    join(rider);
+    advance(100);
+    rider.$('#initialize-audio a').trigger('click');
+    advance(2400);
+    const channels = rider.module('/js/player/channels.js');
+    assert.equal(channels.soundingMode('left'), 'relative');
+    const before = graphPeak(rider, 'left');
+    let after = 0;
+    for (let ms = 0; ms < 3000; ms += 50) {
+        advance(50);
+        after = Math.max(after, graphPeak(rider, 'left'));
+    }
+    // A Fixed message goes unstamped: a missing amMode is Fixed
+    const fixedStep = lefts.filter((m) => m.active === true && (m.amMode ?? 'fixed') === 'fixed').at(0);
+    assert.ok(fixedStep, 'the rider received the Fixed step');
+    assert.equal(fixedStep.amDepth, 10, "the message carries Fixed's default depth");
+    assert.equal(fixedStep.amDepth2, 10);
+    const stored = state.getLastMessage(sessId, 'left').message;
+    assert.equal(stored.amMode ?? 'fixed', 'fixed');
+    assert.equal(stored.amDepth, 10, "a late joiner gets Fixed's default depth");
+    assert.equal(channels.soundingMode('left'), 'fixed');
+    assert.equal(Number(rider.$('#left-channel-column input[name="am-depth"]').val()), 10);
+    assert.ok(before > 0, 'the rider played before the boundary');
+    assert.ok(after <= before + 1e-6, `the peak after the boundary, ${after}, exceeds ${before}`);
+    assert.deepEqual(rider.errors, []);
+});
+
+test('a playlist of bad files stores and sends its stop once, and a late joiner still gets a stopped channel', (t) => {
+    const step = channel({ volume: 60, amType: 'sine', amDepth: -60, amFreq: 2 });
+    const { state, server, sessId } = startPlaylist(t, {
+        files: {
+            'relative.json': { meta: { version: 3, amMode: 'relative' }, left: [{ stamp: 0, message: step }] },
+            'broken.json': '{ not json',
+            'bad.SmrtStm4': '<Session Channels="3"><Tracks/></Session>',
+            'future.json': { meta: { version: 99 }, left: [{ stamp: 0, message: step }] },
+        },
+        order: ['relative.json', 'broken.json', 'bad.SmrtStm4', 'future.json'],
+    });
+    // Every file after the first is bad from here on
+    const driver = state.automatedDrivers[sessId];
+    const nextFile = driver.nextFile.bind(driver);
+    let loads = 0;
+    t.mock.method(driver, 'nextFile', () => (loads++ === 0 ? nextFile() : path.join(driver.directory, 'broken.json')));
+    const stores = [];
+    const store = state.storeLastMessage.bind(state);
+    t.mock.method(state, 'storeLastMessage', (id, ch, message) => {
+        stores.push([ch, structuredClone(message)]);
+        return store(id, ch, message);
+    });
+    const rowCount = () => state.db.prepare('SELECT COUNT(*) AS n FROM messages WHERE sess_id = ?').get(sessId).n;
+    const maxId = () => state.db.prepare('SELECT MAX(id) AS id FROM messages WHERE sess_id = ?').get(sessId).id;
+    const { rider } = joinRider(t, { state, server }, sessId, 'rider-allbad');
+
+    t.mock.timers.tick(750); // the Relative file loads and plays, then the first bad file stops the channels
+    assert.deepEqual(rider.sentNamed('left').at(-1), { active: false, amMode: 'relative' });
+    assert.deepEqual(rider.sentNamed('right').at(-1), { active: false });
+    const storesAfterStop = stores.length;
+    const leftsAfterStop = rider.sentNamed('left').length;
+    const rightsAfterStop = rider.sentNamed('right').length;
+    const rows = rowCount();
+    const id = maxId();
+
+    t.mock.timers.tick(10000); // 40 more bad files
+    assert.ok(loads > 40, `bad files kept loading: ${loads}`);
+    assert.equal(stores.length, storesAfterStop, 'no stop is stored again');
+    assert.equal(rider.sentNamed('left').length, leftsAfterStop, 'no left stop is sent again');
+    assert.equal(rider.sentNamed('right').length, rightsAfterStop, 'no right stop is sent again');
+    assert.equal(rowCount(), rows, 'the row count stays constant');
+    assert.equal(maxId(), id, 'no row is deleted and written again');
+
+    const late = joinRider(t, { state, server }, sessId, 'rider-allbad-late');
+    late.rider.receive('requestLast', { sessId });
+    assert.deepEqual(late.rider.sentNamed('left'), [{ active: false, amMode: 'relative' }]);
+    assert.equal(late.rider.sentNamed('right').length, 1);
+    assert.equal(late.rider.sentNamed('right')[0].active, false, 'the late rider gets a stopped right channel');
 });
