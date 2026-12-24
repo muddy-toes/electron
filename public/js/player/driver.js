@@ -29,8 +29,7 @@ export class Driver {
     // Each channel's settings as this page last sent them, or meant to while offline,
     // its volume and frequency moved along by its ramps
     #lastSent = {};
-    // The page's live mode and whether the server had advertised, at the last driverToken
-    #liveMode = null;
+    // Whether the server had advertised, at the last driverToken
     #advertised = false;
     // Between a registerDriver and its driverToken the page has not heard which modes
     // the server plays: channel messages are held as if offline, and the resend after
@@ -50,9 +49,8 @@ export class Driver {
         const session = this.#session;
         const socket = session.socket;
         const { sessId } = session;
-        this.#liveMode = liveMode();
         this.#advertised = advertised();
-        updates.setFileLoadedCheck(() => this.#scriptPlayer.hasLoaded());
+        updates.setFileLoadedCheck(() => this.#fileLoaded());
 
         // The Pro Mode fields play as they say only with Pro Mode on (pro-mode.js)
         window.drivesProFields = true;
@@ -86,6 +84,12 @@ export class Driver {
             session.driverToken = token;
             localStorage.setItem(tokenKey, token);
             this.#registering = false;
+            // The first registration replaces the page's channels with the session's
+            // last settings, so what an Apply before it meant to send is not what this
+            // page plays: resent after a later reconnect, riders played it
+            if (!this.#setUp) {
+                for (const ch of Object.keys(this.#lastSent)) delete this.#lastSent[ch];
+            }
             this.#syncLiveMode();
             // The session's ID and the riders' link, each to copy, atop the driver's box;
             // the status line empties, and shows again for the next message
@@ -140,8 +144,28 @@ export class Driver {
         ['left', 'right'].forEach((channel) => this.#sendChannel(channel));
     }
 
+    // An older cached script-player.js has none of the methods below. It plays its files
+    // in the form's mode, so the forms are left as they are, in Fixed, rather than
+    // settled to a mode its files were not made in.
+    #fileLoaded() {
+        const player = this.#scriptPlayer;
+        return typeof player.hasLoaded === 'function' ? player.hasLoaded() : false;
+    }
+
+    #fileStepModes() {
+        const player = this.#scriptPlayer;
+        return typeof player.stepModes === 'function' ? player.stepModes() : [];
+    }
+
+    #fileOwns(ch) {
+        const player = this.#scriptPlayer;
+        return typeof player.owns === 'function' ? player.owns(ch) : true;
+    }
+
     // Reads the advertisement since the latest registration: a rollback stops both
-    // channels and unloads the file; a changed live mode settles every channel no file owns.
+    // channels and unloads the file; otherwise every channel no file owns settles to the
+    // live mode. A file that ended between a reconnect and its driverToken left its
+    // channels in Fixed, the page's mode until the advertisement came back.
     // A rollback is an advertisement lost, or one that lacks a mode the loaded file's
     // steps or either form uses.
     #syncLiveMode() {
@@ -149,11 +173,10 @@ export class Driver {
         const now = liveMode();
         const nowAdvertised = advertised();
         const supported = advertisedModes();
-        const inUse = [...this.#scriptPlayer.stepModes()];
+        const inUse = [...this.#fileStepModes()];
         if (typeof channels.formMode === 'function') inUse.push(channels.formMode('left'), channels.formMode('right'));
         const unplayable = inUse.some((mode) => !supported.includes(mode));
         const rollback = (this.#advertised && !nowAdvertised) || unplayable;
-        const changed = this.#liveMode !== null && this.#liveMode !== now;
         if (rollback) {
             ['left', 'right'].forEach((ch) => {
                 if (typeof channels.stopChannel === 'function') channels.stopChannel(ch);
@@ -166,10 +189,10 @@ export class Driver {
                     this.#recordStopped(ch);
                 });
             }
-            this.#scriptPlayer.drop();
-        } else if (changed) {
+            if (typeof this.#scriptPlayer.drop === 'function') this.#scriptPlayer.drop();
+        } else {
             ['left', 'right'].forEach((ch) => {
-                if (this.#scriptPlayer.owns(ch)) return;
+                if (this.#fileOwns(ch)) return;
                 if (typeof channels.formMode === 'function' && channels.formMode(ch) === now) return;
                 if (session.playing[ch]) {
                     if (typeof channels.stopChannel === 'function') channels.stopChannel(ch);
@@ -190,7 +213,6 @@ export class Driver {
                 this.#recordStopped(ch);
             });
         }
-        this.#liveMode = now;
         this.#advertised = nowAdvertised;
     }
 

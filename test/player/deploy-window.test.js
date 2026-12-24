@@ -393,3 +393,71 @@ for (const instance of ['fixed', 'relative']) {
         assert.deepEqual(page.errors, []);
     });
 }
+
+test('relative instance: a file that ends between a reconnect and its driverToken leaves the live controls Relative', async (t) => {
+    t.mock.method(console, 'log', () => {});
+    const page = await loadPlayer({ mode: 'drive', sessId: 'endwindow1', amMode: 'relative' });
+    t.after(() => page.close());
+    const { socket, clock } = page;
+    socket.receive('amModes', { instance: 'relative', supported: ['fixed', 'relative'] });
+    socket.receive('driverToken', 'tok');
+    clock.advance(0);
+    const step = channel({ volume: 40, amType: 'sine', amDepth: 60, amFreq: 2 });
+    const steps = [{ stamp: 0, message: step }, { stamp: 1000, message: step }];
+    await loadInto(
+        page,
+        JSON.stringify({ meta: { version: 3, amMode: 'relative' }, left: steps, right: steps }),
+        'short.json',
+    );
+    clock.advance(500);
+    const channels = page.module('/js/player/channels.js');
+    assert.equal(channels.soundingMode('left'), 'relative');
+
+    socket.receive('connect');
+    clock.advance(2000);
+    assert.notEqual(page.$('.show-not-playing').css('display'), 'none', 'the file ended inside the window');
+    for (const ch of ['left', 'right']) {
+        assert.equal(channels.formMode(ch), 'fixed', `${ch} took the page's Fixed mode in the window`);
+    }
+
+    const replyAt = socket.emitted.length;
+    socket.receive('amModes', { instance: 'relative', supported: ['fixed', 'relative'] });
+    socket.receive('driverToken', 'tok');
+    clock.advance(0);
+    for (const ch of ['left', 'right']) {
+        assert.equal(channels.formMode(ch), 'relative', `${ch} live controls are Relative again`);
+        const $depth = page.$(`#${ch}-channel-column input[name="am-depth"]`);
+        assert.equal($depth.spinner('option', 'min'), -100, `${ch} depth control has Relative's range`);
+        assert.equal(page.$('#controls').attr(`data-${ch}-playing`), 'false', `${ch} stays stopped`);
+    }
+    const resent = channelEmits(page, replyAt);
+    assert.deepEqual(resent.filter((e) => e.data.active !== false), [], 'only stops go out');
+    assert.deepEqual(page.errors, []);
+});
+
+test('relative instance: a driver page with a cached script-player.js from before modes sets up and stays Fixed', async (t) => {
+    t.mock.method(console, 'log', () => {});
+    const legacyPlayer = fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'legacy', 'script-player.js'), 'utf8');
+    const page = await loadPlayer({
+        mode: 'drive',
+        sessId: 'oldplayer2',
+        amMode: 'relative',
+        moduleOverrides: { '/js/player/script-player.js': legacyPlayer },
+    });
+    t.after(() => page.close());
+    const { socket, clock } = page;
+    for (const token of ['tok-1', 'tok-2']) {
+        if (token === 'tok-2') socket.receive('connect');
+        socket.receive('amModes', { instance: 'relative', supported: ['fixed', 'relative'] });
+        assert.doesNotThrow(() => socket.receive('driverToken', token), `${token} is handled`);
+        clock.advance(0);
+        assert.deepEqual(page.errors, [], `no page errors after ${token}`);
+    }
+    assert.equal(socket.emitted.filter((e) => e.event === 'requestLast').length, 1, 'the page set itself up');
+    assert.equal(socket.emitted.some((e) => e.event === 'getRiderCount'), true, 'the rider count was asked for');
+    assert.equal(page.$('#session-id-text').text(), 'oldplayer2');
+    const channels = page.module('/js/player/channels.js');
+    for (const ch of ['left', 'right']) {
+        assert.equal(channels.formMode(ch), 'fixed', `${ch} stays Fixed under the old script player`);
+    }
+});

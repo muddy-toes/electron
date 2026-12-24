@@ -59,3 +59,27 @@ test('a reconnecting driver resends what it applied, with its ramps moved on, no
     assert.deepEqual(page.errors, []);
     page.close();
 });
+
+test('an Apply before the first driverToken is never resent after a later reconnect', async () => {
+    const page = await loadPlayer({ mode: 'drive', sessId: 'reconnect2' });
+    const { socket, clock, $ } = page;
+    const sentFrom = (from) => socket.emitted.slice(from).filter((e) => e.event === 'left' || e.event === 'right');
+
+    // Applied while the page waits for its first registration: held, not sent
+    $('#left-channel-column [name="volume"]').val(40);
+    $('#left-channel-column .apply-btn').trigger('click');
+    clock.advance(500);
+    assert.deepEqual(sentFrom(0), [], 'nothing goes out before the driverToken');
+
+    socket.receive('driverToken', 'token-early');
+    clock.advance(0);
+    assert.equal(socket.emitted.some((e) => e.event === 'requestLast'), true, 'the page asked for the catch-up');
+
+    const from = socket.emitted.length;
+    socket.receive('connect');
+    socket.receive('driverToken', 'token-early');
+    clock.advance(0);
+    assert.deepEqual(sentFrom(from), [], 'the early Apply is not resent: the server has the session as it was');
+    assert.deepEqual(page.errors, []);
+    page.close();
+});
