@@ -36,6 +36,19 @@ module.exports = {
         emojiResponses: false
     },
 
+    // The AM mode this instance's live controls and audio play in.  Files play in their own
+    // mode whatever this is set to: SS4 files and version 3 files whose steps declare Relative
+    // play Relative, and version 1, version 2 and unversioned files play Fixed.
+    //   'fixed'    (default) electron's original AM.  The depth is in volume points, 0 to 100,
+    //              and changes the level by 71% of its set depth: a depth of 100 at full
+    //              volume dips to about 29%, never to silence.  With both AMs on, each depth
+    //              is halved.
+    //   'relative' SmartStim 4's AM.  The depth is a percentage of the channel's volume, -100
+    //              to 100; a negative depth inverts the wave, and the AM follows the volume
+    //              through ramps.  There is no 71% factor.
+    // An unknown value stops the server at startup.
+    amMode: 'fixed',
+
     // Emoji picker configuration.  Only relevant if emojiResponses is enabled.
     // All fields are optional - omit this entire section to use defaults.
     emojiPicker: {

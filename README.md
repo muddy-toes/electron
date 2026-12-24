@@ -59,24 +59,43 @@ If you see a `NODE_MODULE_VERSION` mismatch error for `better-sqlite3` on startu
 
 See [docs/DEPLOY.md](docs/DEPLOY.md) for instructions.
 
+## AM modes
+
+Electron has two amplitude-modulation (AM) modes, Fixed and Relative.  Set the instance's live mode in config.js with `amMode: 'fixed'` (the default) or `amMode: 'relative'`; an unknown value stops the server at startup.  There is no mode toggle in the interface: a page's live controls and audio follow the instance's mode, and the devices follow them.
+
+- **Fixed** is electron's original additive AM, without PR #11's volume hold.  The AM depth is in volume points from 0 to 100 and changes the level by 71% of its set depth (the panner quirk in [docs/KNOWN-QUIRKS.md](docs/KNOWN-QUIRKS.md)): a depth of 100% at full volume dips to about 29%, never to silence.  With both AMs on, each depth is halved.  AM depths are no longer scaled down to the channel's volume, so a depth larger than the volume can take the gain below zero.
+- **Relative** is SmartStim 4's multiplicative AM: the depth is a percentage of the channel's volume, from -100 to 100, and a negative depth inverts the wave.  There is no 71% factor, and the AM follows the volume through volume ramps.  With both AMs on, the two factors are averaged (each depth halved), as in SmartStim.
+
+Files play in their own mode on any instance, whatever `amMode` is set to: version 1 and version 2 scripts (and scripts with no version) play in Fixed, version 3 scripts play in the mode their `meta.amMode` and steps declare, and SmartStim 4 files play in Relative.  When a channel starts sounding in a different mode from the one it last sounded in, it is stopped first and its level rises from silence over at least 0.5 s, so a mode change never steps the level up.
+
+A session whose left and right playing messages were all Fixed saves as version 1 exactly as before, except that it keeps the transport fields `stopAtTarget` and `amFollowsRamp`.  Any session that played Relative saves as version 3, with absolute stamps, `meta.amMode` set to the instance's mode, and `amMode` on messages in the other mode.
+
+The playlist driver stops both channels it plays between files whose first steps are in different modes, and stops them when a file cannot play.  Pausing, or the end of a script for a channel in the page's live mode, fades the channel to 0 and stops it when the fade ends, on the driver's page and riders' pages alike; a channel left in another mode stops at once.  A recorded STOP step (`active: false`) stops its channel in browser replay too.
+
+### Rollback
+
+Before rolling back an instance that ran Relative to a version without AM modes, end its sessions: the old server serves stored Relative rows to its pages as Fixed.  Recreating the database on a downgrade is an acceptable alternative, since the database contents are short-term.
+
 ## SmartStim4 file support
 
-Electron now supports playback of SS4 files in limited fashion.
+Electron supports playback of SS4 files in limited fashion.  An SS4 file plays in Relative, at SmartStim's own level.
 
 I had to add a second Amplitude Modulation section because SS4 has one.  Rather than only show it while playing an SS4 file, I've just let it be a new part of the interface which can be
 enabled/disabled with the new "pro mode" button at the very top right of the interface.
 
 If you want to update your electron but don't want to enable SmartStim support or the "pro mode" features, you can disable it by setting the `promode` feature flag to false in config.js.
 
-Based on the > 1000 example files I have from the Stimaddict archive, I've decided not to bother supporting certain features that it seems aren't widely used or would make the UI a mess:
+Based on the > 1000 example files I have from the Stimaddict archive, some SS4 features are mapped to electron's nearest equivalent rather than reproduced exactly:
 
-  - Three scripts used a square wave and otherwise it's all sine, so I didn't worry about support for the sine/square hybrid or the uni- and bi-polar waveforms.
+  - Square, bi-polar and uni-polar patterns play as square waves, Saw as sawtooth, SineSquare50..90 as sine and SineSquare10..40 as square; a pattern with no type or explicit points plays as sine.  AM and FM play only when their `*_Act` flag is true.
 
-  - Volume ramp is supported, but no one ever sets Max or Min values, so I just set the ramp target to 0 or 100 based on whether the ramp rate is negative or positive.  It seems that it gates how far
-    it ramps based on the length of time that step is playing.
+  - SmartStim plays its carrier at half scale, so the converter halves the volume to match SmartStim's own level, and halves the volume ramp rate and the ramp target with it.  An SS4 file therefore plays about 6 dB quieter than electron's previous SS4 playback.  A volume ramp ends at 0 for a negative rate and at 50 for a positive one.  Negative AM depths are kept.
 
-  - SS4 supports ramping not only for volume but also for every other setting.  I played with supporting this, as you can see partly done in branch all_the_ramps, but it was way too much UI for a
-    realtime driver, so I abandoned it.
+  - An omitted tag on a track takes SmartStim's default for that track, not the previous track's value.  Tracks play back to back with no 1 s gap between them, and a final step repeats the last track's state at the end so the last track plays its full length (electron plays a file once rather than looping it).
+
+  - Number values may use a decimal comma or point, a leading dot and exponents.  A file is refused, changing nothing, if its XML nests deeper than 16 levels or has any DOCTYPE declaration, if a number or boolean is malformed or a tag lacks its value, if the session's `Channels` is not 2, if a track does not have two subtracks, or if a track's `Time` is missing or unparseable.  A track whose `Time` is 0 or negative is skipped.
+
+  - SS4 supports ramping not only for volume but also for every other setting.  I played with supporting this, as you can see partly done in branch all_the_ramps, but it was way too much UI for a realtime driver, so I abandoned it; AM and FM depth and frequency ramps (`*_MDC`, `*_MFC`) and the phase shift (`*_PS`) are ignored.
 
 
 ## Automated Driver Feature
@@ -112,7 +131,7 @@ The configuration parameters are as follows:
 
 ## Playlist Driver feature
 
-This is an always-running drive that plays session files randomly from a specified directory.
+This is an always-running drive that plays session files randomly from a specified directory.  Each file plays in its own AM mode.  The playlist stops both channels it plays before a file whose first step is in a different mode from the previous file's, and stops them when a file cannot be read or converted, rather than leaving riders on the last file's last step.
 
 See config.js-dist for config options.
 
@@ -187,8 +206,8 @@ The box's own knobs set the maximum, and the page sends each channel as a share 
   (`test/fixtures/player-reference.txt`): a change to what plays updates it.
 
 Some behaviour is not what the controls suggest but is kept, as sessions and saved
-scripts rely on it: AM plays at 71% of its depth, slow frequency ramps do not move, and
-more. See [docs/KNOWN-QUIRKS.md](docs/KNOWN-QUIRKS.md) before changing what plays.
+scripts rely on it: in Fixed mode AM plays at 71% of its depth, and more. See
+[docs/KNOWN-QUIRKS.md](docs/KNOWN-QUIRKS.md) before changing what plays.
 
 ## License
 

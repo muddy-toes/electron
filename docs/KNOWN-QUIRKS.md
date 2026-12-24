@@ -5,45 +5,38 @@ riders have long relied on. Each is kept on purpose: fixing one changes how ever
 existing script feels. Change one only as a deliberate choice, with the reference
 recording (`test/fixtures/player-reference.txt`) updated in the same commit.
 
-## AM plays at 71% of its depth
+## Fixed AM plays at 71% of its depth
 
-**What happens.** An AM depth of 100% moves the audio's level by about 71%, not 100%.
-A full-volume channel with a single AM at 100% dips to about 29%, never to silence.
+**What happens.** In Fixed mode, an AM depth of 100% moves the audio's level by about 71%,
+not 100%. A full-volume channel with a single AM at 100% dips to about 29%, never to
+silence. Relative mode uses SmartStim 4's math instead: the depth is a percentage of the
+channel's volume, from -100 to 100, with no 71% factor.
 
 **Why.** Each AM modulator reaches its channel's gain through its own stereo panner, set
 to the centre. Equal-power panning sends each side 0.71 of the signal.
 
-**Kept because** every session and saved script was driven by ear against it.
+**Kept because** every Fixed session and saved script was driven by ear against it.
 
-**Devices follow it.** The Coyote and TwoBridge are given the same 71% (`AM_IN_AUDIO` in
-`public/js/devices/oscillator-sample.js`), so a device feels as the audio sounds. The
-meters and visualizations read the modulators before the panner, so they show the full
-depth.
+**Devices follow it.** The Coyote and TwoBridge are given the same level as the audio from
+the shared mode function (`deviceLevel` in `shared/am-modes.js`), with Fixed's 71% (and its
+absolute value for a gain driven below zero), so a device feels as the audio sounds. The
+VU meter, VU gauges and lissajous view read the shared level (`channelLevel`), so in Fixed
+they show the 71% too; in Relative they show the percentage of the volume.
 
-**If it changes:** connect the modulators to the gain without their panner, and drop
-`AM_IN_AUDIO`. Every script with AM then plays deeper.
+**If it changes:** connect Fixed's modulators to the gain without their panner, and drop
+the 0.71 from `channelLevel` and `deviceLevel` in `shared/am-modes.js`. Every Fixed script
+with AM then plays deeper.
 
-## Two AMs at once each play at half their depth
+## In Fixed, two AMs at once each play at half their depth
 
 **What happens.** With both AM and AM 2 on, each depth is halved: two 100% AMs play as
-two 50% ones, on top of the 71% above.
+two 50% ones, on top of the 71% above. Relative does the same: SmartStim 4 averages the
+two factors, each at half depth.
 
-**Why.** It keeps their sum within the channel's volume. AM depth is also held to the
-volume, so AM never takes the gain below zero.
-
-## A slow frequency ramp does not move
-
-**What happens.** The frequency ramp moves the frequency by its rate at every step, 10
-steps a second, and each step rounds the frequency to 0.1 Hz. A rate under 0.05 Hz per
-step (0.5 Hz a second) rounds back to where it was and never moves; a rate of 0.06
-moves 0.1 a step, faster than asked. A sweep of 100 Hz over 10 minutes cannot be made.
-
-**Why.** The frequency is read from its field at every step and written back with one
-decimal (`public/js/player/channels.js`). The server's catch-up of a ramp for a rider
-who joins late copies the same rounding (`server/message-limits.js`).
-
-**If it changes:** keep the frequency at full precision in the player and round only
-what the field shows, then drop the rounding from the server's catch-up.
+**Why.** Electron has always played two AMs this way, and SmartStim 4's math averages the
+two factors. The old hold that scaled the depths down to the channel's volume is gone: in
+Fixed a depth larger than the volume can take the gain below zero (the audio inverts phase
+there, and the devices take the absolute value, as they did before).
 
 ## The driver's spinners cover less than a channel takes
 
