@@ -631,7 +631,7 @@ export class ScriptPlayer {
 
             // Update time display while dragging
             if (!isNaN(this.#scriptDuration)) {
-                this.#scriptTimer = (newX / containerRect.width) * this.#scriptDuration;
+                this.#scriptTimer = this.#firstStepStamp + (newX / containerRect.width) * this.#scriptDuration;
                 this.#updateScriptTimes();
             }
         });

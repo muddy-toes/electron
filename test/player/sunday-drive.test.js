@@ -151,7 +151,8 @@ test(
                     if (timer.every === 100 || timer.every === null) page.clock.timers.delete(id);
                 }
 
-                const span = Math.max(0, read.duration - read.firstStamp);
+                // duration is the playing length from firstStamp to the last step, so it is the span
+                const span = read.duration;
                 page.clock.advance(span + expectedSteps * 250 + 1000);
                 assert.deepEqual(failures, [], `${name}: pre-PR #11 AM depths`);
                 assert.equal(pageSteps, expectedSteps, `${name}: applied left/right steps`);

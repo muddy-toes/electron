@@ -47,6 +47,25 @@ test("session-duration takes a v3 file's duration from the script reader", (t) =
     assert.ok(result.stdout.includes('Duration: 2m 5s'), result.stdout);
 });
 
+test("session-duration prints a late-starting file's playing length", (t) => {
+    const dir = tempDir(t);
+    const text = JSON.stringify({
+        meta: { version: 2 },
+        left: [
+            { stamp: 60000, message: { active: true, volume: 30 } },
+            { stamp: 120000, message: { active: true, volume: 40 } },
+        ],
+    });
+    const read = readScript(text);
+    assert.equal(read.ok, true, read.reason);
+    assert.equal(read.duration, 61000);
+    const file = writeJson(dir, 'late.json', text);
+
+    const result = runTool('session-duration.js', [file]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.includes('Duration: 1m 1s'), result.stdout);
+});
+
 test('session-duration prints a refusal reason and exits 1', (t) => {
     const dir = tempDir(t);
     const text = JSON.stringify({

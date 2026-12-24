@@ -388,7 +388,7 @@ test('stopAtTarget and amFollowsRamp survive only when exactly true', () => {
     assert.equal(plain.script.left[0].amMode, 'fixed');
 });
 
-test('firstStamp is 1000 ms before the first step, duration is the last stamp, and meta carries the file details', () => {
+test('firstStamp is 1000 ms before the first step, duration is the playing length, and meta carries the file details', () => {
     const result = ok({
         meta: { driverName: 'DJ <Night>', driverComments: 'Slow build', version: '2' },
         left: [
@@ -399,7 +399,8 @@ test('firstStamp is 1000 ms before the first step, duration is the last stamp, a
         bottle: [{ stamp: 8000, message: {} }],
     });
     assert.equal(result.firstStamp, 4000);
-    assert.equal(result.duration, 8000);
+    // duration is the playing length from firstStamp to the last step, not the last stamp
+    assert.equal(result.duration, 4000);
     assert.deepEqual(result.meta, {
         version: 2,
         amMode: 'fixed',
@@ -416,6 +417,50 @@ test('firstStamp is 1000 ms before the first step, duration is the last stamp, a
     });
     assert.equal(early.firstStamp, 0);
     assert.equal(early.duration, 1200);
+});
+
+test('duration counts from firstStamp for a late start, and equals lastStep when the first step is at or under 1000 ms', () => {
+    const late = ok({
+        meta: { version: 2 },
+        left: [
+            { stamp: 60000, message: {} },
+            { stamp: 120000, message: {} },
+        ],
+    });
+    assert.equal(late.firstStamp, 59000);
+    assert.equal(late.duration, 61000);
+
+    for (const first of [0, 500, 1000]) {
+        const early = ok({
+            meta: { version: 2 },
+            left: [
+                { stamp: first, message: {} },
+                { stamp: 120000, message: {} },
+            ],
+        });
+        assert.equal(early.firstStamp, 0, `first step at ${first}`);
+        assert.equal(early.duration, 120000, `first step at ${first}`);
+    }
+});
+
+test('the 24-day bound applies to the playing length, not the last absolute stamp', () => {
+    const late = ok({
+        meta: { version: 2 },
+        left: [
+            { stamp: 3000000000, message: {} },
+            { stamp: 3000001000, message: {} },
+        ],
+    });
+    assert.equal(late.firstStamp, 2999999000);
+    assert.equal(late.duration, 2000);
+
+    refused({
+        meta: { version: 2 },
+        left: [
+            { stamp: 3000000000, message: {} },
+            { stamp: 3000000000 + 2 ** 31 + 1000, message: {} },
+        ],
+    });
 });
 
 test('a driverName or driverComments that is not text is dropped from meta, never a refusal', () => {

@@ -347,3 +347,77 @@ test('the progress bar shows under 100% while a script still plays', async () =>
     assert.deepEqual(page.errors, []);
     page.close();
 });
+
+test('a script whose first step is at 60 s ends within 1 s of its last step at 120 s, not a minute later', async () => {
+    const page = await drive('latestart1');
+    const { clock } = page;
+    await page.loadScript({
+        meta: { version: 2 },
+        left: [
+            { stamp: 60000, message: channel({ volume: 10 }) },
+            { stamp: 120000, message: channel({ volume: 20 }) },
+        ],
+    });
+    assert.equal(page.sent('setFilePlaying').at(-1).duration, 61000);
+    clock.advance(60750); // timer 119750
+    assert.ok(!page.sent('left').some((m) => m.volume === 20), 'the last step is not due yet');
+    assert.equal(page.sent('setFilePlaying').at(-1).filePlaying, 'test.json', 'still playing before the last step');
+
+    clock.advance(250); // timer 120000
+    assert.ok(page.sent('left').some((m) => m.volume === 20), 'the last step played');
+    assert.equal(page.sent('setFilePlaying').at(-1).filePlaying, '', 'ended at its last step');
+
+    clock.advance(1000);
+    assert.equal(page.sent('setFilePlaying').at(-1).filePlaying, '', 'ended within 1 s of its last step');
+    assert.deepEqual(page.errors, []);
+    page.close();
+});
+
+test('dragging a late-starting script to 50% seeks to firstStamp plus half its playing length', async () => {
+    const page = await drive('lateseek01');
+    const { $, clock } = page;
+    await page.loadScript({
+        meta: { version: 2 },
+        left: [
+            { stamp: 60000, message: channel({ volume: 10 }) },
+            { stamp: 80000, message: channel({ volume: 20 }) },
+            { stamp: 120000, message: channel({ volume: 30 }) },
+        ],
+    });
+    $('.progress-container')[0].getBoundingClientRect = () => ({ left: 0, width: 100, top: 0, height: 10 });
+    $('#progressHandle').trigger('mousedown');
+    $(page.window.document).trigger($.Event('mousemove', { clientX: 50 }));
+    // timer = 59000 + 0.5 * 61000 = 89500, 30 s into a 61 s script
+    assert.equal($('#time-info').text(), '0:30 / 0:31');
+    $(page.window.document).trigger('mouseup');
+    assert.equal(page.sent('left').at(-1).rampTarget, 20, 'the step at 80 s is in effect, not the 60 s or 120 s one');
+    clock.advance(2500);
+    assert.equal(Number($('#left-channel-column [name="volume"]').val()), 20, 'the 80 s step plays after the seek');
+    assert.deepEqual(page.errors, []);
+    page.close();
+});
+
+test('the progress bar of a late-starting script is 50% halfway and shows 100% only at the end', async () => {
+    const page = await drive('latebar0001');
+    const { $, clock } = page;
+    await page.loadScript({
+        meta: { version: 2 },
+        left: [
+            { stamp: 60000, message: channel({ volume: 10 }) },
+            { stamp: 120000, message: channel({ volume: 20 }) },
+        ],
+    });
+    clock.advance(30500); // timer 89500, halfway through the 61000 ms playing length
+    assert.equal($('#progressBar')[0].style.width, '50%');
+    assert.equal($('#progressHandle')[0].style.left, '50%');
+    assert.equal($('#time-info').text(), '0:30 / 0:31');
+
+    clock.advance(30250); // timer 119750, 99.6% of the playing length
+    assert.equal(page.sent('setFilePlaying').at(-1).filePlaying, 'test.json', 'still playing at 99.6%');
+    assert.equal($('#progressBar')[0].style.width, '99%');
+
+    clock.advance(250); // timer 120000, the end
+    assert.equal(page.sent('setFilePlaying').at(-1).filePlaying, '');
+    assert.deepEqual(page.errors, []);
+    page.close();
+});

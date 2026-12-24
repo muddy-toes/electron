@@ -493,6 +493,32 @@ test('a step at 99.7% of a playlist file plays, and the file ends after the last
     assert.equal(session.state.cleared, 2, 'the next file started after the last step');
 });
 
+test('a playlist file whose first step is at 60 s ends within 1 s of its last step at 120 s', (t) => {
+    const driver = playlistWith(t, 'late.json', {
+        meta: { version: 2 },
+        left: [
+            { stamp: 60000, message: { active: true, volume: 10 } },
+            { stamp: 120000, message: { active: true, volume: 20 } },
+        ],
+    });
+    const session = fakeSession();
+    driver.run(session.state);
+    t.mock.timers.tick(250); // loads the file, scriptTimer at 59000
+    const volumes = () => session.steps().filter((s) => s.event === 'left').map((s) => s.data.volume);
+    assert.equal(session.state.cleared, 1);
+
+    advance(t, 60750); // scriptTimer at 119750
+    assert.deepEqual(volumes(), [10], 'the first step played, the last is not due yet');
+    assert.equal(session.state.cleared, 1, 'still playing before the last step');
+
+    advance(t, 250); // scriptTimer at 120000
+    assert.deepEqual(volumes(), [10, 20], 'the last step played');
+    assert.equal(session.state.cleared, 1, 'still this file');
+
+    advance(t, 1000); // the next file loads within 1 s of the last step
+    assert.equal(session.state.cleared, 2, 'the next file started within 1 s of the last step');
+});
+
 test('a one-step playlist file still ends promptly', (t) => {
     const driver = playlistWith(t, 'one.json', {
         meta: { version: 2 },
