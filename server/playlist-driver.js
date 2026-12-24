@@ -316,7 +316,13 @@ class PlaylistDriver {
 
             const timed = Number.isFinite(scriptDuration) && scriptDuration > 0;
             const progress = timed ? (scriptTimer - firstStepStamp) / scriptDuration : 1;
-            if (!timed || progress >= 1) {
+            // A channel plays one step a tick, so steps queued at the end play before
+            // the file ends
+            const stepsDue = channels.some((ch) => {
+                const step = script[ch]?.[channel_pos[ch]];
+                return step !== undefined && step['stamp'] !== undefined && step['stamp'] <= scriptTimer;
+            });
+            if ((!timed || progress >= 1) && !stepsDue) {
                 script = false;
             }
             /*

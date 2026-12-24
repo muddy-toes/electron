@@ -511,3 +511,53 @@ test('a one-step playlist file still ends promptly', (t) => {
     advance(t, 250); // the next file starts
     assert.equal(session.state.cleared, 2);
 });
+
+test('steps queued on one channel at the end of a playlist file all play, and the file then ends', (t) => {
+    const driver = playlistWith(t, 'backlog.json', {
+        meta: { version: 2 },
+        left: [
+            { stamp: 0, message: { active: true, volume: 10 } },
+            { stamp: 49800, message: { active: true, volume: 20 } },
+            { stamp: 49900, message: { active: true, volume: 21 } },
+            { stamp: 50000, message: { active: true, volume: 22 } },
+        ],
+    });
+    const session = fakeSession();
+    driver.run(session.state);
+    advance(t, 50250); // the load tick, then scriptTimer at 50000
+    const volumes = () => session.steps().filter((s) => s.event === 'left').map((s) => s.data.volume);
+    assert.deepEqual(volumes(), [10, 20]);
+    assert.equal(session.state.cleared, 1, 'still playing, not restarted');
+
+    advance(t, 500); // one step a tick
+    assert.deepEqual(volumes(), [10, 20, 21, 22], 'every step played');
+    assert.equal(session.state.cleared, 1, 'the file has not been replaced yet');
+
+    advance(t, 250); // nothing left due: the file ends
+    advance(t, 250);
+    assert.equal(session.state.cleared, 2, 'the next file started promptly after the last step');
+    assert.deepEqual(volumes().slice(0, 4), [10, 20, 21, 22]);
+});
+
+test('a playlist file whose steps are all at stamp 0 plays each of them, and then ends', (t) => {
+    const driver = playlistWith(t, 'instant.json', {
+        meta: { version: 2 },
+        left: [
+            { stamp: 0, message: { active: true, volume: 10 } },
+            { stamp: 0, message: { active: true, volume: 11 } },
+            { stamp: 0, message: { active: true, volume: 12 } },
+        ],
+    });
+    const session = fakeSession();
+    driver.run(session.state);
+    advance(t, 250); // load
+    const volumes = () => session.steps().filter((s) => s.event === 'left').map((s) => s.data.volume);
+
+    advance(t, 750); // one step a tick
+    assert.deepEqual(volumes(), [10, 11, 12], 'every step played');
+    assert.equal(session.state.cleared, 1, 'the file has not been replaced yet');
+
+    advance(t, 250); // nothing left due: the file ends
+    advance(t, 250);
+    assert.equal(session.state.cleared, 2, 'the next file started promptly after the last step');
+});

@@ -331,3 +331,19 @@ test('a one-step script still ends promptly', async () => {
     assert.deepEqual(page.errors, []);
     page.close();
 });
+
+test('the progress bar shows under 100% while a script still plays', async () => {
+    const page = await drive('floorbar01');
+    const { clock } = page;
+    await page.loadScript({
+        left: [
+            { stamp: 0, message: channel({ volume: 10 }) },
+            { stamp: 50000, message: channel({ volume: 20 }) },
+        ],
+    });
+    clock.advance(49750);
+    assert.equal(page.sent('setFilePlaying').at(-1).filePlaying, 'test.json', 'still playing at 99.5%');
+    assert.equal(page.$('#progressBar')[0].style.width, '99%');
+    assert.deepEqual(page.errors, []);
+    page.close();
+});

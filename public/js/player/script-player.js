@@ -468,7 +468,7 @@ export class ScriptPlayer {
         }
         const timed = Number.isFinite(this.#scriptDuration) && this.#scriptDuration > 0;
         const progress = timed ? (this.#scriptTimer - this.#firstStepStamp) / this.#scriptDuration : 1;
-        const percent = Math.min(100, (progress * 100).toFixed(0));
+        const percent = Math.min(100, Math.floor(progress * 100));
         // The script ends once its steps are all applied: those held for the fade up after
         // Play are applied when it ends, so a script that ends during it waits for them
         if ((!timed || progress >= 1) && this.#applysteps && !this.#stepsDue()) {
