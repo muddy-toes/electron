@@ -42,26 +42,15 @@ function lastLinearTarget(param) {
     return undefined;
 }
 
-// Today's script player ends when its rounded percent first displays 100, which drops
-// the left/right steps stamped after that tick. Count them, and the STOP steps that do
-// play, from the file's own stamps.
-function stepsSkippedByEndRule(read) {
-    const { firstStamp, duration } = read;
-    if (!(duration > 0)) return { skipped: 0, stops: 0 };
-    const percentAt = (tick) => Math.min(100, (250 * tick / duration * 100).toFixed(0));
-    let tick = Math.max(1, Math.floor(0.995 * duration / 250) - 1);
-    while (percentAt(tick) < 100) tick++;
-    while (tick > 1 && percentAt(tick - 1) >= 100) tick--;
-    const endTimer = firstStamp + 250 * tick;
-    let skipped = 0;
+// Every left/right step plays; count the recorded STOP steps among them.
+function stopSteps(read) {
     let stops = 0;
     for (const ch of ['left', 'right']) {
         for (const step of read.script[ch] ?? []) {
-            if (step.stamp > endTimer) skipped++;
-            else if (step.message.active === false) stops++;
+            if (step.message.active === false) stops++;
         }
     }
-    return { skipped, stops };
+    return stops;
 }
 
 // The gain a modulator is heading to: its last linear ramp's target, or its value
@@ -93,17 +82,15 @@ test(
         let stepsChecked = 0;
         let stopsChecked = 0;
         let expectedTotal = 0;
-        let skippedTotal = 0;
         let stopsTotal = 0;
         for (const [index, name] of runFiles.entries()) {
             const text = fs.readFileSync(path.join(dir, name), 'utf8');
             const read = readScript(text);
             assert.equal(read.ok, true, `${name}: ${read.reason}`);
             const expectedSteps = (read.script.left?.length ?? 0) + (read.script.right?.length ?? 0);
-            const { skipped, stops } = stepsSkippedByEndRule(read);
-            const expectedApplied = expectedSteps - skipped;
+            const stops = stopSteps(read);
+            const expectedApplied = expectedSteps;
             expectedTotal += expectedSteps;
-            skippedTotal += skipped;
             stopsTotal += stops;
 
             const page = await loadPlayer({ mode: 'drive', sessId: `sunday${String(index).padStart(3, '0')}` });
@@ -178,15 +165,14 @@ test(
         }
         if (runFiles.length === files.length) {
             assert.equal(expectedTotal, 36224);
-            assert.equal(stepsChecked, 36224 - skippedTotal);
+            assert.equal(stepsChecked, 36224);
         }
-        assert.equal(stepsChecked, expectedTotal - skippedTotal);
+        assert.equal(stepsChecked, expectedTotal);
         assert.equal(stopsChecked, stopsTotal);
         console.log(
             `Sunday Drive corpus: ${runFiles.length} files, ${stepsChecked} steps applied `
-                + `(${stepsChecked - stopsChecked} at their pre-PR #11 depths, ${stopsChecked} STOPs), `
-                + `${skippedTotal} skipped by today's end rule (of ${expectedTotal}) in `
-                + `${((Date.now() - started) / 1000).toFixed(1)} s`,
+                + `(${stepsChecked - stopsChecked} at their pre-PR #11 depths, ${stopsChecked} STOPs, `
+                + `of ${expectedTotal}) in ${((Date.now() - started) / 1000).toFixed(1)} s`,
         );
     },
 );

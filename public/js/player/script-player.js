@@ -466,13 +466,12 @@ export class ScriptPlayer {
                 }
             });
         }
-        const percent = Math.min(
-            100,
-            ((this.#scriptTimer - this.#firstStepStamp) / this.#scriptDuration * 100).toFixed(0),
-        );
+        const timed = Number.isFinite(this.#scriptDuration) && this.#scriptDuration > 0;
+        const progress = timed ? (this.#scriptTimer - this.#firstStepStamp) / this.#scriptDuration : 1;
+        const percent = Math.min(100, (progress * 100).toFixed(0));
         // The script ends once its steps are all applied: those held for the fade up after
         // Play are applied when it ends, so a script that ends during it waits for them
-        if (percent >= 100 && this.#applysteps && !this.#stepsDue()) {
+        if ((!timed || progress >= 1) && this.#applysteps && !this.#stepsDue()) {
             $('.show-not-playing').show();
             $('.show-playing').hide();
             $('#progressBar').css('width', '0%');

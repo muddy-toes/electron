@@ -296,3 +296,38 @@ test('a script with the neutral on/off values turns Pro Mode off', async () => {
     assert.deepEqual(page.errors, []);
     page.close();
 });
+
+test('a step at 99.7% of a script plays, and the script ends after the last step', async () => {
+    const page = await drive('end9970001');
+    const { clock } = page;
+    await page.loadScript({
+        left: [
+            { stamp: 0, message: channel({ volume: 10 }) },
+            { stamp: 49850, message: channel({ volume: 20 }) },
+        ],
+        right: [{ stamp: 50000, message: channel({ volume: 30 }) }],
+    });
+    clock.advance(49750);
+    assert.ok(!page.sent('left').some((m) => m.volume === 20), 'the 99.7% step is not due yet');
+    assert.equal(page.sent('setFilePlaying').at(-1).filePlaying, 'test.json', 'still playing before the end');
+
+    clock.advance(250);
+    assert.ok(page.sent('left').some((m) => m.volume === 20), 'the step at 99.7% played');
+    assert.equal(page.sent('right').at(-1).volume, 30, 'the last step played');
+    assert.equal(page.sent('setFilePlaying').at(-1).filePlaying, '', 'ended after the last step');
+    assert.deepEqual(page.errors, []);
+    page.close();
+});
+
+test('a one-step script still ends promptly', async () => {
+    const page = await drive('onestep001');
+    const { clock } = page;
+    await page.loadScript({ left: [{ stamp: 0, message: channel({ volume: 25 }) }] });
+    assert.equal(page.sent('setFilePlaying').at(-1).filePlaying, 'test.json', 'still playing before its first tick');
+
+    clock.advance(250);
+    assert.equal(page.sent('left').at(-1).volume, 25, 'the step played');
+    assert.equal(page.sent('setFilePlaying').at(-1).filePlaying, '', 'ended at once');
+    assert.deepEqual(page.errors, []);
+    page.close();
+});

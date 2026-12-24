@@ -314,8 +314,9 @@ class PlaylistDriver {
                 }
             });
 
-            const percent = ((scriptTimer - firstStepStamp) / scriptDuration * 100).toFixed(0);
-            if (percent >= 100) {
+            const timed = Number.isFinite(scriptDuration) && scriptDuration > 0;
+            const progress = timed ? (scriptTimer - firstStepStamp) / scriptDuration : 1;
+            if (!timed || progress >= 1) {
                 script = false;
             }
             /*

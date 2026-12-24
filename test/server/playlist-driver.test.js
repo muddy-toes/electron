@@ -461,3 +461,53 @@ test('a step with no message plays as a stopped channel, as any step whose messa
     ]);
     clearInterval(driver.intervalId);
 });
+
+test('a step at 99.7% of a playlist file plays, and the file ends after the last step', (t) => {
+    const driver = playlistWith(t, 'almost.json', {
+        meta: { version: 2 },
+        left: [
+            { stamp: 0, message: { active: true, volume: 10 } },
+            { stamp: 49850, message: { active: true, volume: 20 } },
+        ],
+        right: [{ stamp: 50000, message: { active: true, volume: 30 } }],
+    });
+    const session = fakeSession();
+    driver.run(session.state);
+    advance(t, 50000); // the load tick, then scriptTimer at 49750
+    assert.equal(session.state.cleared, 1, 'still playing, not restarted');
+    assert.ok(!session.steps().some((s) => s.data.volume === 20), 'the 99.7% step is not due yet');
+
+    advance(t, 250); // scriptTimer 50000
+    assert.ok(
+        session.steps().some((s) => s.event === 'left' && s.data.volume === 20),
+        'the step at 99.7% played',
+    );
+    assert.equal(
+        session.steps().filter((s) => s.event === 'right').at(-1).data.volume,
+        30,
+        'the last step played',
+    );
+    assert.equal(session.state.cleared, 1, 'the file has not been replaced yet');
+
+    advance(t, 250);
+    assert.equal(session.state.cleared, 2, 'the next file started after the last step');
+});
+
+test('a one-step playlist file still ends promptly', (t) => {
+    const driver = playlistWith(t, 'one.json', {
+        meta: { version: 2 },
+        left: [{ stamp: 0, message: { active: true, volume: 25 } }],
+    });
+    const session = fakeSession();
+    driver.run(session.state);
+    advance(t, 250); // load
+    assert.equal(session.flags.filePlaying, 'one.json');
+    assert.equal(session.state.cleared, 1);
+
+    advance(t, 250); // the step plays, and the duration of 0 ends the file
+    assert.equal(session.steps().at(-1).data.volume, 25);
+    assert.equal(session.state.cleared, 1);
+
+    advance(t, 250); // the next file starts
+    assert.equal(session.state.cleared, 2);
+});
