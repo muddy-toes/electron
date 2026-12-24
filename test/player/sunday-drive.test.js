@@ -8,7 +8,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { readScript } = require('../../shared/script-reader.js');
 const { loadPlayer } = require('../helpers/player-harness.js');
@@ -89,7 +88,6 @@ test(
             assert.equal(read.ok, true, `${name}: ${read.reason}`);
             const expectedSteps = (read.script.left?.length ?? 0) + (read.script.right?.length ?? 0);
             const stops = stopSteps(read);
-            const expectedApplied = expectedSteps;
             expectedTotal += expectedSteps;
             stopsTotal += stops;
 
@@ -156,7 +154,7 @@ test(
                 const span = Math.max(0, read.duration - read.firstStamp);
                 page.clock.advance(span + expectedSteps * 250 + 1000);
                 assert.deepEqual(failures, [], `${name}: pre-PR #11 AM depths`);
-                assert.equal(pageSteps, expectedApplied, `${name}: applied left/right steps`);
+                assert.equal(pageSteps, expectedSteps, `${name}: applied left/right steps`);
                 assert.equal(pageStops, stops, `${name}: STOP steps that stopped their channel`);
                 assert.deepEqual(page.errors, [], `${name}: page errors`);
             } finally {

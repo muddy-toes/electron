@@ -136,3 +136,6 @@ electron-state.sqlite3*
 
 .beads
 claude-tmp/
+
+# A local corpus of recorded sessions, symlinked in for the corpus tests
+electron_json

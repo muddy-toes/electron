@@ -6,7 +6,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
 const { readScript } = require('../../shared/script-reader.js');
@@ -14,7 +13,7 @@ const { convertSS4 } = require('../../shared/ss4.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CORPORA = [
-    { label: 'electron_json', dir: path.join(__dirname, '..', '..', 'electron_json') },
+    { label: 'electron_json', dir: path.join(ROOT, 'electron_json') },
     { label: 'saved_sessions', dir: path.join(ROOT, 'saved_sessions') },
 ];
 
