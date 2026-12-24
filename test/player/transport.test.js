@@ -14,6 +14,10 @@ const { appliedDepths, channelLevel } = require('../../shared/am-modes.js');
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
+// The longest tests take seconds alone and several times that beside the rest of the
+// suite, past its 10 s default
+const SLOW = { timeout: 60000 };
+
 function channel(fields) {
     return {
         active: true,
@@ -109,7 +113,7 @@ function startPain(page, { volume = 60, frequency = 600, duration = 0.2, between
 const AM_STEP = { volume: 50, amType: 'sine', amDepth: 50, amFreq: 2 };
 const W_COMBOS = [[-1, -1], [0, 0], [1, 1], [1, -1]];
 
-test('pause and end reach silence and a stopped channel on driver and rider', async (t) => {
+test('pause and end reach silence and a stopped channel on driver and rider', SLOW, async (t) => {
     await t.test('pause', async (t2) => {
         const { advance, driver, rider, loadScript } = await startSession(t2, 'transpaus1');
         await loadScript({
@@ -445,7 +449,7 @@ test('Play at 5 s means no stop fires', async (t) => {
     assert.deepEqual(rider.errors, []);
 });
 
-test("Play during a file step's own fade to stop keeps it: driver, rider and a late joiner stop", async (t) => {
+test("Play during a file step's own fade to stop keeps it: driver, rider and a late joiner stop", SLOW, async (t) => {
     // By 4500 ms the pause has already stopped the channel, and the step's own ramp has
     // reached its target too: Play leaves it stopped and sends no start for it
     for (const pauseMs of [200, 1000, 3000, 4500, 6000]) {
@@ -823,7 +827,7 @@ async function resumeFade(t, sessId, { from, message = BOTH_AM_STEP }) {
     return session;
 }
 
-test('Pause or Cancel inside a resume fade never takes the level above its value at the click', async (t) => {
+test('Pause or Cancel inside a resume fade never takes the level above its value at the click', SLOW, async (t) => {
     const cases = [];
     for (const action of ['pause', 'cancel']) {
         for (const [from, offsets] of [['stopped', [150, 1000, 3000]], ['playing', [50, 200, 1200]]]) {

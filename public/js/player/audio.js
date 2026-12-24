@@ -76,8 +76,21 @@ export function startModeFade(osc) {
 export function stopNow(osc, modulators = []) {
     setGainNow(osc.output.gain, 0);
     setGainNow(osc.envelope.gain, 0);
+    holdModeFade(osc);
     modulators.forEach((mod) => setGainNow(mod.output.gain, 0));
     osc.stop(0);
+}
+
+// Holds a channel's mode fade where it is: left rising through a stop, it raised the
+// level while the volume and envelope fell. The next start sets it again.
+function holdModeFade(osc) {
+    setGainNow(osc.modeFade.gain, osc.modeFade.gain.value);
+}
+
+// Sets a channel's mode fade full at once, for a start with no mode fade: its envelope's
+// attack fades it in, and a mode fade held by a stop would leave it quiet
+export function fullModeFade(osc) {
+    setGainNow(osc.modeFade.gain, 1);
 }
 
 // Stops a channel's oscillator after fading it out. The oscillator counts as stopped at
@@ -100,6 +113,7 @@ export function fadeOutAndStop(osc, modulators = [], { holdModulators = false } 
         }
     });
     rampGain(osc.envelope.gain, 0, STOP_FADE_SECS);
+    holdModeFade(osc);
     osc.stop(STOP_FADE_SECS);
 }
 

@@ -212,37 +212,41 @@ test('a cross-mode start followed by a same-mode step 100 ms later does not shor
     }
 });
 
-test('a stream of 50 messages alternating modes every 100 ms never exceeds the line from the first boundary', async (t) => {
-    for (const combo of combos()) {
-        await t.test(comboLabel(combo), async (t2) => {
-            const { tAtt, cycle, pageMode } = combo;
-            const page = await openPage(pageMode, comboLabel(combo));
-            t2.after(() => page.close());
-            const { socket, clock } = page;
-            const fields = stepFields({ tAtt, cycle, volume: 40, amDepth: 50 });
-            socket.receive('left', channel({ ...fields, amMode: 'fixed', volume: 30, amDepth: 40 }));
-            clock.advance(100);
-            const step = channel({ ...fields });
-            const steady = Math.max(formulaPeak('fixed', step), formulaPeak('relative', step));
-            let index = 0;
-            const sendNext = () => {
-                const mode = index % 2 === 0 ? 'relative' : 'fixed';
-                index++;
-                socket.receive('left', { ...step, amMode: mode });
-            };
-            const t0 = clock.now;
-            sendNext();
-            checkBoundAt(page, t0, steady, comboLabel(combo));
-            for (let ms = 10; ms <= 6000; ms += 10) {
-                clock.advance(10);
-                if (ms % 100 === 0 && index < 50) sendNext();
+test(
+    'a stream of 50 messages alternating modes every 100 ms never exceeds the line from the first boundary',
+    SLOW,
+    async (t) => {
+        for (const combo of combos()) {
+            await t.test(comboLabel(combo), async (t2) => {
+                const { tAtt, cycle, pageMode } = combo;
+                const page = await openPage(pageMode, comboLabel(combo));
+                t2.after(() => page.close());
+                const { socket, clock } = page;
+                const fields = stepFields({ tAtt, cycle, volume: 40, amDepth: 50 });
+                socket.receive('left', channel({ ...fields, amMode: 'fixed', volume: 30, amDepth: 40 }));
+                clock.advance(100);
+                const step = channel({ ...fields });
+                const steady = Math.max(formulaPeak('fixed', step), formulaPeak('relative', step));
+                let index = 0;
+                const sendNext = () => {
+                    const mode = index % 2 === 0 ? 'relative' : 'fixed';
+                    index++;
+                    socket.receive('left', { ...step, amMode: mode });
+                };
+                const t0 = clock.now;
+                sendNext();
                 checkBoundAt(page, t0, steady, comboLabel(combo));
-            }
-            assert.equal(index, 50, 'all 50 messages were sent');
-            assert.deepEqual(page.errors, []);
-        });
-    }
-});
+                for (let ms = 10; ms <= 6000; ms += 10) {
+                    clock.advance(10);
+                    if (ms % 100 === 0 && index < 50) sendNext();
+                    checkBoundAt(page, t0, steady, comboLabel(combo));
+                }
+                assert.equal(index, 50, 'all 50 messages were sent');
+                assert.deepEqual(page.errors, []);
+            });
+        }
+    },
+);
 
 test('a message with active: false only ever stops, even in another mode', async (t) => {
     for (const pageMode of ['play', 'drive']) {
@@ -458,6 +462,111 @@ test('a Fixed fade to stop the AM follows, after Relative at -60, starts with no
                 clock.advance(10);
             }
             assert.equal(Boolean(audio.leftOsc.started), false, 'the fade stopped the channel');
+            assert.deepEqual(page.errors, []);
+        });
+    }
+});
+
+const MODE_FADE_STOP_CASES = [];
+for (const mode of ['fixed', 'relative']) {
+    const other = mode === 'fixed' ? 'relative' : 'fixed';
+    const single = mode === 'fixed' ? { amDepth: 100 } : { amDepth: -100 };
+    const both = mode === 'fixed'
+        ? { amDepth: 100, amType2: 'square', amDepth2: 50, amFreq2: 1 }
+        : { amDepth: 100, amType2: 'square', amDepth2: -100, amFreq2: 1 };
+    for (
+        const [am, fields, ws] of [
+            ['single', single, [[-1, 0], [1, 0]]],
+            ['both', both, W_COMBOS],
+        ]
+    ) {
+        for (const offset of [5, 17, 100]) MODE_FADE_STOP_CASES.push({ mode, other, am, fields, ws, offset });
+    }
+}
+
+function modeFadeStopLabel({ mode, am, offset }) {
+    return `${mode} ${am} AM, stopped ${offset} ms into the mode fade`;
+}
+
+// The channel playing in the other mode, then switched to `mode` and stopped `offset` ms
+// into the mode fade; returns the message it was switched with
+function stopIntoModeFade(page, { mode, other, fields, ws, offset }, label) {
+    const { socket, clock } = page;
+    const step = channel({ volume: 60, amType: 'sine', amFreq: 2, ...fields, amMode: mode });
+    socket.receive('left', channel({ volume: 60, amType: 'sine', amDepth: 30, amFreq: 2, amMode: other }));
+    clock.advance(1000);
+    socket.receive('left', step);
+    clock.advance(offset);
+    const modeFade = page.module('/js/player/audio.js').leftOsc.modeFade.gain.value;
+    assert.ok(modeFade > 0 && modeFade < 1, `${label}: the mode fade is part way at the click: ${modeFade}`);
+    const atClick = ws.map(([w1, w2]) => Math.abs(channelLevelFromGraph(page, 'left', { w1, w2 })));
+    assert.ok(Math.max(...atClick) > 0, `${label}: the channel sounds at the click`);
+    socket.receive('left', { active: false, amMode: mode });
+    const t0 = clock.now;
+    for (let ms = 0; ms <= 50; ms++) {
+        ws.forEach(([w1, w2], i) => {
+            const level = Math.abs(channelLevelFromGraph(page, 'left', { w1, w2 }));
+            assert.ok(
+                level <= atClick[i] + 1e-9,
+                `${label} ${clock.now - t0} ms into the stop w=(${w1},${w2}): ${level} above ${atClick[i]}`,
+            );
+        });
+        clock.advance(1);
+    }
+    clock.advance(50);
+    assert.equal(Boolean(page.module('/js/player/audio.js').leftOsc.started), false, `${label}: stopped`);
+    return step;
+}
+
+test('a stop part way into a mode fade never raises the level: the mode fade is held', SLOW, async (t) => {
+    for (const c of MODE_FADE_STOP_CASES) {
+        await t.test(modeFadeStopLabel(c), async (t2) => {
+            const page = await openPage('play', modeFadeStopLabel(c));
+            t2.after(() => page.close());
+            stopIntoModeFade(page, c, modeFadeStopLabel(c));
+            assert.deepEqual(page.errors, []);
+        });
+    }
+});
+
+test('a same-mode restart after a stop inside a mode fade reaches its full steady level', SLOW, async (t) => {
+    for (const c of MODE_FADE_STOP_CASES) {
+        await t.test(modeFadeStopLabel(c), async (t2) => {
+            const label = modeFadeStopLabel(c);
+            const page = await openPage('play', label);
+            t2.after(() => page.close());
+            const step = stopIntoModeFade(page, c, label);
+            page.socket.receive('left', step);
+            const t0 = page.clock.now;
+            const steady = formulaPeak(c.mode, step);
+            assert.ok(steady > 0, 'the steady formula peak is above 0');
+            for (let ms = 10; ms <= 1000; ms += 10) {
+                page.clock.advance(10);
+                const peak = graphPeak(page);
+                assert.ok(peak <= steady + 1e-6, `${label} restart at ${ms} ms: ${peak} over steady ${steady}`);
+                if (page.clock.now - t0 >= 600) {
+                    assert.ok(
+                        Math.abs(peak - steady) <= 1e-3,
+                        `${label} restart at ${ms} ms: ${peak} against steady peak ${steady}`,
+                    );
+                }
+            }
+            assert.equal(page.module('/js/player/audio.js').leftOsc.modeFade.gain.value, 1, 'the mode fade is full');
+            assert.deepEqual(page.errors, []);
+        });
+    }
+});
+
+test('a cross-mode restart after a stop inside a mode fade fades in over 0.5 s from 0', SLOW, async (t) => {
+    for (const c of MODE_FADE_STOP_CASES) {
+        await t.test(modeFadeStopLabel(c), async (t2) => {
+            const label = modeFadeStopLabel(c);
+            const page = await openPage('play', label);
+            t2.after(() => page.close());
+            stopIntoModeFade(page, c, label);
+            const back = channel({ volume: 60, amType: 'sine', amDepth: 30, amFreq: 2, amMode: c.other });
+            page.socket.receive('left', back);
+            assertModeFadeBound(page, page.clock.now, formulaPeak(c.other, back), { label });
             assert.deepEqual(page.errors, []);
         });
     }

@@ -24,6 +24,7 @@ import {
     fadeOutAndStop,
     fModL,
     fModR,
+    fullModeFade,
     leftOsc,
     modL,
     modL2,
@@ -370,6 +371,7 @@ function enterApplies(target) {
 
 // The one place a channel's mode changes: its wiring, and a stop and 0.5 s fade in
 // when the channel has sounded before in another mode.
+// Returns whether it started a mode fade.
 function enterMode(channelName, id) {
     const osc = channelName === 'left' ? leftOsc : rightOsc;
     const mods = channelName === 'left' ? [modL, modL2] : [modR, modR2];
@@ -381,11 +383,13 @@ function enterMode(channelName, id) {
         wiredModes[channelName] = id;
     }
     const previous = soundingModes[channelName];
-    if (previous !== null && previous !== id) {
+    const fading = previous !== null && previous !== id;
+    if (fading) {
         if (osc.started) stopNow(osc, mods);
         startModeFade(osc);
     }
     soundingModes[channelName] = id;
+    return fading;
 }
 
 function applyToChannel(
@@ -456,11 +460,12 @@ function applyToChannel(
     const amActive = amOn(mode, am1);
     const amActive2 = amOn(mode, am2);
     const [d1, d2] = appliedDepths(mode, am1, am2);
-    enterMode(channelName, mode);
+    const modeFading = enterMode(channelName, mode);
 
     // A channel starting from stopped is silent until its envelope's attack, which
     // fades it in: its volume and AM are set at once. A playing one ramps to them.
     const starting = !osc.started || fromSilence;
+    if (starting && !modeFading) fullModeFade(osc);
     const volumeSecs = starting ? 0 : START_FADE_SECS;
     // A fade to stop that interrupts a fade the AM follows starts from where the volume
     // is: the field runs a ramp step ahead of it, and ramping up to it rose at the click
