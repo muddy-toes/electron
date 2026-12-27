@@ -124,6 +124,17 @@ div.color-header {
     border-top-color: rgba(255, 255, 255, 0.15);
 }
 
+/* The channel sliders' tracks on the dark page, as the jQuery UI bars were */
+.channel-column .content .range-slider::-webkit-slider-runnable-track {
+    background: #212121;
+    border-color: #555;
+}
+
+.channel-column .content .range-slider::-moz-range-track {
+    background: #212121;
+    border-color: #555;
+}
+
 #left-channel-column button.apply-btn,
 #right-channel-column button.apply-btn {
     color: #fff;

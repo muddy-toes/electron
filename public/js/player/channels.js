@@ -388,10 +388,8 @@ function applyDepthControls(channelName, id) {
         if ($input.spinner('instance')) {
             $input.spinner('option', { min: control.min, max: control.max, step: control.step });
         }
-        const $slider = $col.find(`.slider-wrapper[data-target-field="${field}"]`);
-        if ($slider.slider('instance')) {
-            $slider.slider('option', { min: control.min, max: control.max, step: control.sliderStep });
-        }
+        const $slider = $col.find(`.range-slider[data-target-field="${field}"]`);
+        $slider.attr({ min: control.min, max: control.max, step: control.sliderStep });
         $col.find(`label[for="${channelName}-${field}"]`).attr('title', spec.depthTooltip);
     }
 }
@@ -791,8 +789,9 @@ function sliderField(slider) {
 }
 
 function initSliders() {
-    $('.slider-wrapper').each(function () {
-        const sliderType = $(this).data('slider-type');
+    $('.range-slider').each(function () {
+        const $slider = $(this);
+        const sliderType = $slider.data('slider-type');
         const targetField = sliderField(this);
         const baseOptions = sliderType === 'am-depth'
             ? depthSliderOptions(DEFAULT_AM_MODE)
@@ -801,19 +800,19 @@ function initSliders() {
             {},
             baseOptions,
             // A small slider moves in coarser steps than its field's spinner
-            $(this).data('slider-step') ? { step: $(this).data('slider-step') } : {},
-            {
-                value: targetField.val(),
-                slide(event, ui) {
-                    targetField.val(ui.value);
-                },
-            },
+            $slider.data('slider-step') ? { step: $slider.data('slider-step') } : {},
         );
+        this.min = sliderOptions.min;
+        this.max = sliderOptions.max;
+        this.step = sliderOptions.step;
+        this.value = targetField.val();
 
-        const currentSlider = $(this).slider(sliderOptions);
+        $slider.on('input', () => {
+            targetField.val(this.value);
+        });
 
         targetField.on('change', () => {
-            currentSlider.slider('value', targetField.val());
+            this.value = targetField.val();
         });
     });
 }
@@ -874,8 +873,8 @@ function initPainTool(channelName) {
  * change event.
  */
 export function refreshControls(channelName) {
-    $(`#${channelName}-channel-column .slider-wrapper`).each(function () {
-        if ($(this).slider('instance')) $(this).slider('value', sliderField(this).val());
+    $(`#${channelName}-channel-column .range-slider`).each(function () {
+        this.value = sliderField(this).val();
     });
     refreshControlGroups(channelName);
 }

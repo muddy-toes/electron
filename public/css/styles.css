@@ -250,9 +250,10 @@ div.color-header div[style*="clear"] {
     flex: none;
 }
 
-.channel-column .content .form-row > .slider-wrapper {
+.channel-column .content .form-row > .range-slider {
     flex: 1;
     margin-bottom: 14px;
+    min-width: 0;
 }
 
 /* A field with a slider under it: the field and its unit on one line, the slider
@@ -295,42 +296,145 @@ div.color-header div[style*="clear"] {
     gap: 6px;
 }
 
-/* Every slider's handle a white square thumb with a border, in its channel's colour (grey
-   elsewhere), so it stands out from the bar and the card in either theme. [class]
-   outweighs jQuery UI's state rules (default, hover, focus, active) and the dark
-   theme's. */
-.ui-slider .ui-slider-handle[class] {
+/* Every slider is a native range input: a white square thumb with a border in its
+   channel's colour (grey elsewhere), on a light track, so it stands out from the card
+   in either theme. */
+.channel-column .content .range-slider {
+    accent-color: #757575;
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+    height: 18px;
+    margin: 0;
+    padding: 0;
+}
+
+.channel-column .content .range-slider::-webkit-slider-runnable-track {
+    background: #FFF;
+    border: 1px solid #c5c5c5;
+    border-radius: 3px;
+    box-sizing: border-box;
+    height: 12px;
+}
+
+.channel-column .content .range-slider::-moz-range-track {
+    background: #FFF;
+    border: 1px solid #c5c5c5;
+    border-radius: 3px;
+    box-sizing: border-box;
+    height: 12px;
+}
+
+.channel-column .content .range-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
     background: #FFF;
     border: 2px solid #757575;
     border-radius: 4px;
+    box-sizing: border-box;
     cursor: grab;
+    height: 18px;
+    margin-top: -3px;
+    width: 18px;
 }
 
-#left-channel-column .ui-slider .ui-slider-handle[class] {
+.channel-column .content .range-slider::-moz-range-thumb {
+    background: #FFF;
+    border: 2px solid #757575;
+    border-radius: 4px;
+    box-sizing: border-box;
+    cursor: grab;
+    height: 18px;
+    width: 18px;
+}
+
+#left-channel-column .content .range-slider {
+    accent-color: #03a9f4;
+}
+
+#right-channel-column .content .range-slider {
+    accent-color: #8bc34a;
+}
+
+#left-channel-column .content .range-slider::-webkit-slider-thumb {
     border-color: #03a9f4;
 }
 
-#right-channel-column .ui-slider .ui-slider-handle[class] {
+#left-channel-column .content .range-slider::-moz-range-thumb {
+    border-color: #03a9f4;
+}
+
+#right-channel-column .content .range-slider::-webkit-slider-thumb {
     border-color: #8bc34a;
 }
 
-.ui-slider .ui-slider-handle:focus-visible {
+#right-channel-column .content .range-slider::-moz-range-thumb {
+    border-color: #8bc34a;
+}
+
+.channel-column .content .range-slider:focus-visible {
     outline: 2px solid #03a9f4;
     outline-offset: 2px;
 }
 
 /* A small slider's bar runs the field's width; at either end its handle stands out by
    half its width */
-.slider-wrapper.compact {
-    height: 6px;
+.channel-column .content .range-slider.compact {
+    height: 14px;
     margin: 0 calc(44px + 6px) 0 0;
 }
 
-.slider-wrapper.compact .ui-slider-handle {
+.channel-column .content .range-slider.compact::-webkit-slider-runnable-track {
+    height: 6px;
+}
+
+.channel-column .content .range-slider.compact::-moz-range-track {
+    height: 6px;
+}
+
+.channel-column .content .range-slider.compact::-webkit-slider-thumb {
     height: 14px;
-    margin-left: -7px;
-    top: -5px;
+    margin-top: -4px;
     width: 14px;
+}
+
+.channel-column .content .range-slider.compact::-moz-range-thumb {
+    height: 14px;
+    width: 14px;
+}
+
+/* On a phone the sliders' touch target: a taller hit area and a larger thumb */
+@media (max-width: 700px) {
+    .channel-column .content .range-slider {
+        height: 44px;
+    }
+
+    .channel-column .content .range-slider::-webkit-slider-thumb {
+        height: 24px;
+        margin-top: -6px;
+        width: 24px;
+    }
+
+    .channel-column .content .range-slider::-moz-range-thumb {
+        height: 24px;
+        width: 24px;
+    }
+
+    .channel-column .content .range-slider.compact {
+        height: 44px;
+    }
+
+    .channel-column .content .range-slider.compact::-webkit-slider-thumb {
+        height: 24px;
+        margin-top: -9px;
+        width: 24px;
+    }
+
+    .channel-column .content .range-slider.compact::-moz-range-thumb {
+        height: 24px;
+        width: 24px;
+    }
 }
 
 /* Pro Mode's Volume Interval: three rows in one, on the same label, field and unit
@@ -907,10 +1011,6 @@ div.mode-selector-box p {
 
 .ui-selectmenu-button.ui-button {
     width: 117px;
-}
-
-.slider-wrapper {
-    margin-bottom: 30px;
 }
 
 #pain-dialog .warning-text {

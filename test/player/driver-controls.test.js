@@ -44,11 +44,14 @@ function channel(fields) {
 function depthControls(page, side, field) {
     const $col = page.$(`#${side}-channel-column`);
     const $spinner = $col.find(`input[name="${field}"]`);
-    const $slider = $col.find(`.slider-wrapper[data-target-field="${field}"]`);
+    const $slider = $col.find(`input.range-slider[data-target-field="${field}"]`);
     assert.ok($spinner.hasClass('spinner-am-depth'), `${side} ${field} is a spinner-am-depth`);
     assert.ok($spinner.spinner('instance'), `${side} ${field} has a spinner`);
+    assert.equal($slider.length, 1, `${side} ${field} has a native range slider`);
+    assert.equal($slider.attr('type'), 'range', `${side} ${field} slider is a range input`);
     assert.equal($slider.data('slider-type'), 'am-depth', `${side} ${field} is an am-depth slider`);
-    assert.ok($slider.slider('instance'), `${side} ${field} has a slider`);
+    assert.equal($slider.slider('instance'), undefined, `${side} ${field} is not a jQuery UI slider`);
+    assert.equal($col.find('.ui-slider').length, 0, `${side} ${field} has no jQuery UI slider`);
     return {
         spinner: {
             min: $spinner.spinner('option', 'min'),
@@ -56,9 +59,9 @@ function depthControls(page, side, field) {
             step: $spinner.spinner('option', 'step'),
         },
         slider: {
-            min: $slider.slider('option', 'min'),
-            max: $slider.slider('option', 'max'),
-            step: $slider.slider('option', 'step'),
+            min: Number($slider.attr('min')),
+            max: Number($slider.attr('max')),
+            step: Number($slider.attr('step')),
         },
         title: page.$(`label[for="${side}-${field}"]`).attr('title'),
     };

@@ -13,6 +13,13 @@
         <option value="triangle">Triangle</option>`;
   // A foldable group's heading: a button that folds its body, and says what is set when folded
   const heading = (group, title) => `<h3><button type="button" class="group-toggle" aria-expanded="true" aria-controls="${side}-${group}-group">${title}<span class="group-summary"></span></button></h3>`;
+  // A slider's native range input, named after the field it edits
+  const slider = (field, type, label, { compact = false, step = null } = {}) => {
+    const name = `${side === 'left' ? 'Left' : 'Right'} ${label} slider`;
+    const classes = compact ? 'range-slider compact' : 'range-slider';
+    const stepAttr = step === null ? '' : ` data-slider-step="${step}"`;
+    return `<input type="range" class="${classes}" data-target-field="${field}" data-slider-type="${type}"${stepAttr} aria-label="${name}">`;
+  };
 %>
 <div class="content">
   <section class="control-group">
@@ -22,14 +29,14 @@
       <input id="<%= side %>-volume" name="volume" value="50" class="spinner-volume"> <span class="unit">%</span>
     </div>
     <div class="form-row">
-      <div class="slider-wrapper" data-target-field="volume" data-slider-type="volume"></div>
+      <%- slider('volume', 'volume', 'volume') %>
     </div>
     <div class="form-row">
       <label for="<%= side %>-frequency" title="The number of times per second the wave oscillates. Higher values usually feel smoother and lower values feel harsher." style="cursor:help">Frequency</label>
       <input id="<%= side %>-frequency" name="frequency" value="2000.0" class="spinner-frequency"> <span class="unit">Hz.</span>
     </div>
     <div class="form-row">
-      <div class="slider-wrapper" data-target-field="frequency" data-slider-type="frequency"></div>
+      <%- slider('frequency', 'frequency', 'frequency') %>
       <input type="hidden" name="freq-ramp-rate" value="0">
       <input type="hidden" name="am-mode" value="fixed">
     </div>
@@ -49,14 +56,14 @@
           <label for="<%= side %>-am-frequency" title="How many times per second the amplitude (volume) modulation will be performed." style="cursor:help">A.M. Frequency</label>
           <div class="field-with-slider">
             <span class="field-line"><input id="<%= side %>-am-frequency" name="am-frequency" value="0" class="spinner-change-rate"> <span class="unit">Hz.</span></span>
-            <div class="slider-wrapper compact" data-target-field="am-frequency" data-slider-type="am-frequency"></div>
+            <%- slider('am-frequency', 'am-frequency', 'A.M. frequency', { compact: true }) %>
           </div>
         </div>
         <div class="form-row">
           <label for="<%= side %>-am-depth" title="How many percentage points the amplitude (volume) will be altered by in each cycle. For example, if your current volume is 75% and you set the A.M. Depth to 5% the volume will oscillate between 70% and 80%." style="cursor:help">A.M. Depth</label>
           <div class="field-with-slider">
             <span class="field-line"><input id="<%= side %>-am-depth" name="am-depth" value="10" class="spinner-am-depth"> <span class="unit">%</span></span>
-            <div class="slider-wrapper compact" data-target-field="am-depth" data-slider-type="am-depth"></div>
+            <%- slider('am-depth', 'am-depth', 'A.M. depth', { compact: true }) %>
           </div>
         </div>
       </div>
@@ -75,14 +82,14 @@
               <label for="<%= side %>-am2-frequency" title="How many times per second the amplitude (volume) modulation will be performed." style="cursor:help">A.M. Frequency 2</label>
               <div class="field-with-slider">
                 <span class="field-line"><input id="<%= side %>-am2-frequency" name="am2-frequency" value="0" class="spinner-change-rate"> <span class="unit">Hz.</span></span>
-                <div class="slider-wrapper compact" data-target-field="am2-frequency" data-slider-type="am-frequency"></div>
+                <%- slider('am2-frequency', 'am-frequency', 'A.M. frequency 2', { compact: true }) %>
               </div>
             </div>
             <div class="form-row">
               <label for="<%= side %>-am2-depth" title="How many percentage points the amplitude (volume) will be altered by in each cycle. For example, if your current volume is 75% and you set the A.M. Depth to 5% the volume will oscillate between 70% and 80%." style="cursor:help">A.M. Depth 2</label>
               <div class="field-with-slider">
                 <span class="field-line"><input id="<%= side %>-am2-depth" name="am2-depth" value="10" class="spinner-am-depth"> <span class="unit">%</span></span>
-                <div class="slider-wrapper compact" data-target-field="am2-depth" data-slider-type="am-depth"></div>
+                <%- slider('am2-depth', 'am-depth', 'A.M. depth 2', { compact: true }) %>
               </div>
             </div>
           </div>
@@ -105,14 +112,14 @@
           <label for="<%= side %>-fm-frequency" title="How many times per second the frequency modulation will be performed." style="cursor:help">F.M. Frequency</label>
           <div class="field-with-slider">
             <span class="field-line"><input id="<%= side %>-fm-frequency" name="fm-frequency" value="0" class="spinner-change-rate"> <span class="unit">Hz.</span></span>
-            <div class="slider-wrapper compact" data-target-field="fm-frequency" data-slider-type="change-rate" data-slider-step="0.1"></div>
+            <%- slider('fm-frequency', 'change-rate', 'F.M. frequency', { compact: true, step: '0.1' }) %>
           </div>
         </div>
         <div class="form-row">
           <label for="<%= side %>-fm-depth" title="How many hertz the frequency will be altered by in each cycle. For example, if your current frequency is 2000 Hz and you set the F.M. Depth to 50 Hz the frequency will oscillate between 1950 and 2050 Hz." style="cursor:help">F.M. Depth</label>
           <div class="field-with-slider">
             <span class="field-line"><input id="<%= side %>-fm-depth" name="fm-depth" value="10" class="spinner-change-rate"> <span class="unit">Hz.</span></span>
-            <div class="slider-wrapper compact" data-target-field="fm-depth" data-slider-type="fm-depth"></div>
+            <%- slider('fm-depth', 'fm-depth', 'F.M. depth', { compact: true }) %>
           </div>
         </div>
       </div>
@@ -126,7 +133,7 @@
         <label for="<%= side %>-ramp-target" title="The volume will automatically change until this value is reached." style="cursor:help">Target Volume</label>
         <div class="field-with-slider">
           <span class="field-line"><input id="<%= side %>-ramp-target" name="ramp-target" value="50" class="spinner-volume"> <span class="unit">%</span></span>
-          <div class="slider-wrapper compact" data-target-field="ramp-target" data-slider-type="volume"></div>
+          <%- slider('ramp-target', 'volume', 'target volume', { compact: true }) %>
         </div>
       </div>
       <div class="form-row">
