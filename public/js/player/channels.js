@@ -622,7 +622,7 @@ function applyToChannel(
     if (wiring) wiring.connectModulators(channelName, [amActive, amActive2]);
 
     // handle F.M.
-    if (fmFrequency > 0 && fmDepth > 0 && fmType !== 'none') {
+    if (fmFrequency > 0 && Math.abs(fmDepth) > 0 && fmType !== 'none') {
         // F.M. is on
         freqModulator.freq(fmFrequency);
         freqModulator.amp(fmDepth);
@@ -764,6 +764,8 @@ function initSpinners() {
     // The volume ramp shares the AM and FM fields' spinner, up to 100, but is held to
     // 10 on the driver's page and every rider's: its spinner stops there too
     $('input[name=ramp-rate]').spinner('option', 'max', CHANNEL_LIMITS.rampRate[1]);
+    // The FM depth shares it too, but spins through its own -1000..1000
+    $('input[name=fm-depth]').spinner('option', { min: CHANNEL_LIMITS.fmDepth[0], max: CHANNEL_LIMITS.fmDepth[1] });
     $('.spinner-on-off').spinner(CONTROLS['on-off']);
 
     $('input[name=tatt], input[name=ton]').on('change', (e) => {

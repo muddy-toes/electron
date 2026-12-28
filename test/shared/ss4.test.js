@@ -216,20 +216,26 @@ test('one test per table row', async (t) => {
         assert.equal(msg(script, 'left', 3).freqRampRate, 0);
     });
 
-    await t.test('row 7: FM gated by BFM_Act, depth bounded by BF', () => {
+    await t.test('row 7: FM gated by BFM_Act, its sign kept, its size bounded by BF and 1000', () => {
         const script = ok(session(
             pair('<BF V="380,1" /><BFM_Act V="True" /><BFM_MD V="-380" /><BFM_MF V="6" />') +
                 pair('<BFM_Act V="True" /><BFM_MF V="6" />') +
                 pair('<BFM_MD V="-380" /><BFM_MF V="6" />') +
-                pair('<BF V="300" /><BFM_Act V="True" /><BFM_MD V="700" />'),
+                pair('<BF V="300" /><BFM_Act V="True" /><BFM_MD V="700" />') +
+                pair('<BF V="300" /><BFM_Act V="True" /><BFM_MD V="-700" />') +
+                pair('<BF V="1528" /><BFM_Act V="True" /><BFM_MD V="1528" />') +
+                pair('<BF V="1528" /><BFM_Act V="True" /><BFM_MD V="-1528" />'),
         ));
         assert.deepEqual(
             [msg(script, 'left', 0).fmType, msg(script, 'left', 0).fmDepth, msg(script, 'left', 0).fmFreq],
-            ['sine', 380, 6],
+            ['sine', -380, 6],
         );
         assert.deepEqual([msg(script, 'left', 1).fmType, msg(script, 'left', 1).fmDepth], ['sine', 0]);
         assert.equal(msg(script, 'left', 2).fmType, 'none');
         assert.equal(msg(script, 'left', 3).fmDepth, 300);
+        assert.equal(msg(script, 'left', 4).fmDepth, -300);
+        assert.equal(msg(script, 'left', 5).fmDepth, 1000);
+        assert.equal(msg(script, 'left', 6).fmDepth, -1000);
     });
 
     await t.test('row 8: patterns come only from *_Act', () => {
@@ -489,7 +495,7 @@ test(
     },
 );
 
-test('negative AM depths are kept (bead electrondev-8ss); every step is active', () => {
+test('negative AM and FM depths are kept (bead electrondev-8ss); every step is active', () => {
     const script = ok(session(
         pair(
             '<PAM_Act V="True" /><PAM_MD V="-25" /><PAM_MF V="6" /><SAM_Act V="True" /><SAM_MD V="-30" /><SAM_MF V="4" />',
@@ -498,7 +504,7 @@ test('negative AM depths are kept (bead electrondev-8ss); every step is active',
     ));
     assert.equal(msg(script, 'left', 0).amDepth, -25);
     assert.equal(msg(script, 'left', 0).amDepth2, -30);
-    assert.equal(msg(script, 'left', 1).fmDepth, 380, 'FM depth sign is dropped as approved');
+    assert.equal(msg(script, 'left', 1).fmDepth, -380, 'FM depth keeps its sign');
     for (const channel of ['left', 'right']) {
         for (const step of script[channel]) {
             assert.equal(step.message.active, true);
@@ -656,8 +662,9 @@ function compareBrowser(newMsg, old, label) {
         checkAllowed('browser', 1, 'fmDepth', newMsg.fmDepth, 0, label);
     } else {
         const smartBf = clamp('freq' in old ? old.freq : 600, 0, 6000);
-        const expected = clamp(old.fmDepth, 0, Math.min(1000, smartBf));
-        assert.equal(newMsg.fmDepth, expected, `${label}: fmDepth`);
+        // The old converters dropped BFM_MD's sign; the new one keeps it (row 7)
+        const expected = clamp(Math.abs(old.fmDepth), 0, Math.min(1000, smartBf));
+        assert.equal(Math.abs(newMsg.fmDepth), expected, `${label}: |fmDepth|`);
     }
     if (!('fmFreq' in old)) {
         checkAllowed('browser', 1, 'fmFreq', newMsg.fmFreq, 0, label);
@@ -723,7 +730,7 @@ function compareServer(newMsg, old, label) {
         if (old.fmDepth === 10 && newMsg.fmDepth === 0) {
             assert.ok(allowedDiff('server', 1, 'fmDepth'));
         } else {
-            assert.equal(newMsg.fmDepth, clamp(old.fmDepth, 0, cap), `${label}: fmDepth`);
+            assert.equal(Math.abs(newMsg.fmDepth), clamp(Math.abs(old.fmDepth), 0, cap), `${label}: |fmDepth|`);
         }
     }
     if (!('volume' in old)) {

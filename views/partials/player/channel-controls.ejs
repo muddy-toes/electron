@@ -116,7 +116,7 @@
           </div>
         </div>
         <div class="form-row">
-          <label for="<%= side %>-fm-depth" title="How many hertz the frequency will be altered by in each cycle. For example, if your current frequency is 2000 Hz and you set the F.M. Depth to 50 Hz the frequency will oscillate between 1950 and 2050 Hz." style="cursor:help">F.M. Depth</label>
+          <label for="<%= side %>-fm-depth" title="How many hertz the frequency will be altered by in each cycle. For example, if your current frequency is 2000 Hz and you set the F.M. Depth to 50 Hz the frequency will oscillate between 1950 and 2050 Hz. A negative depth inverts the wave." style="cursor:help">F.M. Depth</label>
           <div class="field-with-slider">
             <span class="field-line"><input id="<%= side %>-fm-depth" name="fm-depth" value="10" class="spinner-change-rate"> <span class="unit">Hz.</span></span>
             <%- slider('fm-depth', 'fm-depth', 'F.M. depth', { compact: true }) %>

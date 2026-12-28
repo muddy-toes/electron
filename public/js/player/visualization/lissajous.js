@@ -13,7 +13,7 @@ function envelopeOf(osc) {
 }
 
 // Utility function for determining common frequency plot limits for left and right channels
-function getFrequencyLimits() {
+export function getFrequencyLimits() {
     const { fModL, fModR, leftOsc, rightOsc } = audio;
     let leftMin = leftOsc.getFreq();
     let leftMax = leftOsc.getFreq();
@@ -21,12 +21,12 @@ function getFrequencyLimits() {
     let rightMax = rightOsc.getFreq();
 
     if (leftOsc.started) {
-        leftMin = leftMin - fModL.getAmp();
-        leftMax = leftMax + fModL.getAmp();
+        leftMin = leftMin - Math.abs(fModL.getAmp());
+        leftMax = leftMax + Math.abs(fModL.getAmp());
     }
     if (rightOsc.started) {
-        rightMin = rightMin - fModR.getAmp();
-        rightMax = rightMax + fModR.getAmp();
+        rightMin = rightMin - Math.abs(fModR.getAmp());
+        rightMax = rightMax + Math.abs(fModR.getAmp());
     }
     let freqMin = Math.min(leftMin, rightMin);
     let freqMax = Math.max(leftMax, rightMax);

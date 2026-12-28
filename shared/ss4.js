@@ -224,7 +224,9 @@ function convertSubtrack(subtrack) {
     const fmActive = tagBoolean(tags, 'BFM_Act', false);
     const fmType = patternType(tags, 'BFM_Pattern', fmActive);
     const fmRawDepth = tagNumber(tags, 'BFM_MD', 0);
-    const fmDepth = clamp(Math.abs(fmRawDepth), [0, Math.min(CHANNEL_LIMITS.fmDepth[1], smartBf)]);
+    const fmBound = Math.min(CHANNEL_LIMITS.fmDepth[1], smartBf);
+    // || 0: a -0 from BFM_MD="-0" or a 0 Hz BF is kept as 0, as JSON would store it
+    const fmDepth = clamp(fmRawDepth, [-fmBound, fmBound]) || 0;
     const fmFreq = clamp(tagNumber(tags, 'BFM_MF', 0), CHANNEL_LIMITS.fmFreq);
 
     const tOn = clamp(tagNumber(tags, 'TOn', 0.1), CHANNEL_LIMITS.tOn);

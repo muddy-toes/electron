@@ -94,6 +94,9 @@ test('a channel update is stored as riders play it: numbers clamped to their ran
     assert.equal(sent.amDepth, null, 'an empty field stays empty');
     // Live riders are silent after 10 s; one joining at 30 s is silent too, not at 100
     assert.equal(channelMessageAfter(sent, 30000).volume, 0);
+    const negative = cleanChannelMessage({ sessId: 'clamped002', active: true, fmDepth: -5000 });
+    assert.equal(negative.fmDepth, -1000, 'a negative FM depth is held to -1000, not raised to 0');
+    assert.equal(cleanChannelMessage({ sessId: 'clamped003', active: true, fmDepth: -380 }).fmDepth, -380);
     // A playlist's stored step, not cleaned on the way in, is clamped on the way out
     assert.equal(channelMessageAfter({ active: true, volume: '400', rampTarget: 0, rampRate: 10 }, 5000).volume, 50);
 });

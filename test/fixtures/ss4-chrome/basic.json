@@ -24,7 +24,7 @@
           "amDepth2": 35,
           "amFreq2": 4,
           "fmType": "sine",
-          "fmDepth": 380,
+          "fmDepth": -380,
           "fmFreq": 6,
           "tOn": 2,
           "tOff": 0.5,

@@ -9,7 +9,7 @@
  * A channel's settings, by the field a channel update carries: volume and AM depths in
  * percent, frequencies in Hz, the volume ramp in percent per second and the frequency
  * ramp in Hz per step, the on/off cycle in seconds. A channel's attack (tAtt) runs from
- * 0 to its on time.
+ * 0 to its on time. A negative FM depth plays the FM wave inverted.
  */
 export const CHANNEL_LIMITS = Object.freeze({
     volume: [0, 100],
@@ -18,7 +18,7 @@ export const CHANNEL_LIMITS = Object.freeze({
     amFreq: [0, 100],
     amDepth2: [0, 100],
     amFreq2: [0, 100],
-    fmDepth: [0, 1000],
+    fmDepth: [-1000, 1000],
     fmFreq: [0, 100],
     rampRate: [0, 10],
     rampTarget: [0, 100],
@@ -109,7 +109,7 @@ export const BOTTLE_DEFAULT_SECONDS = 5;
 /**
  * The driver's spinners and sliders, by kind: their step, and the range they spin in.
  * The frequency's starts at 100 Hz, though a channel takes from 10; the AM and FM
- * fields' (change-rate) go to 100, the FM depth's range beyond it; the AM frequency's
+ * fields' (change-rate) go to 100, the FM depth's from -1000 to 1000; the AM frequency's
  * slider to 10 Hz, as a faster wave is felt as a buzz rather than a wave, though its
  * field takes up to 100; and the on/off cycle's to 10 s, of the 60 a channel takes.
  */
@@ -119,6 +119,6 @@ export const CONTROLS = Object.freeze({
     'change-rate': { step: 0.01, min: 0, max: 100 },
     'am-frequency': { step: 0.1, min: 0, max: 10 },
     'on-off': { step: 0.1, min: 0, max: 10 },
-    // The F.M. depth's slider runs to the depth a channel takes, past its spinner's 100
+    // The F.M. depth's slider and spinner both run through the depths a channel takes
     'fm-depth': { step: 1, min: CHANNEL_LIMITS.fmDepth[0], max: CHANNEL_LIMITS.fmDepth[1] },
 });

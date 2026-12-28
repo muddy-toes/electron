@@ -89,7 +89,7 @@ Based on the > 1000 example files I have from the Stimaddict archive, some SS4 f
 
   - Three scripts used a square wave and otherwise it's all sine.  Square, bi-polar and uni-polar patterns play as square waves, Saw as sawtooth, SineSquare50..90 as sine and SineSquare10..40 as square; a pattern with no type or explicit points plays as sine.  AM and FM play only when their `*_Act` flag is true.
 
-  - SmartStim plays its carrier at half scale, so the converter halves the volume to match SmartStim's own level, and halves the volume ramp rate and the ramp target with it.  An SS4 file therefore plays about 6 dB quieter than electron's previous SS4 playback.  Negative AM depths are kept.
+  - SmartStim plays its carrier at half scale, so the converter halves the volume to match SmartStim's own level, and halves the volume ramp rate and the ramp target with it.  An SS4 file therefore plays about 6 dB quieter than electron's previous SS4 playback.  Negative AM and FM depths are kept, so channels written to sweep in opposite directions still do.  FM depth is held to the smaller of 1000 Hz and the step's base frequency, either sign.
 
   - Volume ramp is supported, but no one ever sets Max or Min values, so I just set the ramp target to 0 or 50 (100 halved, as above) based on whether the ramp rate is negative or positive.  It seems that it gates how far
     it ramps based on the length of time that step is playing.
