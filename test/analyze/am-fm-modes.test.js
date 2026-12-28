@@ -230,3 +230,128 @@ test('the depth trend is by the size of the swing: an inverted AM is as deep as 
     assert.doesNotMatch(text, /ease off/);
     assert.deepEqual(page.errors, []);
 });
+
+// --- Time axis, held steps, ramps and aligned zero lines ---
+
+const at = (ms) => new Date(ms).toISOString().slice(0, 23).replace('T', ' ');
+
+test('times are offsets from the start, in any timezone: the axis takes naive times, not epoch milliseconds', async (t) => {
+    const page = await loadAnalyzer();
+    t.after(() => page.close());
+    await page.load(MIXED);
+
+    for (const plot of ['plot1', 'plot2', 'plot3']) {
+        const { traces, layout } = page.plots[plot];
+        for (const tr of traces) {
+            for (const x of tr.x) assert.match(String(x), /^1970-01-0\d \d\d:\d\d:\d\d\.\d{3}$/, `${plot} ${tr.name}`);
+        }
+        assert.equal(layout.xaxis.hoverformat, '%H:%M:%S', `${plot} unified hover header`);
+        assert.deepEqual(Array.from(layout.xaxis.range), [at(0), at(4 * MINUTE)], `${plot} range`);
+        assert.ok(Array.from(layout.xaxis.tickvals).every((v) => /^1970-01-01 /.test(v)), `${plot} ticks`);
+    }
+    assert.deepEqual(Array.from(trace(page, 'plot2', 'AM Swing L').x).slice(0, 2), [at(0), at(MINUTE)]);
+});
+
+test('settings are drawn as held steps: each holds until the next step', async (t) => {
+    const page = await loadAnalyzer();
+    t.after(() => page.close());
+    await page.load(MIXED);
+
+    for (
+        const [plot, name] of [
+            ['plot2', 'AM Swing L'],
+            ['plot2', 'AM Freq L'],
+            ['plot2', 'AM Swing 2 R'],
+            ['plot3', 'FM Depth L'],
+            ['plot3', 'FM Freq R'],
+        ]
+    ) {
+        assert.equal(trace(page, plot, name).line.shape, 'hv', `${plot} ${name}`);
+    }
+});
+
+test('a volume ramp is drawn as a slope to its target, then held; a frequency ramp until its bound or the next step', async (t) => {
+    const page = await loadAnalyzer();
+    t.after(() => page.close());
+    await page.load({
+        meta: { version: 2 },
+        left: [
+            { stamp: 0, message: msg({ volume: 20, rampTarget: 50, rampRate: 1, freq: 500, freqRampRate: 1 }) },
+            { stamp: 60000, message: msg({ volume: 40, freq: 2990, freqRampRate: 1 }) },
+            { stamp: 120000, message: msg({ volume: 10, rampTarget: 0, rampRate: 0.5 }) },
+        ],
+    });
+
+    const volume = trace(page, 'plot1', 'Volume Left');
+    assert.deepEqual(
+        Array.from(volume.x, (x, i) => [x, volume.y[i]]),
+        [
+            [at(0), 20],
+            [at(30000), 50],
+            [at(60000), 50],
+            [at(60000), 40],
+            [at(120000), 40],
+            [at(120000), 10],
+        ],
+        'the 1 %/s ramp reaches 50 at 30 s; the last step ramps to the end of the session, which is its own stamp',
+    );
+    assert.equal(volume.line.shape, 'linear');
+
+    const freq = trace(page, 'plot1', 'AP Freq L');
+    assert.deepEqual(
+        Array.from(freq.x, (x, i) => [x, freq.y[i]]),
+        [
+            [at(0), 500],
+            [at(60000), 1100],
+            [at(60000), 2990],
+            [at(61000), 3000],
+            [at(120000), 3000],
+            [at(120000), 500],
+        ],
+        '1 Hz a step is 10 Hz/s: 500 to 1100 in 60 s; 2990 reaches 3000 in 1 s and holds',
+    );
+});
+
+test("each chart's right-hand axis puts its zero level with the left-hand axis's, and labels no negatives", async (t) => {
+    const page = await loadAnalyzer();
+    t.after(() => page.close());
+    await page.load(MIXED);
+
+    for (const plot of ['plot2', 'plot3']) {
+        const { yaxis, yaxis2 } = page.plots[plot].layout;
+        const [lo, hi] = yaxis.range;
+        const [lo2, hi2] = yaxis2.range;
+        assert.ok(lo < 0 && hi > 0, `${plot} left axis spans zero`);
+        assert.ok(Math.abs(lo / hi - lo2 / hi2) < 1e-9, `${plot}: zeros level (${lo}..${hi} vs ${lo2}..${hi2})`);
+        const ticks = Array.from(yaxis2.tickvals);
+        assert.ok(
+            ticks.length >= 2 && ticks[0] === 0 && ticks.every((v) => v >= 0 && v <= hi2),
+            `${plot} ticks ${ticks}`,
+        );
+    }
+});
+
+test('with nothing below zero, the right-hand axis starts at zero as before', async (t) => {
+    const page = await loadAnalyzer();
+    t.after(() => page.close());
+    await page.load({
+        meta: { version: 2 },
+        left: [{ stamp: 0, message: msg({ ...am(20) }) }, { stamp: 60000, message: msg({ ...am(20) }) }],
+    });
+    const { yaxis, yaxis2 } = page.plots.plot2.layout;
+    assert.equal(yaxis.range[0], 0);
+    assert.equal(yaxis2.range[0], 0);
+});
+
+test('a left-hand axis with only negative values still leaves room for the right-hand one above zero', async (t) => {
+    const page = await loadAnalyzer();
+    t.after(() => page.close());
+    await page.load({
+        meta: { version: 3, amMode: 'relative' },
+        left: [{ stamp: 0, message: msg({ ...am(-40) }) }, { stamp: 60000, message: msg({ ...am(-40) }) }],
+    });
+    const { yaxis, yaxis2 } = page.plots.plot2.layout;
+    assert.ok(yaxis.range[1] > 0, `left axis ${yaxis.range}`);
+    assert.ok(yaxis2.range[1] > 0, `right axis ${yaxis2.range}`);
+    assert.ok(Math.abs(yaxis.range[0] / yaxis.range[1] - yaxis2.range[0] / yaxis2.range[1]) < 1e-9);
+});

@@ -6,7 +6,7 @@
 /* global Plotly, html2canvas -- the page loads them before this script */
 
 import { DEFAULT_AM_MODE, amSwings, modeSpec, normalizeDepth, toNumber } from '/shared/am-modes.js';
-import { CHANNEL_LIMITS } from '/shared/limits.js';
+import { CHANNEL_LIMITS, RAMP_STEPS_PER_SECOND, freqAfterSteps, volumeAfterSteps } from '/shared/limits.js';
 import { readScript } from '/shared/script-reader.js';
 
 // --- DOM Elements ---
@@ -294,6 +294,7 @@ function processChannelData(events, channelLabel) {
         volume: [],
         rampTarget: [],
         rampRate: [],
+        freqRampRate: [],
         amFreq: [],
         amDepth: [],
         amType: [],
@@ -743,6 +744,105 @@ function signedRange(values) {
     return low === high ? [0, 1] : [low * 1.1, high * 1.1];
 }
 
+// A time on the charts' axis: the offset from the start, as a date with no timezone.
+// Plotly 1.x shows epoch milliseconds in the viewer's own timezone, so 0 read as 19:00
+// in New York; a naive date it shows as written. Past 24 hours the hours wrap.
+function axisTime(ms) {
+    return new Date(ms).toISOString().slice(0, 23).replace('T', ' ');
+}
+
+// Every line drawn as held steps, unless it draws its own shape, on the time axis
+function asTimeline(traces) {
+    for (const trace of traces) {
+        trace.x = trace.x.map(axisTime);
+        if (trace.mode === 'lines') trace.line = { shape: 'hv', ...trace.line };
+    }
+    return traces;
+}
+
+const clampTo = (value, [min, max]) => Math.min(max, Math.max(min, value));
+// The steps a ramp takes to cover a distance, a float hair under a whole step counted whole
+const stepsToCover = (distance, perStep) => Math.ceil(distance / perStep - 1e-9);
+
+// A channel's volume or frequency as it plays: each step's value held until the next,
+// its ramp a slope as the player steps it, to its target or bound and held there. The
+// last step ramps to the end of the session.
+function rampLine(timesMs, params, kind, endMs) {
+    const x = [];
+    const y = [];
+    const value = kind === 'volume' ? params.volume : params.freq;
+    timesMs.forEach((start, i) => {
+        const from = toNumber(value[i]);
+        if (from === null) {
+            x.push(start);
+            y.push(null);
+            return;
+        }
+        const end = Math.max(start, i + 1 < timesMs.length ? timesMs[i + 1] : endMs);
+        x.push(start);
+        y.push(from);
+        const steps = Math.floor((end - start) / 1000 * RAMP_STEPS_PER_SECOND);
+        const stepMs = 1000 / RAMP_STEPS_PER_SECOND;
+        let held = from;
+        if (kind === 'volume') {
+            const target = toNumber(params.rampTarget[i]);
+            const rate = clampTo(toNumber(params.rampRate[i]) ?? 0, CHANNEL_LIMITS.rampRate);
+            if (rate > 0 && target !== null && target !== from) {
+                const toTarget = stepsToCover(Math.abs(target - from), rate / RAMP_STEPS_PER_SECOND);
+                if (toTarget <= steps) {
+                    x.push(start + toTarget * stepMs);
+                    y.push(target);
+                    held = target;
+                } else {
+                    held = volumeAfterSteps(from, target, rate, steps);
+                }
+            }
+        } else {
+            const rate = clampTo(toNumber(params.freqRampRate[i]) ?? 0, CHANNEL_LIMITS.freqRampRate);
+            if (rate !== 0) {
+                const bound = CHANNEL_LIMITS.freq[rate > 0 ? 1 : 0];
+                const toBound = stepsToCover(Math.abs(bound - from), Math.abs(rate));
+                if (toBound <= steps) {
+                    x.push(start + toBound * stepMs);
+                    y.push(bound);
+                    held = bound;
+                } else {
+                    held = freqAfterSteps(from, rate, steps);
+                }
+            }
+        }
+        if (end > x[x.length - 1]) {
+            x.push(end);
+            y.push(held);
+        }
+    });
+    return { x, y };
+}
+
+// A step between ticks of about a fifth of max, from 1, 2 or 5 times a power of ten
+function tickStep(max) {
+    const rough = max / 5;
+    const magnitude = 10 ** Math.floor(Math.log10(rough));
+    const normal = rough / magnitude;
+    return (normal < 1.5 ? 1 : normal < 3 ? 2 : normal < 7 ? 5 : 10) * magnitude;
+}
+
+// A left-hand axis spanning its values, and a right-hand one whose zero is level with
+// its zero: the right-hand values are never negative, so it is labelled from 0 up. A
+// left-hand axis with nothing above zero is given as much above as below, so the
+// right-hand lines have room.
+function pairedAxes(leftValues, rightValues) {
+    let left = signedRange(leftValues);
+    if (left[1] <= 0) left = [left[0], -left[0]];
+    const top = Math.max(0, ...rightValues.filter(Number.isFinite)) * 1.1 || 1;
+    const ratio = left[0] / left[1];
+    if (ratio >= 0) return { left, right: { range: [0, top] } };
+    const step = tickStep(top);
+    const tickvals = [];
+    for (let i = 0; i * step <= top; i++) tickvals.push(Number((i * step).toPrecision(12)));
+    return { left, right: { range: [ratio * top, top], tickmode: 'array', tickvals } };
+}
+
 // An AM's hover: the depth as written, on the step or the last that set it, and the mode it plays in
 const DEPTH_HOVER = '(depth %{customdata[0]}, %{customdata[1]})';
 function depthHover(params, depthKey) {
@@ -784,9 +884,10 @@ function updateAllPlots() {
                 },
             },
             type: 'date',
-            range: [0, totalDurationMs],
+            range: [axisTime(0), axisTime(totalDurationMs)],
             tickmode: 'array',
-            tickvals: tickVals,
+            tickvals: tickVals.map(axisTime),
+            hoverformat: '%H:%M:%S',
             ticktext: tickText,
             gridcolor: plotColors.grid_color,
             linecolor: plotColors.line_color,
@@ -820,56 +921,67 @@ function updateAllPlots() {
             family: systemFontStack,
         },
     };
+    // Each channel's volume and frequency as they play, ramps included
+    const lines = {};
+    for (const side of ['left', 'right']) {
+        const channel = processedData[side];
+        if (channel?.timesMs?.length > 0) {
+            lines[side] = {
+                volume: rampLine(channel.timesMs, channel.params, 'volume', totalDurationMs),
+                freq: rampLine(channel.timesMs, channel.params, 'freq', totalDurationMs),
+            };
+        }
+    }
     // Plot 1
     const traces1 = [];
     if (processedData.left?.timesMs?.length > 0) {
         traces1.push({
-            x: processedData.left.timesMs,
-            y: processedData.left.params.freq,
+            ...lines.left.freq,
             name: 'AP Freq L',
             yaxis: 'y1',
             mode: 'lines',
             line: {
                 color: plotColors.freq_l,
                 width: 1,
+                shape: 'linear',
             },
             hovertemplate: `<b>Time:</b> %{x|%H:%M:%S}<br><b>AP Freq L:</b> %{y:.2f}<extra></extra>`,
         });
         traces1.push({
-            x: processedData.left.timesMs,
-            y: processedData.left.params.volume,
+            ...lines.left.volume,
             name: 'Volume Left',
             yaxis: 'y2',
             mode: 'lines',
             line: {
                 color: plotColors.vol_l,
                 width: 3,
+                shape: 'linear',
             },
             hovertemplate: `<b>Time:</b> %{x|%H:%M:%S}<br><b>Volume L:</b> %{y:.2f}<extra></extra>`,
         });
     }
     if (processedData.right?.timesMs?.length > 0) {
         traces1.push({
-            x: processedData.right.timesMs,
-            y: processedData.right.params.freq,
+            ...lines.right.freq,
             name: 'AP Freq R',
             yaxis: 'y1',
             mode: 'lines',
             line: {
                 color: plotColors.freq_r,
                 width: 1,
+                shape: 'linear',
             },
             hovertemplate: `<b>Time:</b> %{x|%H:%M:%S}<br><b>AP Freq R:</b> %{y:.2f}<extra></extra>`,
         });
         traces1.push({
-            x: processedData.right.timesMs,
-            y: processedData.right.params.volume,
+            ...lines.right.volume,
             name: 'Volume Right',
             yaxis: 'y2',
             mode: 'lines',
             line: {
                 color: plotColors.vol_r,
                 width: 3,
+                shape: 'linear',
             },
             hovertemplate: `<b>Time:</b> %{x|%H:%M:%S}<br><b>Volume R:</b> %{y:.2f}<extra></extra>`,
         });
@@ -896,21 +1008,22 @@ function updateAllPlots() {
     }
 
     const pData = processedData;
-    const maxAPFreq = Math.max(...[...(pData.left?.params?.freq || []), ...(pData.right?.params?.freq || [])]);
-    const amSwingRange = signedRange([
+    const maxAPFreq = Math.max(...[...(lines.left?.freq.y || []), ...(lines.right?.freq.y || [])]);
+    const amAxes = pairedAxes([
         ...(pData.left?.params?.amSwing || []),
         ...(pData.right?.params?.amSwing || []),
         ...(pData.left?.params?.amSwing2 || []),
         ...(pData.right?.params?.amSwing2 || []),
-    ]);
-    const maxAmFreq = Math.max(...[
+    ], [
         ...(pData.left?.params?.amFreq || []),
         ...(pData.right?.params?.amFreq || []),
         ...(pData.left?.params?.amFreq2 || []),
         ...(pData.right?.params?.amFreq2 || []),
     ]);
-    const fmDepthRange = signedRange([...(pData.left?.params?.fmDepth || []), ...(pData.right?.params?.fmDepth || [])]);
-    const maxFmFreq = Math.max(...[...(pData.left?.params?.fmFreq || []), ...(pData.right?.params?.fmFreq || [])]);
+    const fmAxes = pairedAxes(
+        [...(pData.left?.params?.fmDepth || []), ...(pData.right?.params?.fmDepth || [])],
+        [...(pData.left?.params?.fmFreq || []), ...(pData.right?.params?.fmFreq || [])],
+    );
 
     const layout1 = {
         ...baseLayout,
@@ -958,7 +1071,7 @@ function updateAllPlots() {
             },
         },
     };
-    Plotly.react(plotDiv1, traces1, layout1, PLOT_CONFIG);
+    Plotly.react(plotDiv1, asTimeline(traces1), layout1, PLOT_CONFIG);
     // Plot 2
     const traces2 = [];
     if (processedData.left?.timesMs?.length > 0) {
@@ -1089,7 +1202,7 @@ function updateAllPlots() {
                     family: systemFontStack,
                 },
             },
-            range: amSwingRange,
+            range: amAxes.left,
             gridcolor: plotColors.grid_color,
             linecolor: plotColors.line_color,
             zerolinecolor: plotColors.line_color,
@@ -1108,7 +1221,7 @@ function updateAllPlots() {
             },
             overlaying: 'y',
             side: 'right',
-            range: [0, maxAmFreq * 1.1],
+            ...amAxes.right,
             gridcolor: plotColors.grid_color,
             linecolor: plotColors.line_color,
             zerolinecolor: plotColors.line_color,
@@ -1118,7 +1231,7 @@ function updateAllPlots() {
             },
         },
     };
-    Plotly.react(plotDiv2, traces2, layout2, PLOT_CONFIG);
+    Plotly.react(plotDiv2, asTimeline(traces2), layout2, PLOT_CONFIG);
     // Plot 3
     const traces3 = [];
     if (processedData.left?.timesMs?.length > 0) {
@@ -1188,7 +1301,7 @@ function updateAllPlots() {
                     family: systemFontStack,
                 },
             },
-            range: fmDepthRange,
+            range: fmAxes.left,
             gridcolor: plotColors.grid_color,
             linecolor: plotColors.line_color,
             zerolinecolor: plotColors.line_color,
@@ -1207,7 +1320,7 @@ function updateAllPlots() {
             },
             overlaying: 'y',
             side: 'right',
-            range: [0, maxFmFreq * 1.1],
+            ...fmAxes.right,
             gridcolor: plotColors.grid_color,
             linecolor: plotColors.line_color,
             zerolinecolor: plotColors.line_color,
@@ -1217,5 +1330,5 @@ function updateAllPlots() {
             },
         },
     };
-    Plotly.react(plotDiv3, traces3, layout3, PLOT_CONFIG);
+    Plotly.react(plotDiv3, asTimeline(traces3), layout3, PLOT_CONFIG);
 }
