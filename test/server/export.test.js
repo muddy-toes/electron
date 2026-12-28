@@ -289,3 +289,49 @@ test('on a Relative instance, pain and bottle steps in a version 3 export carry 
     const read = readScript(exported);
     assert.equal(read.ok, true, read.reason);
 });
+
+test('a Fixed session that played a negative FM depth saves as version 3, every step in Fixed', (t) => {
+    t.mock.method(console, 'log', () => {});
+    for (const instanceMode of ['fixed', 'relative']) {
+        const state = newState(t, { amMode: instanceMode });
+        const sessId = `negfm${instanceMode}`;
+        state.initSessionData(sessId);
+        insertStored(state, sessId, 'left', 0, {
+            sessId,
+            active: true,
+            volume: 40,
+            fmType: 'sine',
+            fmDepth: 200,
+            fmFreq: 6,
+            amMode: 'fixed',
+        });
+        insertStored(state, sessId, 'left', 1000, {
+            sessId,
+            active: true,
+            volume: 40,
+            fmType: 'sine',
+            fmDepth: -380,
+            fmFreq: 6,
+            amMode: 'fixed',
+        });
+
+        const exported = state.getSessionMessages(sessId);
+        const out = JSON.parse(exported);
+        assert.equal(out.meta.version, 3, instanceMode);
+        assert.equal(out.meta.amMode, instanceMode);
+        assert.deepEqual(out.left.map((s) => s.stamp), [0, 1000], `${instanceMode}: absolute stamps`);
+        const read = readScript(exported);
+        assert.equal(read.ok, true, read.reason);
+        assert.deepEqual(read.script.left.map((s) => [s.amMode, s.message.fmDepth]), [['fixed', 200], ['fixed', -380]]);
+    }
+});
+
+test('a negative FM depth on a stop alone does not make a session version 3', (t) => {
+    t.mock.method(console, 'log', () => {});
+    const state = newState(t);
+    const sessId = 'negfmstop1';
+    state.initSessionData(sessId);
+    insertStored(state, sessId, 'left', 0, { sessId, active: true, volume: 40, fmDepth: 200, amMode: 'fixed' });
+    insertStored(state, sessId, 'left', 1000, { sessId, active: false, fmDepth: -380, amMode: 'fixed' });
+    assert.equal(JSON.parse(state.getSessionMessages(sessId)).meta.version, 1);
+});

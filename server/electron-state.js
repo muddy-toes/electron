@@ -7,7 +7,7 @@ const AutomatedDriver = require('./automated-driver.js');
 const PlaylistDriver = require('./playlist-driver.js');
 const { appPath, logger, validSessId } = require('./utils.js');
 const { usesProMode } = require('../shared/pro-mode.js');
-const { knownModes, modeOf } = require('../shared/am-modes.js');
+const { knownModes, modeOf, toNumber } = require('../shared/am-modes.js');
 
 const KNOWN_AM_MODES = new Set(knownModes());
 
@@ -628,12 +628,17 @@ class ElectronState {
         const usesOtherMode = parsed.some(({ channel, message }) =>
             hasMode(channel) && message.active === true && effectiveMode(message) !== 'fixed'
         );
+        // A negative FM depth is a version 3 feature too: version 1 readers play it as 0
+        const usesNegativeFm = parsed.some(({ channel, message }) =>
+            hasMode(channel) && message.active === true && toNumber(message.fmDepth) < 0
+        );
+        const version3 = usesOtherMode || usesNegativeFm;
 
         const meta = {
             driverName: sessionFlags['driverName'],
             driverComments: sessionFlags['driverComments'],
-            version: usesOtherMode ? 3 : 1,
-            ...(usesOtherMode ? { amMode: instanceMode } : {}),
+            version: version3 ? 3 : 1,
+            ...(version3 ? { amMode: instanceMode } : {}),
             fileType: 'e l e c t r o n script',
         };
         const data_to_return = { meta };
@@ -650,7 +655,7 @@ class ElectronState {
                     if (!usesPromode) {
                         promodeKeys.forEach(key => delete msg[key]);
                     }
-                    if (usesOtherMode) {
+                    if (version3) {
                         // A negative delta (a backward clock step) counts as 0, as the reader
                         // floors one in a version 1 file, so the absolute stamps never decrease.
                         sum += stamp > 0 ? stamp : 0;

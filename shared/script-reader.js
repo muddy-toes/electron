@@ -208,6 +208,10 @@ export function readScript(input) {
                         return fail(`${channel} step ${index} has two different amMode values`);
                     }
                     mode = hasStepMode ? rawStep.amMode : hasMessageMode ? messageMode : meta.amMode;
+                } else if (MODE_CHANNELS.has(channel) && parseFloat(message.fmDepth) < 0) {
+                    // A negative FM depth is a version 3 feature: before it, it played as 0.
+                    // Judged with parseFloat, as the page reads its field: '-5abc' plays as -5
+                    setOwn(message, 'fmDepth', 0);
                 }
 
                 const step = {};

@@ -769,3 +769,38 @@ test('a depth that is not a number, on a step that starts its channel or changes
         assert.deepEqual(depths(result.script.right[0]), [10, 7], `${label}: a Fixed first step takes Fixed defaults`);
     }
 });
+
+test('a negative FM depth is a version 3 feature: versions 1 and 2 play it as 0, as they always did', () => {
+    const step = (stamp, fmDepth) => ({
+        stamp,
+        message: { active: true, volume: 40, fmType: 'sine', fmDepth, fmFreq: 6 },
+    });
+    for (const version of [undefined, 1, 2, '2']) {
+        const read = readScript(JSON.stringify({
+            meta: version === undefined ? {} : { version },
+            left: [
+                step(0, -380),
+                step(1000, '-5'),
+                step(2000, 200),
+                step(3000, 0),
+                step(4000, '-5abc'),
+                step(5000, [-7]),
+            ],
+            'pain-left': [{ stamp: 0, message: { fmDepth: -5 } }],
+        }));
+        assert.equal(read.ok, true, read.reason);
+        // Judged as the page reads its field, with parseFloat: '-5abc' and [-7] play as -5 and -7
+        assert.deepEqual(
+            read.script.left.map((s) => s.message.fmDepth),
+            [0, 0, 200, 0, 0, 0],
+            `version ${version}`,
+        );
+        assert.equal(read.script['pain-left'][0].message.fmDepth, -5, 'a pain step is left alone');
+    }
+    const v3 = readScript(JSON.stringify({
+        meta: { version: 3, amMode: 'fixed' },
+        left: [step(0, -380), step(1000, '-5'), step(2000, 200)],
+    }));
+    assert.equal(v3.ok, true, v3.reason);
+    assert.deepEqual(v3.script.left.map((s) => s.message.fmDepth), [-380, '-5', 200], 'version 3 keeps them');
+});

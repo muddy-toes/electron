@@ -2,7 +2,8 @@
 
 // FM depth runs from -1000 to 1000 Hz. A negative depth plays the FM wave inverted, as
 // SmartStim plays a negative BFM_MD: the modulator's gain goes below zero rather than to
-// zero, and the driver's controls reach the whole range.
+// zero, and the driver's controls reach the whole range. A script carries one only as
+// version 3; the reader plays an earlier version's as 0.
 
 const { test } = require('node:test');
 const fs = require('node:fs');
@@ -58,7 +59,7 @@ test('a negative FM depth plays the FM wave inverted, and a depth past -1000 is 
     const audio = page.module('/js/player/audio.js');
 
     await loadInto(page, {
-        meta: { version: 2 },
+        meta: { version: 3, amMode: 'fixed' },
         left: [
             { stamp: 0, message: fmStep(-380) },
             { stamp: 1000, message: fmStep(-5000) },
@@ -150,7 +151,7 @@ test("the Lissajous frequency axis spans a negative FM depth's swing as it does 
     const lissajous = page.module('/js/player/visualization/lissajous.js');
 
     await loadInto(page, {
-        meta: { version: 2 },
+        meta: { version: 3, amMode: 'fixed' },
         left: [{ stamp: 0, message: fmStep(-380) }, { stamp: 300000, message: channel({}) }],
         right: [{ stamp: 0, message: channel({}) }, { stamp: 300000, message: channel({}) }],
     }, 'lissajous-fm.json');
@@ -171,4 +172,21 @@ test('an SS4 FM depth of -0 converts to 0, as Chrome records it', () => {
     const result = convertSS4(xml, DOMParser);
     assert.equal(result.ok, true, result.reason);
     assert.ok(Object.is(result.script.left[0].message.fmDepth, 0), 'not -0');
+});
+
+test('a version 1 script with a negative FM depth plays it as 0, as it did before version 3', async (t) => {
+    t.mock.method(console, 'log', () => {});
+    const page = await loadPlayer({ mode: 'play', sessId: 'solo' });
+    t.after(() => page.close());
+    const audio = page.module('/js/player/audio.js');
+
+    await loadInto(page, {
+        meta: { version: 1 },
+        left: [{ stamp: 0, message: fmStep(-380) }, { stamp: 300000, message: channel({}) }],
+    }, 'v1-negative-fm.json');
+    page.clock.advance(300);
+
+    assert.equal(page.$('#left-channel-column input[name="fm-depth"]').val(), '0');
+    assert.equal(audio.fModL.output.gain.value, 0, 'FM is off');
+    assert.deepEqual(page.errors, []);
 });
