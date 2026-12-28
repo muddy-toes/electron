@@ -247,3 +247,19 @@ test('nothing in the mode module throws, and unknown ids are inert', () => {
         });
     }
 });
+
+test("amSwings: each AM's swing on the level, in volume points, by mode", () => {
+    const { amSwings } = require('../../shared/am-modes.js');
+    const on = (depth) => ({ type: 'sine', depth, freq: 2 });
+    const idle = { type: 'none', depth: 50, freq: 2 };
+    const near = (actual, expected) =>
+        actual.forEach((v, i) => assert.ok(Math.abs(v - expected[i]) < 1e-9, `${actual} vs ${expected}`));
+    near(amSwings('fixed', 75, on(20), idle), [20 * Math.SQRT1_2, 0]);
+    near(amSwings('relative', 75, on(20), idle), [15, 0]);
+    near(amSwings('relative', 25, on(-20), idle), [-5, 0]);
+    near(amSwings('fixed', 50, on(20), on(40)), [10 * Math.SQRT1_2, 20 * Math.SQRT1_2]);
+    near(amSwings('relative', 0, on(50), idle), [0, 0]);
+    near(amSwings('relative', '50', on('40'), idle), [20, 0]);
+    near(amSwings('bogus', 50, on(20), idle), [0, 0]);
+    near(amSwings('fixed', null, on(20), idle), [20 * Math.SQRT1_2, 0]);
+});

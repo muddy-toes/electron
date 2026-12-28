@@ -380,4 +380,4 @@ async function loadPlayer(
     };
 }
 
-module.exports = { loadPlayer, FakeClock };
+module.exports = { loadPlayer, FakeClock, ORIGIN, serveLocally, takeModuleScripts, linkModules };

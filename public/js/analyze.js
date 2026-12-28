@@ -5,6 +5,8 @@
 
 /* global Plotly, html2canvas -- the page loads them before this script */
 
+import { DEFAULT_AM_MODE, amSwings, modeSpec, normalizeDepth, toNumber } from '/shared/am-modes.js';
+import { CHANNEL_LIMITS } from '/shared/limits.js';
 import { readScript } from '/shared/script-reader.js';
 
 // --- DOM Elements ---
@@ -277,6 +279,9 @@ function handleExportClick() {
 
 
 // --- Data Processing ---
+// The fields a step's AM swing is worked out from
+const SWING_FIELDS = ['volume', 'amType', 'amDepth', 'amFreq', 'amType2', 'amDepth2', 'amFreq2'];
+
 function processChannelData(events, channelLabel) {
     /* ... same as before ... */
     if (!Array.isArray(events)) {
@@ -299,6 +304,11 @@ function processChannelData(events, channelLabel) {
         fmDepth: [],
         fmType: [],
     };
+    // Worked out from each step, not read from its message: its AM mode, each AM's depth
+    // as it plays, and each AM's swing on the level in volume points by that mode. A field
+    // a step leaves out plays on at its last value, as on the player.
+    const derived = { amMode: [], amPlayedDepth: [], amPlayedDepth2: [], amSwing: [], amSwing2: [] };
+    const playing = {};
     events.forEach((event, idx) => {
         if (
             typeof event !== 'object' || event === null || typeof event.stamp !== 'number' ||
@@ -312,11 +322,30 @@ function processChannelData(events, channelLabel) {
         for (const key in params) {
             params[key].push(Object.hasOwn(message, key) ? message[key] : null);
         }
+        for (const key of SWING_FIELDS) {
+            if (Object.hasOwn(message, key)) playing[key] = message[key];
+        }
+        const mode = event.amMode ?? DEFAULT_AM_MODE;
+        const volume = Math.min(
+            CHANNEL_LIMITS.volume[1],
+            Math.max(CHANNEL_LIMITS.volume[0], toNumber(playing.volume) ?? 0),
+        );
+        const [swing, swing2] = amSwings(
+            mode,
+            volume,
+            { type: playing.amType, depth: normalizeDepth(mode, playing.amDepth), freq: playing.amFreq },
+            { type: playing.amType2, depth: normalizeDepth(mode, playing.amDepth2), freq: playing.amFreq2 },
+        );
+        derived.amMode.push(mode);
+        derived.amPlayedDepth.push(playing.amDepth ?? null);
+        derived.amPlayedDepth2.push(playing.amDepth2 ?? null);
+        derived.amSwing.push(swing);
+        derived.amSwing2.push(swing2);
     });
     return timesMs.length > 0 ?
         {
             timesMs,
-            params,
+            params: { ...params, ...derived },
         } :
         null;
 }
@@ -423,15 +452,18 @@ function generateFlavorText(pData, bottleTimes, durationMs) {
     const fifteenMinutesMs = 15 * 60 * 1000;
     const tenMinutesMs = 10 * 60 * 1000;
     const endStartTimeMs = durationMs - fifteenMinutesMs;
-    const allTimes = [...(pData.left?.timesMs || []), ...(pData.right?.timesMs || [])];
     const allVolumes = [...(pData.left?.params?.volume || []), ...(pData.right?.params?.volume || [])];
     const allRampRates = [...(pData.left?.params?.rampRate || []), ...(pData.right?.params?.rampRate || [])];
-    const allAmDepths = [
-        ...(pData.left?.params?.amDepth || []),
-        ...(pData.right?.params?.amDepth || []),
-        ...(pData.left?.params?.amDepth2 || []),
-        ...(pData.right?.params?.amDepth2 || []),
-    ];
+    // Each channel's AM swing at each of its steps, by its size: both AMs' together, the
+    // most they move the level when their waves line up
+    const amSwingSamples = [];
+    for (const channel of [pData.left, pData.right]) {
+        const swings2 = channel?.params?.amSwing2 || [];
+        (channel?.params?.amSwing || []).forEach((swing, i) => {
+            const size = Math.abs(swing) + Math.abs(swings2[i] ?? 0);
+            if (Number.isFinite(size)) amSwingSamples.push({ time: channel.timesMs[i], size });
+        });
+    }
     // 1. Session Length (UPDATED Categories)
     if (durationMinutes > 180) {
         summary.push('An ultra long session');
@@ -515,12 +547,8 @@ function generateFlavorText(pData, bottleTimes, durationMs) {
     }
 
     const midPointMs = durationMs / 2;
-    const firstHalfAmDepths = allAmDepths.filter((_, i) =>
-        allTimes[i] <= midPointMs && typeof allAmDepths[i] === 'number'
-    );
-    const secondHalfAmDepths = allAmDepths.filter((_, i) =>
-        allTimes[i] > midPointMs && typeof allAmDepths[i] === 'number'
-    );
+    const firstHalfAmDepths = amSwingSamples.filter((s) => s.time <= midPointMs).map((s) => s.size);
+    const secondHalfAmDepths = amSwingSamples.filter((s) => s.time > midPointMs).map((s) => s.size);
     const avgFirstHalfDepth = calculateAverage(firstHalfAmDepths);
     const avgSecondHalfDepth = calculateAverage(secondHalfAmDepths);
     if (avgSecondHalfDepth > avgFirstHalfDepth * 1.1) {
@@ -529,7 +557,8 @@ function generateFlavorText(pData, bottleTimes, durationMs) {
         summary.push('The depth seemed to ease off over time');
     } else if (avgFirstHalfDepth > 0 || avgSecondHalfDepth > 0) {
         const avgOverallDepth = calculateAverage([...firstHalfAmDepths, ...secondHalfAmDepths]);
-        if (avgOverallDepth > 30) {
+        // A Fixed depth of 30's swing, where the depth was judged before it was a swing
+        if (avgOverallDepth > 30 * Math.SQRT1_2) {
             summary.push('The depth remained fairly consistent');
         }
     }
@@ -705,6 +734,21 @@ function chartColors() {
 // Each chart as wide as the card, and again when the window resizes
 const PLOT_CONFIG = { responsive: true, displaylogo: false };
 
+// An axis from the lowest value to the highest, taking in zero, with a tenth to spare; a
+// unit's span when every value is zero
+function signedRange(values) {
+    const numbers = values.filter(Number.isFinite);
+    const low = Math.min(0, ...numbers);
+    const high = Math.max(0, ...numbers);
+    return low === high ? [0, 1] : [low * 1.1, high * 1.1];
+}
+
+// An AM's hover: the depth as written, on the step or the last that set it, and the mode it plays in
+const DEPTH_HOVER = '(depth %{customdata[0]}, %{customdata[1]})';
+function depthHover(params, depthKey) {
+    return params[depthKey].map((depth, i) => [depth ?? 'none', modeSpec(params.amMode[i])?.label ?? params.amMode[i]]);
+}
+
 function updateAllPlots() {
     /* ... Plotting logic remains the same ... */
     if (!processedData || totalDurationMs <= 0) {
@@ -853,11 +897,11 @@ function updateAllPlots() {
 
     const pData = processedData;
     const maxAPFreq = Math.max(...[...(pData.left?.params?.freq || []), ...(pData.right?.params?.freq || [])]);
-    const maxAmDepth = Math.max(...[
-        ...(pData.left?.params?.amDepth || []),
-        ...(pData.right?.params?.amDepth || []),
-        ...(pData.left?.params?.amDepth2 || []),
-        ...(pData.right?.params?.amDepth2 || []),
+    const amSwingRange = signedRange([
+        ...(pData.left?.params?.amSwing || []),
+        ...(pData.right?.params?.amSwing || []),
+        ...(pData.left?.params?.amSwing2 || []),
+        ...(pData.right?.params?.amSwing2 || []),
     ]);
     const maxAmFreq = Math.max(...[
         ...(pData.left?.params?.amFreq || []),
@@ -865,7 +909,7 @@ function updateAllPlots() {
         ...(pData.left?.params?.amFreq2 || []),
         ...(pData.right?.params?.amFreq2 || []),
     ]);
-    const maxFmDepth = Math.max(...[...(pData.left?.params?.fmDepth || []), ...(pData.right?.params?.fmDepth || [])]);
+    const fmDepthRange = signedRange([...(pData.left?.params?.fmDepth || []), ...(pData.right?.params?.fmDepth || [])]);
     const maxFmFreq = Math.max(...[...(pData.left?.params?.fmFreq || []), ...(pData.right?.params?.fmFreq || [])]);
 
     const layout1 = {
@@ -920,14 +964,16 @@ function updateAllPlots() {
     if (processedData.left?.timesMs?.length > 0) {
         traces2.push({
             x: processedData.left.timesMs,
-            y: processedData.left.params.amDepth,
-            name: 'AM Depth L',
+            y: processedData.left.params.amSwing,
+            customdata: depthHover(processedData.left.params, 'amPlayedDepth'),
+            name: 'AM Swing L',
             yaxis: 'y1',
             mode: 'lines',
             line: {
                 color: plotColors.amdepth_l,
             },
-            hovertemplate: `<b>Time:</b> %{x|%H:%M:%S}<br><b>AM Depth L:</b> %{y:.1f}<extra></extra>`,
+            hovertemplate:
+                `<b>Time:</b> %{x|%H:%M:%S}<br><b>AM Swing L:</b> %{y:.1f} points ${DEPTH_HOVER}<extra></extra>`,
         });
         traces2.push({
             x: processedData.left.timesMs,
@@ -946,14 +992,16 @@ function updateAllPlots() {
         if (scriptUsesAm2 && processedData.left.params.amDepth2.filter((d) => d !== null).length > 0) {
             traces2.push({
                 x: processedData.left.timesMs,
-                y: processedData.left.params.amDepth2,
-                name: 'AM Depth 2 L',
+                y: processedData.left.params.amSwing2,
+                customdata: depthHover(processedData.left.params, 'amPlayedDepth2'),
+                name: 'AM Swing 2 L',
                 yaxis: 'y1',
                 mode: 'lines',
                 line: {
                     color: plotColors.amdepth2_l,
                 },
-                hovertemplate: `<b>Time:</b> %{x|%H:%M:%S}<br><b>AM Depth 2 L:</b> %{y:.1f}<extra></extra>`,
+                hovertemplate:
+                    `<b>Time:</b> %{x|%H:%M:%S}<br><b>AM Swing 2 L:</b> %{y:.1f} points ${DEPTH_HOVER}<extra></extra>`,
             });
             traces2.push({
                 x: processedData.left.timesMs,
@@ -972,14 +1020,16 @@ function updateAllPlots() {
     if (processedData.right?.timesMs?.length > 0) {
         traces2.push({
             x: processedData.right.timesMs,
-            y: processedData.right.params.amDepth,
-            name: 'AM Depth R',
+            y: processedData.right.params.amSwing,
+            customdata: depthHover(processedData.right.params, 'amPlayedDepth'),
+            name: 'AM Swing R',
             yaxis: 'y1',
             mode: 'lines',
             line: {
                 color: plotColors.amdepth_r,
             },
-            hovertemplate: `<b>Time:</b> %{x|%H:%M:%S}<br><b>AM Depth R:</b> %{y:.1f}<extra></extra>`,
+            hovertemplate:
+                `<b>Time:</b> %{x|%H:%M:%S}<br><b>AM Swing R:</b> %{y:.1f} points ${DEPTH_HOVER}<extra></extra>`,
         });
         traces2.push({
             x: processedData.right.timesMs,
@@ -997,14 +1047,16 @@ function updateAllPlots() {
         if (scriptUsesAm2 && processedData.right.params.amDepth2.filter((d) => d !== null).length > 0) {
             traces2.push({
                 x: processedData.right.timesMs,
-                y: processedData.right.params.amDepth2,
-                name: 'AM Depth 2 R',
+                y: processedData.right.params.amSwing2,
+                customdata: depthHover(processedData.right.params, 'amPlayedDepth2'),
+                name: 'AM Swing 2 R',
                 yaxis: 'y1',
                 mode: 'lines',
                 line: {
                     color: plotColors.amdepth_r,
                 },
-                hovertemplate: `<b>Time:</b> %{x|%H:%M:%S}<br><b>AM Depth 2 R:</b> %{y:.1f}<extra></extra>`,
+                hovertemplate:
+                    `<b>Time:</b> %{x|%H:%M:%S}<br><b>AM Swing 2 R:</b> %{y:.1f} points ${DEPTH_HOVER}<extra></extra>`,
             });
             traces2.push({
                 x: processedData.right.timesMs,
@@ -1031,13 +1083,13 @@ function updateAllPlots() {
         },
         yaxis: {
             title: {
-                text: 'AM Depth',
+                text: 'AM Swing (volume points)',
                 font: {
                     color: plotColors.font_color,
                     family: systemFontStack,
                 },
             },
-            range: [0, maxAmDepth * 1.1],
+            range: amSwingRange,
             gridcolor: plotColors.grid_color,
             linecolor: plotColors.line_color,
             zerolinecolor: plotColors.line_color,
@@ -1136,7 +1188,7 @@ function updateAllPlots() {
                     family: systemFontStack,
                 },
             },
-            range: [0, maxFmDepth * 1.1],
+            range: fmDepthRange,
             gridcolor: plotColors.grid_color,
             linecolor: plotColors.line_color,
             zerolinecolor: plotColors.line_color,

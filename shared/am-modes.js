@@ -103,6 +103,20 @@ export function appliedDepths(id, am1, am2) {
     return on1 && on2 ? [depth1 / 2, depth2 / 2] : [depth1, depth2];
 }
 
+/**
+ * Each AM's swing on the channel's level, in volume points (0-100 volume), signed: how far
+ * a full wave moves the level up and down. Fixed swings 0.71 of its applied depth whatever
+ * the volume; Relative swings its depth's share of the volume. With both AMs on, each is
+ * halved, as they play.
+ */
+export function amSwings(id, volume, am1, am2) {
+    const spec = AM_MODES.get(id);
+    if (!spec) return [0, 0];
+    const [a1, a2] = appliedDepths(id, am1, am2);
+    const swing = spec.swing((toNumber(volume) ?? 0) / 100);
+    return [100 * swing * a1 || 0, 100 * swing * a2 || 0];
+}
+
 function levelInputs(input) {
     if (!input || typeof input !== 'object') return null;
     const volume = toNumber(input.volume) ?? 0;
