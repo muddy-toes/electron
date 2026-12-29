@@ -6,8 +6,29 @@
 /* global Plotly, html2canvas -- the page loads them before this script */
 
 import { DEFAULT_AM_MODE, amSwings, modeSpec, normalizeDepth, toNumber } from '/shared/am-modes.js';
-import { CHANNEL_LIMITS, RAMP_STEPS_PER_SECOND, freqAfterSteps, volumeAfterSteps } from '/shared/limits.js';
+import {
+    CHANNEL_LIMITS,
+    RAMP_STEPS_PER_SECOND,
+    freqAfterSteps,
+    honoursStopAtTarget,
+    rampReached,
+    volumeAfterSteps,
+} from '/shared/limits.js';
 import { readScript } from '/shared/script-reader.js';
+
+// The largest and smallest of many numbers, or of none `floor`: Math.max(...values) ran
+// out of stack on a long script
+function largest(values, floor) {
+    let max = floor;
+    for (const value of values) if (value > max) max = value;
+    return max;
+}
+
+function smallest(values, ceiling) {
+    let min = ceiling;
+    for (const value of values) if (value < min) min = value;
+    return min;
+}
 
 // --- DOM Elements ---
 const fileInput = document.getElementById('fileInput');
@@ -109,6 +130,8 @@ function clearPlots() {
     Plotly.purge(plotDiv1);
     Plotly.purge(plotDiv2);
     Plotly.purge(plotDiv3);
+    // A purge takes the charts' handlers: their next draw adds them again
+    for (const div of [plotDiv1, plotDiv2, plotDiv3]) zoomHandled.delete(div);
 }
 
 // --- File Handling ---
@@ -170,8 +193,8 @@ function handleFileSelect(event) {
             rawMetadata = read.meta || {};
             processedData = processAllChannels(rawData);
             bottleEventTimesMs = processBottleData(rawData);
-            const maxTimeL = processedData?.left?.timesMs?.length > 0 ? Math.max(...processedData.left.timesMs) : 0;
-            const maxTimeR = processedData?.right?.timesMs?.length > 0 ? Math.max(...processedData.right.timesMs) : 0;
+            const maxTimeL = largest(processedData?.left?.timesMs || [], 0);
+            const maxTimeR = largest(processedData?.right?.timesMs || [], 0);
             totalDurationMs = Math.max(maxTimeL, maxTimeR, 1);
             if (processedData) {
                 plotPlaceholder.classList.add('hidden');
@@ -295,6 +318,8 @@ function processChannelData(events, channelLabel) {
         rampTarget: [],
         rampRate: [],
         freqRampRate: [],
+        active: [],
+        stopAtTarget: [],
         amFreq: [],
         amDepth: [],
         amType: [],
@@ -307,8 +332,16 @@ function processChannelData(events, channelLabel) {
     };
     // Worked out from each step, not read from its message: its AM mode, each AM's depth
     // as it plays, and each AM's swing on the level in volume points by that mode. A field
-    // a step leaves out plays on at its last value, as on the player.
-    const derived = { amMode: [], amPlayedDepth: [], amPlayedDepth2: [], amSwing: [], amSwing2: [] };
+    // a step leaves out plays on at its last value, as on the player. And whether it names
+    // its frequency ramp's rate: the player takes one left out as 0, a null as no change.
+    const derived = {
+        amMode: [],
+        amPlayedDepth: [],
+        amPlayedDepth2: [],
+        amSwing: [],
+        amSwing2: [],
+        freqRampRateNamed: [],
+    };
     const playing = {};
     events.forEach((event, idx) => {
         if (
@@ -342,6 +375,7 @@ function processChannelData(events, channelLabel) {
         derived.amPlayedDepth2.push(playing.amDepth2 ?? null);
         derived.amSwing.push(swing);
         derived.amSwing2.push(swing2);
+        derived.freqRampRateNamed.push(Object.hasOwn(message, 'freqRampRate'));
     });
     return timesMs.length > 0 ?
         {
@@ -519,7 +553,7 @@ function generateFlavorText(pData, bottleTimes, durationMs) {
     }
 
     const validVolumes = allVolumes.filter(v => typeof v === 'number');
-    const maxVolume = validVolumes.length > 0 ? Math.max(...validVolumes) : 0;
+    const maxVolume = largest(validVolumes, 0);
     let powerLevelDesc = '';
     if (maxVolume > 70) {
         powerLevelDesc = `reaching high power levels (up to ${maxVolume.toFixed(0)}%)`;
@@ -738,9 +772,9 @@ const PLOT_CONFIG = { responsive: true, displaylogo: false };
 // An axis from the lowest value to the highest, taking in zero, with a tenth to spare; a
 // unit's span when every value is zero
 function signedRange(values) {
-    const numbers = values.filter(Number.isFinite);
-    const low = Math.min(0, ...numbers);
-    const high = Math.max(0, ...numbers);
+    const numbers = values.map(toNumber).filter((n) => n !== null);
+    const low = Math.min(0, smallest(numbers, 0));
+    const high = largest(numbers, 0);
     return low === high ? [0, 1] : [low * 1.1, high * 1.1];
 }
 
@@ -751,11 +785,89 @@ function axisTime(ms) {
     return new Date(ms).toISOString().slice(0, 23).replace('T', ' ');
 }
 
-// Every line drawn as held steps, unless it draws its own shape, on the time axis
-function asTimeline(traces) {
+// A time on the axis back to milliseconds from the start: Plotly gives a zoom's range as
+// naive times, perhaps with more or fewer digits than axisTime writes
+function fromAxisTime(value) {
+    if (typeof value === 'number') return value;
+    const ms = Date.parse(`${String(value).replace(' ', 'T')}Z`);
+    return Number.isFinite(ms) ? ms : null;
+}
+
+// Each chart's traces as drawn before they were put on the time axis, for a zoom to put
+// them on it again with points every five-hundredth of what it shows
+const timelines = new Map();
+// The charts listening for zooms
+const zoomHandled = new Set();
+
+function drawTimeline(div, traces, layout, endMs) {
+    timelines.set(div, { traces, endMs, shown: [0, endMs] });
+    Plotly.react(div, asTimeline(traces.map((trace) => ({ ...trace })), endMs), layout, PLOT_CONFIG);
+    if (typeof div.on === 'function' && !zoomHandled.has(div)) {
+        zoomHandled.add(div);
+        div.on('plotly_relayout', () => zoomTimeline(div));
+    }
+}
+
+function zoomTimeline(div) {
+    const timeline = timelines.get(div);
+    if (!timeline) return;
+    const range = (div.layout?.xaxis?.range || []).map(fromAxisTime);
+    const shown = range.length === 2 && range.every((ms) => ms !== null) && range[0] < range[1]
+        ? range
+        : [0, timeline.endMs];
+    if (timeline.shown && timeline.shown[0] === shown[0] && timeline.shown[1] === shown[1]) return;
+    timeline.shown = shown;
+    const traces = asTimeline(timeline.traces.map((trace) => ({ ...trace })), timeline.endMs, shown);
+    Plotly.react(div, traces, div.layout, PLOT_CONFIG);
+}
+
+// Every line drawn as held steps, unless it draws its own shape, on the time axis. Plotly's
+// hover shows each line's nearest point, and in a unified hover only the lines with a point
+// at the time it picks: on lines with points minutes apart it showed the next step's values,
+// or left channels out. So every line in a chart gets a point at every time another has
+// one, and every five-hundredth of the time shown, with the value playing there: on a held
+// step, the last point's; on a slope, between the points either side.
+function asTimeline(traces, endMs, [fromMs, toMs] = [0, endMs]) {
+    const low = Math.max(0, fromMs);
+    const high = Math.min(endMs, toMs);
+    const every = Math.max(100, (high - low) / 500);
+    const times = new Set();
+    for (let n = 0; low + n * every < high; n++) times.add(Math.round(low + n * every));
+    for (const trace of traces) for (const ms of trace.x) if (Number.isFinite(ms)) times.add(ms);
+    const sorted = [...times].sort((a, b) => a - b);
     for (const trace of traces) {
-        trace.x = trace.x.map(axisTime);
+        const inOrder = trace.x.every((ms, i) => i === 0 || ms >= trace.x[i - 1]);
         if (trace.mode === 'lines') trace.line = { shape: 'hv', ...trace.line };
+        if (trace.mode === 'lines' && inOrder) {
+            const linear = trace.line.shape === 'linear';
+            const { x: xs, y: ys } = trace;
+            const x = [];
+            const y = [];
+            const customdata = trace.customdata ? [] : undefined;
+            const add = (ms, value, i) => {
+                x.push(ms);
+                y.push(value);
+                customdata?.push(trace.customdata[i]);
+            };
+            let next = 0;
+            for (const ms of sorted) {
+                if (next < xs.length && xs[next] === ms) {
+                    for (; next < xs.length && xs[next] === ms; next++) add(ms, ys[next], next);
+                    continue;
+                }
+                if (next === 0) continue;
+                const last = next - 1;
+                const between = linear && next < xs.length && ys[last] !== null && ys[next] !== null;
+                const value = between
+                    ? ys[last] + (ys[next] - ys[last]) * (ms - xs[last]) / (xs[next] - xs[last])
+                    : ys[last];
+                add(ms, value, last);
+            }
+            trace.x = x;
+            trace.y = y;
+            if (customdata) trace.customdata = customdata;
+        }
+        trace.x = trace.x.map(axisTime);
     }
     return traces;
 }
@@ -764,59 +876,154 @@ const clampTo = (value, [min, max]) => Math.min(max, Math.max(min, value));
 // The steps a ramp takes to cover a distance, a float hair under a whole step counted whole
 const stepsToCover = (distance, perStep) => Math.ceil(distance / perStep - 1e-9);
 
-// A channel's volume or frequency as it plays: each step's value held until the next,
-// its ramp a slope as the player steps it, to its target or bound and held there. The
-// last step ramps to the end of the session.
-function rampLine(timesMs, params, kind, endMs) {
-    const x = [];
-    const y = [];
-    const value = kind === 'volume' ? params.volume : params.freq;
+// A channel's volume and frequency as they play: each step's values held until the next,
+// its ramps slopes as the player steps them, to their target or bound and held there.
+// As on the player, a step that leaves out its volume, frequency, ramp rate or target
+// plays on with the last (a ramp that has reached its target has none left); values are
+// held to their ranges; a stop step stops the channel and changes nothing else; a step
+// that stops at its target (naming its volume and target) stops there, with its
+// frequency ramp. The last step plays to the end of the session.
+function playedLines(timesMs, params, endMs) {
+    const volume = { x: [], y: [] };
+    const freq = { x: [], y: [] };
+    const push = (line, x, y) => {
+        line.x.push(x);
+        line.y.push(y);
+    };
+    const stepMs = 1000 / RAMP_STEPS_PER_SECOND;
+    const playing = { volume: null, freq: null, rate: 0, target: null, freqRate: 0, sounding: false };
+    // A field as the player reads it, with parseFloat; one it cannot read, or a null, it
+    // puts back as it was
+    const given = (key, i) => {
+        const value = parseFloat(params[key][i]);
+        return Number.isFinite(value) ? value : null;
+    };
+    // The step of the player's ramp, from 1, at which it calls the target reached: the
+    // first within its 0.0005, sought by halves, as a rate may be vanishingly small. No
+    // further than `cap`, past the step's end: a search into the quadrillions of steps
+    // lost count of them and never ended.
+    const reachedAtStep = (from, target, rate, cap) => {
+        let low = 1;
+        let high = Math.max(1, Math.min(cap, stepsToCover(Math.abs(target - from), rate / RAMP_STEPS_PER_SECOND)));
+        while (low < high) {
+            const mid = Math.floor((low + high) / 2);
+            if (rampReached(volumeAfterSteps(from, target, rate, mid), target)) high = mid;
+            else low = mid + 1;
+        }
+        return low;
+    };
+
     timesMs.forEach((start, i) => {
-        const from = toNumber(value[i]);
-        if (from === null) {
-            x.push(start);
-            y.push(null);
+        const end = Math.max(start, i + 1 < timesMs.length ? timesMs[i + 1] : endMs);
+        const steps = Math.floor((end - start) / stepMs);
+        // A held value, a slope's points, and where the step ends
+        const hold = (line, value, from = start) => {
+            push(line, from, value);
+            if (end > from) push(line, end, value);
+        };
+        // The player's steps along a ramp are even but for the last, which a target or a
+        // bound may cut short
+        const slope = (line, after, until) => {
+            push(line, start, after(0));
+            if (until > 1) push(line, start + (until - 1) * stepMs, after(until - 1));
+            if (until > 0) push(line, start + until * stepMs, after(until));
+        };
+
+        if (params.active[i] === false) {
+            playing.sounding = false;
+            hold(volume, 0);
+            hold(freq, playing.freq);
             return;
         }
-        const end = Math.max(start, i + 1 < timesMs.length ? timesMs[i + 1] : endMs);
-        x.push(start);
-        y.push(from);
-        const steps = Math.floor((end - start) / 1000 * RAMP_STEPS_PER_SECOND);
-        const stepMs = 1000 / RAMP_STEPS_PER_SECOND;
-        let held = from;
-        if (kind === 'volume') {
-            const target = toNumber(params.rampTarget[i]);
-            const rate = clampTo(toNumber(params.rampRate[i]) ?? 0, CHANNEL_LIMITS.rampRate);
-            if (rate > 0 && target !== null && target !== from) {
-                const toTarget = stepsToCover(Math.abs(target - from), rate / RAMP_STEPS_PER_SECOND);
-                if (toTarget <= steps) {
-                    x.push(start + toTarget * stepMs);
-                    y.push(target);
-                    held = target;
-                } else {
-                    held = volumeAfterSteps(from, target, rate, steps);
+        if (given('volume', i) !== null) playing.volume = clampTo(given('volume', i), CHANNEL_LIMITS.volume);
+        if (given('freq', i) !== null) playing.freq = clampTo(given('freq', i), CHANNEL_LIMITS.freq);
+        if (given('rampRate', i) !== null) playing.rate = clampTo(given('rampRate', i), CHANNEL_LIMITS.rampRate);
+        if (given('rampTarget', i) !== null) {
+            playing.target = clampTo(given('rampTarget', i), CHANNEL_LIMITS.rampTarget);
+        }
+        if (!params.freqRampRateNamed[i]) playing.freqRate = 0;
+        else if (given('freqRampRate', i) !== null) {
+            playing.freqRate = clampTo(given('freqRampRate', i), CHANNEL_LIMITS.freqRampRate);
+        }
+        const freqRate = playing.freqRate;
+        const stops = honoursStopAtTarget({
+            stopAtTarget: params.stopAtTarget[i],
+            volume: params.volume[i],
+            rampTarget: params.rampTarget[i],
+        });
+        const wasSounding = playing.sounding;
+        playing.sounding = true;
+
+        // The step of the volume's ramp at which the channel stops, if it does
+        let stopStep = null;
+        const from = playing.volume;
+        const { rate, target } = playing;
+        if (from === null) {
+            hold(volume, null);
+        } else if (rate > 0 && target !== null) {
+            const after = (n) => volumeAfterSteps(from, target, rate, n);
+            const reached = reachedAtStep(from, target, rate, steps + 1);
+            if (reached <= steps) {
+                slope(volume, after, reached);
+                // Where the step that reached the target left the volume, within its 0.0005
+                playing.volume = after(reached);
+                playing.rate = 0;
+                const reachedAt = start + reached * stepMs;
+                if (stops) {
+                    stopStep = reached;
+                    hold(volume, 0, reachedAt);
+                } else if (end > reachedAt) {
+                    push(volume, end, playing.volume);
                 }
+            } else {
+                slope(volume, after, steps);
+                playing.volume = after(steps);
+                if (end > start + steps * stepMs) push(volume, end, playing.volume);
+            }
+        } else if (stops && target !== null && rampReached(from, target)) {
+            // At its target with no ramp to run: a silent channel is not started, a
+            // playing one stops a step on, unless the next step comes first
+            stopStep = wasSounding ? 1 : 0;
+            if (stopStep > steps) {
+                stopStep = null;
+                hold(volume, from);
+            } else {
+                if (stopStep) {
+                    push(volume, start, from);
+                    push(volume, start + stepMs, from);
+                }
+                hold(volume, 0, start + stopStep * stepMs);
             }
         } else {
-            const rate = clampTo(toNumber(params.freqRampRate[i]) ?? 0, CHANNEL_LIMITS.freqRampRate);
-            if (rate !== 0) {
-                const bound = CHANNEL_LIMITS.freq[rate > 0 ? 1 : 0];
-                const toBound = stepsToCover(Math.abs(bound - from), Math.abs(rate));
-                if (toBound <= steps) {
-                    x.push(start + toBound * stepMs);
-                    y.push(bound);
-                    held = bound;
-                } else {
-                    held = freqAfterSteps(from, rate, steps);
-                }
-            }
+            hold(volume, from);
         }
-        if (end > x[x.length - 1]) {
-            x.push(end);
-            y.push(held);
+        if (stopStep !== null) playing.sounding = false;
+
+        if (playing.freq === null) {
+            hold(freq, null);
+            return;
+        }
+        // A stop before the ramp's first step leaves the frequency as it was; a fade that
+        // stops the channel ends its frequency ramp with it, a step short
+        const freqSteps = stopStep === null ? steps : Math.min(steps, Math.max(0, stopStep - 1));
+        const fromFreq = playing.freq;
+        if (freqRate !== 0 && freqSteps > 0) {
+            const bound = CHANNEL_LIMITS.freq[freqRate > 0 ? 1 : 0];
+            const after = (n) => clampTo(freqAfterSteps(fromFreq, freqRate, n), CHANNEL_LIMITS.freq);
+            const toBound = stepsToCover(Math.abs(bound - fromFreq), Math.abs(freqRate));
+            const until = Math.min(toBound, freqSteps);
+            slope(freq, after, until);
+            playing.freq = after(until);
+            // The player's ramp ends, its rate set to 0, on the step that would pass the bound:
+            // the one that reaches it, or the next if that lands on it exactly
+            const passes = freqAfterSteps(fromFreq, freqRate, toBound) === bound ? toBound + 1 : toBound;
+            if (passes <= freqSteps) playing.freqRate = 0;
+            if (end > start + until * stepMs) push(freq, end, playing.freq);
+        } else {
+            hold(freq, fromFreq);
         }
     });
-    return { x, y };
+    return { volume, freq };
 }
 
 // A step between ticks of about a fifth of max, from 1, 2 or 5 times a power of ten
@@ -834,10 +1041,12 @@ function tickStep(max) {
 function pairedAxes(leftValues, rightValues) {
     let left = signedRange(leftValues);
     if (left[1] <= 0) left = [left[0], -left[0]];
-    const top = Math.max(0, ...rightValues.filter(Number.isFinite)) * 1.1 || 1;
+    const top = largest(rightValues.map(toNumber).filter((n) => n !== null), 0) * 1.1 || 1;
     const ratio = left[0] / left[1];
     if (ratio >= 0) return { left, right: { range: [0, top] } };
     const step = tickStep(top);
+    // A top too small for a step to be told from zero is left to Plotly to tick
+    if (!(step > 0) || !Number.isFinite(step)) return { left, right: { range: [ratio * top, top] } };
     const tickvals = [];
     for (let i = 0; i * step <= top; i++) tickvals.push(Number((i * step).toPrecision(12)));
     return { left, right: { range: [ratio * top, top], tickmode: 'array', tickvals } };
@@ -926,10 +1135,7 @@ function updateAllPlots() {
     for (const side of ['left', 'right']) {
         const channel = processedData[side];
         if (channel?.timesMs?.length > 0) {
-            lines[side] = {
-                volume: rampLine(channel.timesMs, channel.params, 'volume', totalDurationMs),
-                freq: rampLine(channel.timesMs, channel.params, 'freq', totalDurationMs),
-            };
+            lines[side] = playedLines(channel.timesMs, channel.params, totalDurationMs);
         }
     }
     // Plot 1
@@ -1008,7 +1214,7 @@ function updateAllPlots() {
     }
 
     const pData = processedData;
-    const maxAPFreq = Math.max(...[...(lines.left?.freq.y || []), ...(lines.right?.freq.y || [])]);
+    const maxAPFreq = largest([...(lines.left?.freq.y || []), ...(lines.right?.freq.y || [])], -Infinity);
     const amAxes = pairedAxes([
         ...(pData.left?.params?.amSwing || []),
         ...(pData.right?.params?.amSwing || []),
@@ -1071,7 +1277,7 @@ function updateAllPlots() {
             },
         },
     };
-    Plotly.react(plotDiv1, asTimeline(traces1), layout1, PLOT_CONFIG);
+    drawTimeline(plotDiv1, traces1, layout1, totalDurationMs);
     // Plot 2
     const traces2 = [];
     if (processedData.left?.timesMs?.length > 0) {
@@ -1231,7 +1437,7 @@ function updateAllPlots() {
             },
         },
     };
-    Plotly.react(plotDiv2, asTimeline(traces2), layout2, PLOT_CONFIG);
+    drawTimeline(plotDiv2, traces2, layout2, totalDurationMs);
     // Plot 3
     const traces3 = [];
     if (processedData.left?.timesMs?.length > 0) {
@@ -1330,5 +1536,5 @@ function updateAllPlots() {
             },
         },
     };
-    Plotly.react(plotDiv3, asTimeline(traces3), layout3, PLOT_CONFIG);
+    drawTimeline(plotDiv3, traces3, layout3, totalDurationMs);
 }
