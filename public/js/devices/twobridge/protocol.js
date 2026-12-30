@@ -43,6 +43,9 @@ export const AMPLITUDE_MAX = 0xFFFF;
 export const STROBE_HZ_MIN = 80;
 export const STROBE_HZ_MAX = 980;
 
+// Where the box's knobs stop, in the numbers its VOL page shows.
+export const VOLUME_MAX = 300;
+
 export const NO_MINIMUM = Object.freeze({ a: 0, b: 0 });
 
 
