@@ -9,6 +9,7 @@ import { DevicePanel } from '../device-panel.js';
 import { describeError } from '../device-output.js';
 import { isAudioRunning, isPausedWhilePlaying } from '../oscillator-sample.js';
 import { TwoBridgeDevice, twoBridgeDevice } from './device.js';
+import { VOLUME_MAX } from './protocol.js';
 import { features } from '../../page-settings.js';
 
 const MODE_LABELS = {
@@ -23,7 +24,6 @@ const MODE_LABELS = {
 // A knob's arc: three quarters of the circle, of which the volume takes its share.
 const KNOB_CIRCUMFERENCE = 2 * Math.PI * 40;
 const KNOB_ARC = KNOB_CIRCUMFERENCE * 0.75;
-const KNOB_TOP = 100;
 
 const $ = id => document.getElementById(id);
 
@@ -196,7 +196,7 @@ function knobText(volume) {
 // One of the box's knobs as an arc over three quarters of a circle, with its volume in
 // the middle: a dash while the box has said nothing, Off at zero.
 function showKnob(svg, letter, volume) {
-    const share = volume === null ? 0 : Math.min(volume / KNOB_TOP, 1);
+    const share = volume === null ? 0 : Math.min(volume / VOLUME_MAX, 1);
     const text = knobText(volume);
     const arc = (KNOB_ARC * share).toFixed(1);
     svg.querySelector('.value').setAttribute('stroke-dasharray', `${arc} ${KNOB_CIRCUMFERENCE.toFixed(1)}`);
